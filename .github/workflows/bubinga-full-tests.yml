@@ -27,10 +27,10 @@ jobs:
       - name: Build Kiwi extension ZIP
         run: |
           cd sourc/bubinga_v460
-          zip -r ../../Bubinga_AI_Kiwi_v4.6.2.zip . -x "./tests/*" "./package.json" "./package-lock.json"
+          zip -r ../../Bubinga_AI_Kiwi_v4.6.3.zip . -x "./tests/*" "./package.json" "./package-lock.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: Bubinga_AI_Kiwi_v4.6.2
-          path: Bubinga_AI_Kiwi_v4.6.2.zip
+          name: Bubinga_AI_Kiwi_v4.6.3
+          path: Bubinga_AI_Kiwi_v4.6.3.zip
           if-no-files-found: error
           retention-days: 30
