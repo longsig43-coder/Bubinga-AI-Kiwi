@@ -742,7 +742,38 @@ function mergeCompatible419(existing,incoming){
  const merged=new Map(prior.map(b=>[b.t,b]));for(const b of incoming)merged.set(b.t,b);
  return [...merged.values()].sort((a,b)=>a.t-b.t).slice(-2000);
 }
-function getData(){const s=$('#symbol').value;if(s==='CSV / JSON')return {bars:cache.imported||[],label:importMode||'ファイル未読込',offline:true};const m=meta[s]||{};return {assetId:({'BIN IDX':'109',LATAM:'50'})[s],...m,bars:cache[keyFor(s,m.assetId)]||[],offline:false};}
+function chartIntervalSeconds420(value){
+ const raw=String(value??'').trim().toLowerCase();
+ const sec=raw.match(/^(\d+)\s*(?:s|sec|secs|second|seconds)$/);
+ if(sec)return Math.max(1,Math.min(86400,Number(sec[1])));
+ const min=raw.match(/^(\d+)\s*(?:m|min|mins|minute|minutes)?$/);
+ if(min)return Math.max(1,Math.min(1440,Number(min[1])))*60;
+ const hour=raw.match(/^(\d+)\s*(?:h|hr|hour|hours)$/);
+ if(hour)return Math.max(1,Math.min(24,Number(hour[1])))*3600;
+ return 60;
+}
+function getData(){
+ const s=$('#symbol').value;
+ if(s==='CSV / JSON')return {bars:cache.imported||[],label:importMode||'ファイル未読込',offline:true,intervalSeconds:60};
+ const m=meta[s]||{},base=cache[keyFor(s,m.assetId)]||[];
+ const obs=nativeObservation420(s),intervalSeconds=chartIntervalSeconds420(obs.match?.row?.resolution);
+ let bars=base,timeframeSource='VERIFIED_1M_CACHE',timeframeReason='';
+ if(intervalSeconds!==60&&m.assetId){
+  const tf=globalThis.BST322_BUBINGA_FEED?.getTimeframeBars?.(m.assetId,intervalSeconds,Date.now());
+  if(tf?.ok&&Array.isArray(tf.bars)){
+   bars=tf.bars.filter(b=>b.complete===true).map(({complete,...b})=>b);
+   timeframeSource=tf.source||'TIMEFRAME_FEED';
+   timeframeReason=tf.reason||'';
+  }else{
+   bars=[];timeframeSource='WAITING_FOR_REAL_TIMEFRAME_DATA';
+   timeframeReason=tf?.reason||'対象時間足の実データ待ち';
+  }
+ }
+ return {assetId:({'BIN IDX':'109',LATAM:'50'})[s],...m,bars,offline:false,
+  intervalSeconds,timeframeSource,timeframeReason,
+  historyReady:intervalSeconds===60?m.historyReady===true:bars.length>=120,
+  stale:intervalSeconds===60?m.stale===true:(!bars.length||Date.now()-bars.at(-1).t>intervalSeconds*2500)};
+}
 // v4.4.1: the monitor consumes the already guarded analysis result. It never
 // changes the broker selection, subscribes to another price stream, or orders.
 let signalMonitorBridgeError440='';
@@ -756,11 +787,12 @@ function callSignalMonitor440(method,payload){
 }
 function monitorDataValid440(symbol,data,bars,now=Date.now()){
  const id=String(data?.assetId??''),name=data?.name||data?.symbol||symbol;
+ const intervalSeconds=Number(data?.intervalSeconds)||60,stepMs=intervalSeconds*1000;
  const lastAt=Number(Array.isArray(bars)?bars.at(-1)?.t:NaN),age=now-lastAt;
  return !!(allowed421.has(symbol)&&name===symbol&&/^\d{1,12}$/.test(id)&&
   data?.ok===true&&data?.historyReady===true&&data?.stale===false&&data?.quoteOnly===false&&
-  !currencyIdConflicts430.has(symbol)&&Array.isArray(bars)&&bars.length>=50&&
-  Number.isFinite(lastAt)&&age>=-60000&&age<=150000);
+  !currencyIdConflicts430.has(symbol)&&Array.isArray(bars)&&bars.length>=120&&
+  Number.isFinite(lastAt)&&age>=-stepMs&&age<=stepMs*2.5);
 }
 function bindSignalMonitor440(){
  const button=$('#signalMonitorOpen');
@@ -1213,7 +1245,7 @@ setInterval(()=>{if(!document.hidden)scanOne();},2800);
 if(!standalone)setTimeout(()=>askCatalog(),6500);
 function render(){
  renderCurrencyControls430();
- const d=getData(),bars=d.bars,now=Date.now(),offline=d.offline,h=Number($('#horizon').value),payout=Number($('#payout').value);
+ const d=getData(),bars=d.bars,now=Date.now(),offline=d.offline,h=Number($('#horizon').value),payout=Number($('#payout').value),intervalSeconds=Number(d.intervalSeconds)||60,stepMs=intervalSeconds*1000;
  const feedStatus=standalone?null:globalThis.BST322_BUBINGA_FEED?.status?.();
  const screenSym=feedStatus?.activeSymbol||'';
  const chartState=offline?null:selectedChartState420($('#symbol').value,screenSym,now);
@@ -1240,15 +1272,15 @@ function render(){
    chartState?.hasReports?'独立分析：'+$('#symbol').value+' ｜ 本体に表示中 '+chartState.seen.join('・')+'（別銘柄のためライブ判定保留）':
    screenSym?'本体の選択銘柄 '+screenSym+' ｜ 分析 '+$('#symbol').value+(symbolMismatch?'（別銘柄・ライブ判定保留）':'（選択を確認）'):
    '独立分析：'+$('#symbol').value+' ｜ 本体の選択銘柄は未確認（'+(feedStatus?.activeDetection||'照合待ち')+'）';
- const evalNow=offline&&bars.length?bars.at(-1).t+60000:now;
+ const evalNow=offline&&bars.length?bars.at(-1).t+stepMs:now;
  const economicBoundary=$('#newsrequired').checked && (now-(news?.at||0)>900000 || (news?.events||[]).some(e=>Number(e.Importance)>=3&&Math.abs(A.eventTime(e.Date)-now)<=900000));
- const signature=JSON.stringify([$('#strict').checked,$('#gate').checked,economicBoundary,$('#symbol').value,tick,h,payout,Math.floor(evalNow/60000),evalNow%60000>10000,$('#newsrequired').checked,news?.at,d.quoteOnly,d.historyReady,d.stale,d.ok,symbolMismatch,liveBlocked]);
+ const signature=JSON.stringify([$('#strict').checked,$('#gate').checked,economicBoundary,$('#symbol').value,tick,h,payout,intervalSeconds,Math.floor(evalNow/stepMs),evalNow%stepMs>Math.min(10000,stepMs*.2),$('#newsrequired').checked,news?.at,d.quoteOnly,d.historyReady,d.stale,d.ok,symbolMismatch,liveBlocked]);
  try{
- if(!cachedResult||cachedKey!==signature){cachedResult=A.evaluate(bars,{strategy:"ensemble",strict:$('#strict').checked,gate:$('#gate').checked,now:evalNow,horizon:h,payout,quoteOnly:d.quoteOnly,historyReady:d.historyReady,dataInvalid:!offline&&(d.stale===true||d.ok!==true||liveBlocked),symbolMismatch,newsRequired:!offline&&$('#newsrequired').checked,newsAt:news?.at,events:news?.events||[]});cachedKey=signature;}
+ if(!cachedResult||cachedKey!==signature){cachedResult=A.evaluate(bars,{strategy:"ensemble",strict:$('#strict').checked,gate:$('#gate').checked,now:evalNow,horizon:h,payout,intervalSeconds,quoteOnly:d.quoteOnly,historyReady:d.historyReady,dataInvalid:!offline&&(d.stale===true||d.ok!==true||liveBlocked||bars.length<120),symbolMismatch,newsRequired:!offline&&$('#newsrequired').checked,newsAt:news?.at,events:news?.events||[]});cachedKey=signature;}
  const r=cachedResult;lastResult=r;analysisSymbol=$('#symbol').value;
  const signal=offline||Date.now()-r.entryAt>10000||liveBlocked||symbolMismatch?'WAIT':r.signal;
  callSignalMonitor440('observe',{
-  symbol:analysisSymbol,assetId:String(d.assetId||''),horizon:h,result:{...r,signal},bars,now,
+  symbol:analysisSymbol,assetId:String(d.assetId||''),horizon:h,intervalSeconds,result:{...r,signal,intervalSeconds},bars,now,
   // A short quote/history delay is data invalidity, not a user/broker pause.
   // Keep these separate so recovery can use the remaining 10-second window.
   allowed:!offline&&!symbolMismatch&&!document.hidden,
