@@ -134,8 +134,8 @@ function features(b,stepMs=STEP){
  return out;
 }
 // Higher-timeframe trend uses only complete, contiguous groups. A group is
-// exposed to a 1m bar at the close of its final component minute. evaluate()
-// supplies completed 1m bars only, so no unfinished 3m/5m values can leak backwards.
+// exposed only after its final component bar has closed. evaluate() supplies
+// completed source bars only, so unfinished higher-interval values cannot leak.
 function confirmedHigherTimeframe(b,minutes,stepMs=STEP){
  const span=minutes*stepMs,groups=[];let i=0;
  while(i<b.length){
@@ -436,7 +436,7 @@ function barsKey(b){
 }
 const modelCache=new Map();
 function modelFor(b,h,payout,ensemble,gateOn,stepMs=STEP){
- const key=[h,payout,ensemble,gateOn,barsKey(b)].join('|');
+ const key=[stepMs,h,payout,ensemble,gateOn,barsKey(b)].join('|');
  const hit=modelCache.get(key);
  if(hit){modelCache.delete(key);modelCache.set(key,hit);return hit;}
  const f=features(b,stepMs),i=b.length-1,breakEven=1/(1+payout);
