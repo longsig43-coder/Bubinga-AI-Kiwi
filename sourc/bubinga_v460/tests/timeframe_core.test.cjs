@@ -38,4 +38,18 @@ assert.equal(ten.bars[0].l, 99);
 assert.equal(ten.bars[0].c, 99);
 assert.equal(ten.bars[1].complete, false);
 
+// The Bubinga feed supplies Unix milliseconds; the core must normalize them
+// without losing the sub-minute candle boundaries.
+const ticksMs = ticks.map(q => ({ t: (base + (q.t - base)) * 1000, price: q.price }));
+const tenMs = tf.buildTickBars(ticksMs, '10s', { now: (base + 30) * 1000, minTicks: 2 });
+assert.equal(tenMs.ok, true);
+assert.equal(tenMs.bars[0].t, base);
+assert.equal(tenMs.bars[0].close, undefined);
+assert.equal(tenMs.bars[0].c, 99);
+
+// A missing one-minute source candle must never be labelled a complete 5m bar.
+const withGap = [oneMinute[0], oneMinute[1], oneMinute[3], oneMinute[4]];
+const gapResult = tf.aggregateOHLC(withGap, '1m', '5m');
+assert.equal(gapResult.bars[0].complete, false);
+
 console.log('timeframe_core: all tests passed');
