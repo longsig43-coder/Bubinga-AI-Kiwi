@@ -998,7 +998,7 @@ function plot(r,live){
  const recent=combined.slice().sort((a,b)=>b.entryAt-a.entryAt).slice(0,5);
  $('#visibleMarkList').innerHTML=recent.length?recent.map(m=>'<div class="record"><span><strong>'+esc(clock(m.entryAt))+' '+(m.dir==='HIGH'?'▲HIGH':'▼LOW')+'</strong> → '+esc(clock(m.expiry))+'</span><span class="'+(m.result==='○'?'HIGH':m.result==='×'?'LOW':'WAIT')+'">'+esc(m.result||'未判定')+'</span></div>').join(''):
   '<span class="muted">表示中の範囲には印がありません。20本表示にするか「前の20本」でさかのぼれます。</span>';
- if(pageEnd===null&&live&&(!bars.length||live.bar.t===bars.at(-1).t+60000)){
+ if((Number(r.intervalSeconds)||60)===60&&pageEnd===null&&live&&(!bars.length||live.bar.t===bars.at(-1).t+60000)){
   bars.push(live.bar);
   const closes=r.bars.slice(-49).map(b=>b.c).concat(live.bar.c);let provisional=null;
   if(closes.length===50){const mean=a=>a.reduce((z,v)=>z+v,0)/a.length,c20=closes.slice(-20),ma20=mean(c20),sd=Math.sqrt(mean(c20.map(v=>(v-ma20)**2)));provisional={ma20,ma50:mean(closes),upper:ma20+2*sd,lower:ma20-2*sd};}
