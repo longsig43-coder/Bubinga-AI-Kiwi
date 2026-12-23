@@ -1552,9 +1552,11 @@ if(!standalone){
    }if(e.data.kind==='LINES_STATUS'){
     const q=e.data.data||{},target=currencyName430(q.target||'');
     if(target!==$('#symbol').value)return;
-    const result=q.result||{},status=$('#nativeLineStatus');
+    const result=q.result||{},status=$('#nativeLineStatus'),lw=nativeLightweightResults527.get(target)||{};
+    const lwLines=Number(lw.structureLines||0),lwLevels=Number(lw.structureLevels||0),lwTrends=Number(lw.trendLines||0);
     const lineText=result.ok===true?
       '本体チャート線：'+result.rendered+'本を描画（OHLC一致確認済）':
+      lwLines>0?'本体チャート線：支持・抵抗 '+lwLevels+'本／トレンド '+lwTrends+'本を表示':
       '本体チャート線：'+String(result.reason||'描画待ち')+' ／ 要求 '+Number(result.requested||0)+'本';
     if(status)status.textContent=lineText;
     notifyUnifiedChartStatus({target,channel:'lines',ok:result.ok===true,reason:result.reason||'',status:target+'：'+lineText});
@@ -1584,11 +1586,15 @@ if(!standalone){
     const nativeLabel=tvMa&&tvBb?'TradingView本体 EMA9/20・BB 表示済':tvMa?'TradingView EMA9/20 表示済':tvBb?'TradingView BB 表示済':'';
     const videoScore=result.videoScore||{},videoSummary=Number.isFinite(Number(videoScore.logisticProbUp))?' / ST-LR '+Math.round(Number(videoScore.logisticProbUp))+'%・Volume Δ '+(Number(videoScore.volumeDeltaPct)>0?'+':'')+Math.round(Number(videoScore.volumeDeltaPct)||0)+'%'+(videoScore.volumeDeltaSource==='VOLUME'?' 実量':' 推定'):'';
     const videoLines=result.videoIndicators?Object.values(result.videoIndicators).filter(Boolean).length:0;
+    const structureLines=Number(result.structureLines||0),structureLevels=Number(result.structureLevels||0),trendLines=Number(result.trendLines||0);
+    const structureText=structureLines>0?' / 支持・抵抗 '+structureLevels+'本・トレンド '+trendLines+'本':'';
     const detail=nativeLabel?(nativeLabel+(result.ok?' / Lightweight系列・動画参考指標 '+videoLines+'本':' / '+String(result.reason||'補助描画待ち'))+videoSummary+markerSummary):
       result.ok?(result.mode==='DOM_RASTER_OVERLAY'?'Canvas座標校正オーバーレイ：EMA9/20・BB表示'+videoSummary+markerSummary:result.mode==='PIXEL_SPACE_INDICATORS'?'表示中ローソク足ピクセルからEMA/BB表示'+videoSummary+markerSummary:'Lightweight Charts：EMA9/20・BB・ST-LR・CZ Delta表示'+videoSummary+markerSummary):
       result.indicatorsOk?'EMA9/20・BB表示済み / 動画参考指標・矢印状態を確認中：'+String(result.reason||'未確認')+videoSummary+markerSummary:
       'TradingView study / Lightweight API / Bubinga OHLC fallback：'+String(result.reason||'表示待ち')+' / API候補 '+Number(result.apiCandidates||0)+' / 足 '+Number(result.bars||0);
-    if(el)el.textContent=target+'：'+detail;
+    if(el)el.textContent=target+'：'+detail+structureText;
+    const lineStatus=$('#nativeLineStatus');
+    if(lineStatus&&structureLines>0)lineStatus.textContent=target+'：支持・抵抗 '+structureLevels+'本／トレンド '+trendLines+'本を表示';
     notifyUnifiedChartStatus({target,channel:'lightweight',ok:result.ok===true|| (tvMa&&tvBb),reason:result.reason||'',status:detail,details:{...result,nativeStudiesPresent:{ma:tvMa,bb:tvBb},indicatorEngine:'TRADINGVIEW_NATIVE_FIRST_BUBINGA_OHLC_FALLBACK'}});
     return;
    }if(e.data.kind==='TV_CANDLES'){
