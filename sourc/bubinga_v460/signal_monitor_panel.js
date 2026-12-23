@@ -1,4 +1,4 @@
-/* Bubinga Signal Desk + Integrated Currency Switcher v4.6.6 */
+/* Bubinga Signal Desk + Integrated Currency Switcher v4.6.7 */
 (function (g) {
   'use strict';
   if (typeof document === 'undefined' || window.top !== window || g.BAI_SIGNAL_MONITOR ||
