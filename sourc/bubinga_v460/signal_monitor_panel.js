@@ -1,10 +1,10 @@
-/* Bubinga Signal Desk + Integrated Currency Switcher v4.6.5 */
+/* Bubinga Signal Desk + Integrated Currency Switcher v4.6.6 */
 (function (g) {
   'use strict';
   if (typeof document === 'undefined' || window.top !== window || g.BAI_SIGNAL_MONITOR ||
       document.getElementById('bai-app') || !g.BubingaSignalMonitor) return;
 
-  const VERSION = '4.6.5';
+  const VERSION = '4.6.6';
   const STORAGE_KEY = 'bai_signal_monitor_v1';
   const OTC_KEY = 'bai_allow_otc_broker_429';
   const SYMBOLS = ['GBP/JPY', 'USD/JPY', 'EUR/USD', 'EUR/JPY', 'AUD/JPY', 'LATAM', 'BIN IDX', 'ASIA'];
