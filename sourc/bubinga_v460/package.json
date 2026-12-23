@@ -1,0 +1,9 @@
+{
+  "name": "bubinga-ai-kiwi",
+  "version": "4.6.1",
+  "private": true,
+  "description": "Bubinga Kiwi extension timeframe core tests",
+  "scripts": {
+    "test": "node tests/timeframe_core.test.cjs"
+  }
+}
