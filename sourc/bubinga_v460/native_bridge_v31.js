@@ -2314,37 +2314,71 @@
   // EMA/BB plus journal markers as owned native series.
   const bstLwOwned=new WeakMap();
   let bstLwDiscoveryCache=null,bstLwDiscoveryAt=0;
-  function bstLwPush(queue,seen,value,label,depth=0){
-    try{if(!value||(typeof value!=='object'&&typeof value!=='function')||seen.has(value)||depth>7)return;seen.add(value);queue.push({value,label,depth})}catch(_){}
+  function bstLwVisibleRoots540(){
+    const out=[];
+    try{for(const root of document.querySelectorAll('.tv-lightweight-charts')){
+      const r=root.getBoundingClientRect();if(r.width<=120||r.height<=100||r.right<=0||r.bottom<=0||r.left>=(window.innerWidth||0)||r.top>=(window.innerHeight||0))continue;
+      let visible=true;
+      for(let e=root,n=0;e&&n<9;e=e.parentElement,n++){
+        const cs=getComputedStyle(e);
+        if(cs.display==='none'||cs.visibility==='hidden'||Number(cs.opacity||1)<=.05){visible=false;break;}
+      }
+      if(visible)out.push(root);
+    }}catch(_){}
+    return out;
+  }
+  function bstLwPush(queue,seen,value,label,depth=0,root=null){
+    try{if(!value||(typeof value!=='object'&&typeof value!=='function')||depth>7)return;
+      if(seen.has(value)){
+        const prior=queue.find(x=>x.value===value);
+        if(prior&&!prior.root&&root)prior.root=root;
+        return;
+      }
+      seen.add(value);queue.push({value,label,depth,root});
+    }catch(_){}
   }
   function bstLwDiscover(force=false){
     if(!force&&bstLwDiscoveryCache&&Date.now()-bstLwDiscoveryAt<20000&&bstLwDiscoveryCache.charts.every(x=>x.root?.isConnected!==false))return bstLwDiscoveryCache;
-    const out=[],seen=new Set(),queue=[];
-    const seeds=[];
-    try{for(const el of document.querySelectorAll('.tv-lightweight-charts,.mwc-chart-wrapper,.mwc-chart-plot,.chart-plot,.chart-plot-main,canvas')){
-      let n=el,depth=0;while(n&&depth++<4){try{if(n.__vueParentComponent)seeds.push({v:n.__vueParentComponent,label:'VUE:'+String(n.className?.baseVal||n.className||n.tagName)})}catch(_){}try{if(n.__vue__?.$)seeds.push({v:n.__vue__.$,label:'VUE2'})}catch(_){}n=n.parentElement}
-    }}catch(_){}
-    try{const w=window;for(const k of ['LightweightCharts','tvWidget','widget','chartWidget','tradingViewWidget']){try{bstLwPush(queue,seen,w[k],'WIN:'+k,0)}catch(_){}}}catch(_){}
-    for(const x of seeds)bstLwPush(queue,seen,x.v,x.label,0);
+    const out=[],seen=new Set(),queue=[],roots=bstLwVisibleRoots540(),seeds=[];
+    try{
+      const selector='.tv-lightweight-charts,.mwc-chart-wrapper,.mwc-chart-plot,.chart-plot,.chart-plot-main,canvas';
+      for(const el of document.querySelectorAll(selector)){
+        const ownerRoot=roots.find(root=>root===el||root.contains(el))||null;
+        let n=el,depth=0;
+        while(n&&depth++<7){
+          if(ownerRoot){
+            try{if(n.__vueParentComponent)seeds.push({v:n.__vueParentComponent,label:'VUE:'+String(n.className?.baseVal||n.className||n.tagName),root:ownerRoot})}catch(_){}
+            try{if(n.__vue__?.$)seeds.push({v:n.__vue__.$,label:'VUE2',root:ownerRoot})}catch(_){}
+          }
+          n=n.parentElement;
+        }
+      }
+    }catch(_){}
+    // Vue seeds are queued before globals so a shared API object inherits the
+    // closest visible chart root rather than an unscoped window reference.
+    for(const x of seeds)bstLwPush(queue,seen,x.v,x.label,0,x.root);
+    try{const w=window;for(const k of ['LightweightCharts','tvWidget','widget','chartWidget','tradingViewWidget']){try{bstLwPush(queue,seen,w[k],'WIN:'+k,0,null)}catch(_){}}}catch(_){}
     const hot=['setupState','ctx','proxy','exposed','refs','data','subTree','vnode','component','parent','root','chart','chartApi','api','widget','chartWidget','model','chartModel','mainSeries','candleSeries','series','value','_value','current'];
     let scanned=0;
-    while(queue.length&&scanned++<2400){
-      const {value:v,label,depth}=queue.shift();
+    while(queue.length&&scanned++<2600){
+      const {value:v,label,depth,root}=queue.shift();
       try{
         const ts=typeof v.timeScale==='function'?v.timeScale():null;
         if(ts&&typeof ts.timeToCoordinate==='function'&&(typeof v.addLineSeries==='function'||typeof v.addSeries==='function')&&typeof v.removeSeries==='function'){
-          if(!out.some(x=>x.chart===v))out.push({chart:v,root:null,label,version:typeof v.addLineSeries==='function'?'v4-api':'v5-api'});
+          const prior=out.find(x=>x.chart===v);
+          if(prior){if(!prior.root&&root)prior.root=root;}
+          else out.push({chart:v,root:root||null,label,version:typeof v.addLineSeries==='function'?'v4-api':'v5-api'});
         }
       }catch(_){}
       if(depth>=7)continue;
       const keys=[];for(const k of hot)keys.push(k);
       try{for(const k of Reflect.ownKeys(v).slice(0,100))if(typeof k==='string'&&!keys.includes(k))keys.push(k)}catch(_){}
-      for(const k of keys.slice(0,115)){let q;try{q=v[k]}catch(_){continue}if(!q||(typeof q!=='object'&&typeof q!=='function'))continue;bstLwPush(queue,seen,q,label+'.'+String(k),depth+1)}
+      for(const k of keys.slice(0,115)){let q;try{q=v[k]}catch(_){continue}if(!q||(typeof q!=='object'&&typeof q!=='function'))continue;bstLwPush(queue,seen,q,label+'.'+String(k),depth+1,root)}
     }
-    // Associate each API with the one visible chart root in this iframe. Never
-    // spray a chart overlay across sibling instruments.
-    let roots=[];try{roots=[...document.querySelectorAll('.tv-lightweight-charts')].filter(e=>{const r=e.getBoundingClientRect();return r.width>120&&r.height>100})}catch(_){}
-    for(const q of out){q.root=roots.length===1?roots[0]:null;}
+    // A single visible plot is unambiguous even when the chart API is exposed
+    // only from a window-level wrapper. With several plots, require the Vue-root
+    // association above and never assign one chart API to every instrument.
+    if(roots.length===1)for(const q of out)if(!q.root)q.root=roots[0];
     bstLwDiscoveryCache={charts:out,roots:roots.length,scanned};bstLwDiscoveryAt=Date.now();return bstLwDiscoveryCache;
   }
   async function bstLwClearOwned(chart){
