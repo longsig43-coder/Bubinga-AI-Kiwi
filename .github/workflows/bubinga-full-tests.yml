@@ -1,4 +1,4 @@
-name: Bubinga full regression tests
+name: Bubinga full regression and package
 
 on:
   push:
@@ -17,3 +17,20 @@ jobs:
         with:
           node-version: 20
       - run: npm test
+
+  package:
+    if: github.event_name == 'push'
+    needs: regression
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Kiwi extension ZIP
+        run: |
+          cd sourc/bubinga_v460
+          zip -r ../../Bubinga_AI_Kiwi_v4.6.2.zip . -x "./tests/*" "./package.json" "./package-lock.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bubinga_AI_Kiwi_v4.6.2
+          path: Bubinga_AI_Kiwi_v4.6.2.zip
+          if-no-files-found: error
+          retention-days: 30
