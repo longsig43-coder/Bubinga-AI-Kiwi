@@ -68,4 +68,22 @@ assert.equal(settled.settledRecords.length, 1);
 assert.equal(settled.settledRecords[0].intervalSeconds, 10);
 assert.ok(['WIN', 'LOSS', 'TIE'].includes(settled.settledRecords[0].result));
 assert.equal(monitor.snapshot({ intervalSeconds: 10 }).records.length, 1);
+
+// Existing v1 minute records remain importable and are upgraded to the
+// timeframe-aware v2 identity without losing their historical outcomes.
+const exported = monitor.exportState();
+const legacyRecords = exported.records.map(record => {
+  const copy = { ...record };
+  copy.id = copy.symbol + '|' + copy.assetId + '|' + copy.horizon + '|' + copy.entryAt;
+  delete copy.intervalSeconds;
+  return copy;
+});
+const legacyMonitor = api.create({ now: slot2 + stepMs + 2000 });
+const migration = legacyMonitor.restoreState({
+  schemaVersion: 1,
+  methodId: 'bubinga-ensemble-minute-reference-v1',
+  records: legacyRecords
+}, { now: slot2 + stepMs + 2000 });
+assert.equal(migration.restored, 1);
+assert.equal(legacyMonitor.snapshot({ intervalSeconds: 60 }).records.length, 1);
 console.log('signal_monitor_interval: all tests passed');
