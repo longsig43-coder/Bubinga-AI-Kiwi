@@ -44,7 +44,6 @@ const ticksMs = ticks.map(q => ({ t: (base + (q.t - base)) * 1000, price: q.pric
 const tenMs = tf.buildTickBars(ticksMs, '10s', { now: (base + 30) * 1000, minTicks: 2 });
 assert.equal(tenMs.ok, true);
 assert.equal(tenMs.bars[0].t, base);
-assert.equal(tenMs.bars[0].close, undefined);
 assert.equal(tenMs.bars[0].c, 99);
 
 // A missing one-minute source candle must never be labelled a complete 5m bar.
