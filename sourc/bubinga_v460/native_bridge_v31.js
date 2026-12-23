@@ -3146,9 +3146,11 @@
         const chartBars=await bst31BarsFor(f);
         let actualResolution='';try{actualResolution=String(f.c?.resolution?.()||chartBars?.resolution||'')}catch(_){actualResolution=String(chartBars?.resolution||'')}
         lastResolution=actualResolution;
-        if(!actualResolution||!bst3335IsOneMinuteResolution(actualResolution)){
+        // v4.6.4: line overlays follow the chart's actual timeframe.
+        // The OHLC alignment check below is the safety gate; do not hard-code 1m.
+        if(!actualResolution){
           for(const k of [...m.keys()])await bst31RemoveOwned(f.c,bst31OwnedLines,k);
-          reason='ONE_MINUTE_CHART_REQUIRED';continue;
+          reason='CHART_RESOLUTION_UNAVAILABLE';continue;
         }
         {
           const src=sourceRaw.map(bst3317NormBar).filter(q=>q&&[q.t,q.o,q.h,q.l,q.c].every(Number.isFinite));
