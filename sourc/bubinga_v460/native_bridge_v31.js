@@ -2686,20 +2686,25 @@
     }catch(_){return null}
   }
   function bstLwRasterSvgEl(tag,attrs,parent){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs||{}))e.setAttribute(k,String(v));parent.appendChild(e);return e}
-  function bstLwRasterSymbolMatches(root,target,hostVerification){
-    try{const a=bst31Norm(target);if(!a)return false;
-      // First choice: an instrument name printed next to the live OHLC header.
-      // If the site no longer exposes that header as DOM text (it is painted
-      // into canvas on some mobile releases), use the host-page proof only when
-      // it confirmed one active tab and exactly one visible chart root.
+  function bstLwRasterRootHeaderMatches540(root,target){
+    try{const wanted=bst31Norm(target);if(!wanted)return false;
       for(let e=root,n=0;e&&n<10;e=e.parentElement,n++){
         const raw=String(e.innerText||e.textContent||'').trim();
         if(!/\bO\s*[-+]?\d[\d,]*(?:\.\d+)?\s+H\s*[-+]?\d/i.test(raw))continue;
         const ix=raw.search(/\sO\s*[-+]?\d/i);if(ix<1)continue;
-        const shown=bst31Norm(raw.slice(0,ix));return shown===a;
+        return bst31Norm(raw.slice(0,ix))===wanted;
       }
-      const local=bst31Norm(bstLocalName661());if(local)return local===a;
-      return hostVerification?.verified===true&&String(hostVerification.source||'').includes('SINGLE_CHART')&&Number(hostVerification.rootCount)===1&&bst31Norm(hostVerification.activeTab||target)===a;
+    }catch(_){}
+    return false;
+  }
+  function bstLwRasterSymbolMatches(root,target,hostVerification){
+    try{const a=bst31Norm(target);if(!a)return false;
+      // Prefer the symbol printed beside this exact chart's OHLC header. The
+      // page-wide active tab is only a safe fallback when one visible plot exists.
+      if(bstLwRasterRootHeaderMatches540(root,target))return true;
+      const local=bst31Norm(bstLocalName661());
+      if(local&&local===a&&bstLwVisibleRoots540().length===1)return true;
+      return hostVerification?.verified===true&&String(hostVerification.source||'').includes('SINGLE_CHART')&&Number(hostVerification.rootCount)===1&&bst31Norm(hostVerification.activeTab||target)===a&&bstLwVisibleRoots540().length===1;
     }catch(_){return false}
   }
   function bstLwRasterClear(root){try{const svg=root&&bstLwRasterSvgByRoot.get(root);svg?.remove();if(root){bstLwRasterSvgByRoot.delete(root);bstLwRasterCanvasByRoot.delete(root);bstLwRasterRenderCache.delete(root)}}catch(_){}}
@@ -3012,9 +3017,10 @@
     }catch(e){return {ok:false,reason:'DOM_RASTER_OVERLAY_ERROR',error:String(e?.message||e).slice(0,140)}}
   }
   function bstLwRasterFallback(req,found,bars0,items,target){
-    const roots=[...document.querySelectorAll('.tv-lightweight-charts')].filter(e=>{const r=e.getBoundingClientRect();return r.width>120&&r.height>100});
-    if(roots.length!==1){for(const e of document.querySelectorAll('.tv-lightweight-charts'))bstLwRasterClear(e);return {ok:false,reason:'RASTER_ROOT_NOT_UNIQUE',target,roots:roots.length,apiCandidates:found.charts.length,bars:bars0.length};}
-    const root=roots[0];if(!bstLwRasterSymbolMatches(root,target,req?.hostVerification)){bstLwRasterClear(root);return {ok:false,reason:'RASTER_SYMBOL_NOT_VERIFIED',target,roots:roots.length,bars:bars0.length,hostVerification:req?.hostVerification||null};}
+    const roots=bstLwVisibleRoots540();
+    const exactRoots=roots.filter(root=>bstLwRasterRootHeaderMatches540(root,target));
+    const root=exactRoots.length===1?exactRoots[0]:(roots.length===1&&bstLwRasterSymbolMatches(roots[0],target,req?.hostVerification)?roots[0]:null);
+    if(!root)return {ok:false,reason:roots.length>1?'RASTER_ROOT_NOT_UNIQUE':(roots.length?'RASTER_SYMBOL_NOT_VERIFIED':'RASTER_ROOT_NOT_FOUND'),target,roots:roots.length,matchedRoots:exactRoots.length,apiCandidates:found.charts.length,bars:bars0.length,hostVerification:req?.hostVerification||null};
     if(!bars0.length){bstLwRasterClear(root);return {ok:false,reason:'SOURCE_BARS_EMPTY',target,roots:roots.length};}
     const interval=bstLwInterval(root,bars0,Number(req?.sourceInterval)||60),sourceInterval=Number(req?.sourceInterval)||60;
     if(interval+0.5<sourceInterval){bstLwRasterClear(root);return {ok:false,reason:'SOURCE_INTERVAL_TOO_COARSE',target,interval,sourceInterval,bars:bars0.length};}
@@ -3031,7 +3037,7 @@
   }
   async function bstLwApply(req){
     const target=bst31Norm(req?.target||''),bars0=bstLwNormalizeBars(req?.sourceBars),baseItems=Array.isArray(req?.marks)?req.marks:[],interval0=Number(req?.sourceInterval)||60,videoSignals=Array.isArray(req?.videoSeries?.signals)?req.videoSeries.signals:[],videoItems=videoSignals.map(q=>({entry:Number(q.entry),entryPrice:Number(q.entryPrice),dir:q.dir,kind:q.kind,prob:q.prob})),items=[...baseItems.filter(m=>!['○','×','△'].includes(String(m?.result||''))),...videoItems];
-    const found=bstLwDiscover(),hostVerified=req?.hostVerification?.verified===true&&Number(req?.hostVerification?.rootCount)===1&&bst31Norm(req?.hostVerification?.activeTab||target)===target,matched=found.charts.filter(q=>q.root&&(!target||bst31Norm(bstLocalName661())===target||bst31Norm(bstChartName661(q.chart))===target||bst31Norm(q.label).includes(target)||(hostVerified&&found.roots===1)));
+    const found=bstLwDiscover(),hostVerified=req?.hostVerification?.verified===true&&Number(req?.hostVerification?.rootCount)===1&&bst31Norm(req?.hostVerification?.activeTab||target)===target,matched=found.charts.filter(q=>q.root&&(!target||bst31Norm(bstChartName661(q.chart))===target||bstLwRasterRootHeaderMatches540(q.root,target)||(found.roots===1&&(bst31Norm(bstLocalName661())===target||bst31Norm(q.label).includes(target)||hostVerified))));
     if(!found.roots){
       const fallback=bstLwRasterFallback(req,found,bars0,items,target);
       if(fallback.ok||fallback.overlayPreserved)return {...fallback,apiCandidates:found.charts.length,roots:found.roots,scanned:found.scanned,apiReason:'LIGHTWEIGHT_API_DISCOVERY_TEMPORARILY_UNAVAILABLE'};
