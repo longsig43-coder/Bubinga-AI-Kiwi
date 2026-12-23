@@ -1,1 +1,0 @@
-CI trigger for the corrected one-minute history migration test.
