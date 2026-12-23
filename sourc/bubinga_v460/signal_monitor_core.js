@@ -85,7 +85,7 @@
     const channels = new Map(), records = new Map();
     let activeKey = '', updatedAt = finite(options.now) ? options.now : Date.now();
     const meta = {
-      version: VERSION, strategy: '17手法総合（既存8手法＋追加5指標＋上位足・市場構造・RSIダイバージェンス）', methodId: 'bubinga-ensemble-minute-reference-v1',
+      version: VERSION, strategy: '17手法総合（既存8手法＋追加5指標＋上位足・市場構造・RSIダイバージェンス）', methodId: 'bubinga-ensemble-timeframe-reference-v2',
       method: '記録時に取得済みの開始1分足の始値から、設定した1・3・5分後の確定足終値までを比較するサイン検証。実際の約定・取引成績ではありません。',
       strongRule: '中シグナル：スコア差1.35以上・3票一致 / 強シグナル：スコア差4.0以上・4票一致。勝つ確率を示す値ではありません。',
       lossGuardRule: '連敗による自動停止は無効。連敗数は表示・記録のみ。',
@@ -255,7 +255,7 @@
         } else if (result.signal !== candidate) {
           state.phase = 'HOLD'; state.reason = '候補方向と確定判定が一致しません';
         } else if (!normalized.bars.has(result.entryAt)) {
-          state.phase = 'HOLD'; state.reason = '開始1分足の基準始値を確認中';
+          state.phase = 'HOLD'; state.reason = '開始足の基準始値を確認中';
         } else {
           const entryBar = normalized.bars.get(result.entryAt);
           const record = {
