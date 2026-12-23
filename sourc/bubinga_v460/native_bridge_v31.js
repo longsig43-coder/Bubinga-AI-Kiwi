@@ -1271,8 +1271,10 @@
   }
   async function getBarsDatafeed226(chart,owner,label){
     const dfs=findDatafeeds226(chart,owner);if(!dfs.length)return {ok:false,reason:'NO_DATAFEED',datafeeds:0};
+    // Preserve the broker chart's actual interval. Falling back to 1m here
+    // mislabels 5m/10s data and makes downstream alignment impossible.
     let resolution='1';try{resolution=String(chart?.resolution?.()||'1')}catch(_){}
-    if(!['1','1m','1M','1min','1minute'].includes(resolution))resolution='1';
+    if(!resolution)resolution='1';
     let lastReason='';
     for(const f of dfs){
       try{
