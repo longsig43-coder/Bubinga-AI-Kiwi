@@ -2080,7 +2080,9 @@
         for(const f of matches.slice(0,10)){
           const c=f.c,out={name:targetName,ok:false,method:(assigned===targetName?'FRAME676>':'SYMBOL676>'),reason:'',symbol:String(f.symbol||''),label:String(f.label||''),targetSec};
           try{
-            const res=String(c.resolution?.()||'');if(res&&res!=='1'&&typeof c.setResolution==='function'){try{await Promise.race([Promise.resolve(c.setResolution('1')),wait(850)]);out.method+='1M>'; }catch(_){} }
+            // Never change the user's selected chart interval as a side effect
+            // of refresh/position maintenance. Read and preserve the native value.
+            const res=String(c.resolution?.()||'');out.resolution=res;
             const liveClock=bstLiveClockSec682();
             // v682: prefer the visible Bubinga server/chart clock. The scanner feed
             // can be stale for tens of minutes even while the chart clock continues.
