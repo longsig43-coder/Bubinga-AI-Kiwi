@@ -453,6 +453,29 @@
       const ticks=rawQuoteSeries.get(id)||[];
       return tf.buildTickBars(ticks,intervalSeconds,{now,minTicks:2});
     },
+    // Unified, non-fabricating interval accessor. Returned timestamps are
+    // milliseconds to match the existing AI and chart bridge interfaces.
+    getTimeframeBars:(assetId,intervalSeconds,now=Date.now())=>{
+      const id=cleanId(assetId),seconds=Number(intervalSeconds),tf=globalThis.BST_TIMEFRAME_CORE;
+      if(!id||!Number.isFinite(seconds)||seconds<=0||!tf)return {ok:false,reason:'INVALID_REQUEST',bars:[]};
+      const row=[...state.values()].find(x=>String(x?.assetId||'')===id&&x?.ok);
+      const nowSec=Math.floor(Number(now)/1000);
+      let result;
+      if(seconds<60){
+        result=tf.buildTickBars(rawQuoteSeries.get(id)||[],seconds,{now,minTicks:2});
+      }else{
+        const source=Array.isArray(row?.apiBars)&&row.apiBars.length?row.apiBars:row?.bars||[];
+        const base=tf.normalizeBars(source.map(b=>({...b,t:Number(b.t)/1000})),60);
+        if(seconds===60){
+          result={ok:base.length>0,sourceSeconds:60,intervalSeconds:60,bars:base.map(b=>({...b,complete:nowSec>=b.t+60}))};
+        }else{
+          result=tf.aggregateOHLC(base,'60s',seconds);
+          if(result.ok)result.bars=result.bars.map(b=>({...b,complete:b.complete&&nowSec>=b.t+seconds}));
+        }
+      }
+      if(!result?.ok)return result||{ok:false,reason:'NO_VALID_BARS',bars:[]};
+      return {...result,assetId:id,symbol:row?.name||'',source:seconds<60?'LIVE_TICKS':seconds===60?'VERIFIED_1M_OHLC':'AGGREGATED_VERIFIED_1M',bars:result.bars.map(b=>({...b,t:b.t*1000}))};
+    },
     status:()=>({catalog:[...catalog].map(([name,assetId])=>({name,assetId})),catalogAt,catalogSource,catalogMessages,catalogConflicts,preferredSymbol,busy,lastCycle,initialCycleDone,activeSymbol:detectActiveSymbolFromPage(),activeDetection,activeCandidates,chartDiagnostics:Object.fromEntries(chartDiagnostics),lastRows,quotes:[...lastQuote].map(([id,q])=>({assetId:id,...q,rawTickCount:(rawQuoteSeries.get(id)||[]).length})),rows:trackedRows()})};
   // Previously discovered name/ID pairs are remembered for 24 hours only.
   // The cached pairs remain unverified until fresh broker OHLC is fetched.
