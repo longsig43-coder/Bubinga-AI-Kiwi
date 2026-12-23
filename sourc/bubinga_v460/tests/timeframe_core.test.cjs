@@ -51,4 +51,33 @@ const withGap = [oneMinute[0], oneMinute[1], oneMinute[3], oneMinute[4]];
 const gapResult = tf.aggregateOHLC(withGap, '1m', '5m');
 assert.equal(gapResult.bars[0].complete, false);
 
+// The AI evaluator must accept the actual candle interval and calculate
+// entry/expiry timestamps in that interval, not silently fall back to 1m.
+const ai = require('../ai_core.js');
+for (const stepMs of [10_000, 300_000]) {
+  let price = 100;
+  const bars = Array.from({ length: 240 }, (_, i) => {
+    const open = price;
+    price += Math.sin(i / 7) * 0.08 + Math.cos(i / 13) * 0.025;
+    return {
+      t: 1_800_000_000_000 - (1_800_000_000_000 % stepMs) - 240 * stepMs + i * stepMs,
+      o: open, h: Math.max(open, price) + 0.03,
+      l: Math.min(open, price) - 0.03, c: price
+    };
+  });
+  const last = bars[bars.length - 1];
+  const result = ai.evaluate(bars, {
+    now: last.t + stepMs + 1000,
+    horizon: 3,
+    intervalSeconds: stepMs / 1000,
+    strategy: 'ensemble',
+    strict: false,
+    gate: false
+  });
+  assert.equal(result.intervalSeconds, stepMs / 1000);
+  assert.equal(result.asOf, last.t);
+  assert.equal(result.entryAt, last.t + stepMs);
+  assert.equal(result.expiryAt - result.entryAt, 3 * stepMs);
+}
+
 console.log('timeframe_core: all tests passed');
