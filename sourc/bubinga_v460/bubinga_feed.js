@@ -309,9 +309,9 @@
     const raw=rawQuoteSeries.get(id)||[];
     if(raw.length&&t<raw[raw.length-1].t)return false;
     if(!raw.length||t>raw[raw.length-1].t||price!==raw[raw.length-1].price)raw.push({t,price});
-    const cutoff=now-300000;
+    const cutoff=now-1800000; // retain up to 30 minutes for 10s candle warm-up
     while(raw.length&&raw[0].t<cutoff)raw.shift();
-    if(raw.length>3000)raw.splice(0,raw.length-3000);
+    if(raw.length>12000)raw.splice(0,raw.length-12000);
     rawQuoteSeries.set(id,raw);
     const minute=Math.floor(t/60000)*60000;
     const arr=tickSeries.get(id)||[],last=arr[arr.length-1];
