@@ -31,7 +31,7 @@
     lastRows=trackedRows();publish(lastRows);return added;
   }
   const DEFAULT_IDS={'BIN IDX':['109'],'ASIA':['343','99'],'LATAM':['50']};
-  const state=new Map(),latest=new Map(),tickSeries=new Map(),lastQuote=new Map(),chartDiagnostics=new Map();let activeDetectedSymbol='',busy=false,lastCycle=0,seq=0,initialCycleDone=false,lastRows=[],lastTickPublish=0,tickPublishTimer=0;
+  const state=new Map(),latest=new Map(),tickSeries=new Map(),rawQuoteSeries=new Map(),lastQuote=new Map(),chartDiagnostics=new Map();let activeDetectedSymbol='',busy=false,lastCycle=0,seq=0,initialCycleDone=false,lastRows=[],lastTickPublish=0,tickPublishTimer=0;
   const cleanId=v=>String(v||'').replace(/\D/g,'');
   const displayNorm=s=>String(s||'').normalize('NFKC').replace(/\s+/g,' ').trim().toUpperCase().replace(/\s+OTC$/,' (OTC)');
   const norm=s=>pairCanonical(displayNorm(s)).replace(/\s*\(OTC\)\s*$/i,'');
@@ -304,6 +304,15 @@
     // row establishes the exact symbol↔assetId association.
     for(const [name,row] of state)if(!NAMES.includes(name)&&row?.ok&&row.historyReady&&!row.quoteOnly&&String(row.assetId)===id&&!names.includes(name))names.push(name);
     if(!names.length)return false;
+    // Keep the original timestamped quote observations separately from the
+    // legacy 1-minute quote OHLC. Sub-minute candles must use real ticks only.
+    const raw=rawQuoteSeries.get(id)||[];
+    if(raw.length&&t<raw[raw.length-1].t)return false;
+    if(!raw.length||t>raw[raw.length-1].t||price!==raw[raw.length-1].price)raw.push({t,price});
+    const cutoff=now-300000;
+    while(raw.length&&raw[0].t<cutoff)raw.shift();
+    if(raw.length>3000)raw.splice(0,raw.length-3000);
+    rawQuoteSeries.set(id,raw);
     const minute=Math.floor(t/60000)*60000;
     const arr=tickSeries.get(id)||[],last=arr[arr.length-1];
     if(last&&minute<last.t)return false;
@@ -438,7 +447,13 @@
     tick334(data.__BST334_FEED_QUOTE?data.quote:data);
   }catch(_){}},false);
   globalThis.BST322_BUBINGA_FEED={parseCandles,refresh:()=>cycle(true),ingestQuote:tick334,ingestChartBars:chartBars334,chartSymbol:chartSymbol342,recordChartDiagnostics:rememberChartDiagnostics342,getActiveSymbol:detectActiveSymbolFromPage,registerCatalog,setPreferredSymbol:v=>{const name=trustedName(v);if(name){desiredSymbol=name;requestSelected(name);}},requestSelected,
-    status:()=>({catalog:[...catalog].map(([name,assetId])=>({name,assetId})),catalogAt,catalogSource,catalogMessages,catalogConflicts,preferredSymbol,busy,lastCycle,initialCycleDone,activeSymbol:detectActiveSymbolFromPage(),activeDetection,activeCandidates,chartDiagnostics:Object.fromEntries(chartDiagnostics),lastRows,quotes:[...lastQuote].map(([id,q])=>({assetId:id,...q})),rows:trackedRows()})};
+    getSubMinuteBars:(assetId,intervalSeconds,now=Date.now())=>{
+      const id=cleanId(assetId),tf=globalThis.BST_TIMEFRAME_CORE;
+      if(!id||!tf||typeof tf.buildTickBars!=='function')return {ok:false,reason:'TIMEFRAME_CORE_UNAVAILABLE',bars:[]};
+      const ticks=rawQuoteSeries.get(id)||[];
+      return tf.buildTickBars(ticks,intervalSeconds,{now,minTicks:2});
+    },
+    status:()=>({catalog:[...catalog].map(([name,assetId])=>({name,assetId})),catalogAt,catalogSource,catalogMessages,catalogConflicts,preferredSymbol,busy,lastCycle,initialCycleDone,activeSymbol:detectActiveSymbolFromPage(),activeDetection,activeCandidates,chartDiagnostics:Object.fromEntries(chartDiagnostics),lastRows,quotes:[...lastQuote].map(([id,q])=>({assetId:id,...q,rawTickCount:(rawQuoteSeries.get(id)||[]).length})),rows:trackedRows()})};
   // Previously discovered name/ID pairs are remembered for 24 hours only.
   // The cached pairs remain unverified until fresh broker OHLC is fetched.
   try{
