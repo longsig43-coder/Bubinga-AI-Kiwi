@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
-  "name": "Bubinga AI Signal — Kiwi v4.6.1 dev",
-  "version": "4.6.1",
-  "description": "時間足処理基盤を追加した開発版。自動発注はしません。",
+  "name": "Bubinga AI Signal — Kiwi v4.6.2",
+  "version": "4.6.2",
+  "description": "Bubinga chart timeframe-aware analysis. No automatic trading.",
   "permissions": [
     "storage",
     "https://api.bubinga.com/*",
@@ -81,6 +81,6 @@
     "asset_discovery.js"
   ],
   "browser_action": {
-    "default_title": "Bubinga AI 4.6.0"
+    "default_title": "Bubinga AI 4.6.2"
   }
 }
