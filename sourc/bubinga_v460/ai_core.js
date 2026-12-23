@@ -12,7 +12,7 @@ function normalize(rows,stepMs=STEP){
   let t=r.t??r.time??r.timestamp;
   if(typeof t==='string'&&!/^\d+(\.\d+)?$/.test(t)){if(!/(Z|[+-]\d\d:\d\d)$/.test(t))throw Error('日時にはZまたはタイムゾーンを付けてください');t=Date.parse(t);}else{t=Number(t);if(t<1e11)t*=1000;}
   const volume=Number(r.v??r.volume??r.vol??r.tickVolume),b={t,o:Number(r.o??r.open),h:Number(r.h??r.high),l:Number(r.l??r.low),c:Number(r.c??r.close),...(Number.isFinite(volume)&&volume>=0?{v:volume}:{})};
-  if(![b.t,b.o,b.h,b.l,b.c].every(Number.isFinite)||t<=0||t%stepMs!==0||b.l<=0||b.h<Math.max(b.o,b.c)||b.l>Math.min(b.o,b.c)||b.h<b.l)throw Error('OHLCまたは1分足の開始時刻が不正です');
+  if(![b.t,b.o,b.h,b.l,b.c].every(Number.isFinite)||t<=0||t%stepMs!==0||b.l<=0||b.h<Math.max(b.o,b.c)||b.l>Math.min(b.o,b.c)||b.h<b.l)throw Error('OHLCまたは指定時間足の開始時刻が不正です');
   const prev=m.get(t);if(prev&&JSON.stringify(prev)!==JSON.stringify(b))throw Error('同じ日時に異なる足があります');m.set(t,b);
  }
  return [...m.values()].sort((a,b)=>a.t-b.t);
@@ -520,18 +520,18 @@ function evaluate(rows,opts={}){
  else if(strict&&lower<=breakEven)reasons.push('検証勝率の95%下限が損益分岐を超えていません');
  if(opts.newsRequired){
   if(!opts.newsAt||now-opts.newsAt>15*60000||opts.newsAt>now)reasons.push('経済情報が未取得／15分以上経過');
-  else if((opts.events||[]).some(e=>Number(e.Importance)>=3&&Math.abs(eventTime(e.Date)-now)<=15*STEP))reasons.push('重要経済指標の前後15分（全世界・保守的フィルター）');
+  else if((opts.events||[]).some(e=>Number(e.Importance)>=3&&Math.abs(eventTime(e.Date)-now)<=15*60000))reasons.push('重要経済指標の前後15分（全世界・保守的フィルター）');
  }
  const checks={
-  data:b.length>=120&&!!last&&last.t===minute-STEP&&!raw.some(x=>x.t>minute)&&!opts.dataInvalid&&!opts.symbolMismatch&&!opts.quoteOnly&&opts.historyReady!==false,
-  timing:now-minute<=10000,
+  data:b.length>=120&&!!last&&last.t===minute-stepMs&&!raw.some(x=>x.t>minute)&&!opts.dataInvalid&&!opts.symbolMismatch&&!opts.quoteOnly&&opts.historyReady!==false,
+  timing:now-minute<=Math.min(10000,stepMs),
   model:!!pred&&pred.candidate!=='WAIT',
   sample:n>=50,
   performance:n>=50&&lower>breakEven,
-  news:!opts.newsRequired||(!!opts.newsAt&&now-opts.newsAt<=15*STEP&&opts.newsAt<=now&&!(opts.events||[]).some(e=>Number(e.Importance)>=3&&Math.abs(eventTime(e.Date)-now)<=15*STEP))
+  news:!opts.newsRequired||(!!opts.newsAt&&now-opts.newsAt<=15*60000&&opts.newsAt<=now&&!(opts.events||[]).some(e=>Number(e.Importance)>=3&&Math.abs(eventTime(e.Date)-now)<=15*60000))
  };
  const stage=!checks.data?'DATA':!checks.news?'NEWS':!checks.model?'MODEL':strict&&!checks.sample?'SAMPLE':strict&&!checks.performance?'PERFORMANCE':!checks.timing?'TIMING':'READY';
- return {signal:stage==='READY'?pred.candidate:'WAIT',stage,checks,reasons,pred,indicators:f[i]||null,bars:b,series:f,count:b.length,asOf:last?.t??null,entryAt:minute,expiryAt:minute+h*stepMs,stats:{wins,losses,ties,n,winRate:n?wins/n:null,lower,breakEven,net:wins*payout-losses-ties,records,filterCounts,streaks,from:records[0]?.at??null,to:records.at(-1)?.expiry??null,windowBars:b.length},trend:trendDirection(f[i]),gateOn,horizon:h};
+ return {signal:stage==='READY'?pred.candidate:'WAIT',stage,checks,reasons,pred,indicators:f[i]||null,bars:b,series:f,count:b.length,asOf:last?.t??null,entryAt:minute,expiryAt:minute+h*stepMs,intervalSeconds,stats:{wins,losses,ties,n,winRate:n?wins/n:null,lower,breakEven,net:wins*payout-losses-ties,records,filterCounts,streaks,from:records[0]?.at??null,to:records.at(-1)?.expiry??null,windowBars:b.length},trend:trendDirection(f[i]),gateOn,horizon:h};
 }
 function eventTime(s){if(typeof s!=='string')return NaN;return Date.parse(/(Z|[+-]\d\d:\d\d)$/.test(s)?s:s+'Z');}
 function parse(text){
