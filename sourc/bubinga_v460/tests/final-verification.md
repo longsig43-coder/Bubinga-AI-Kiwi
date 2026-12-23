@@ -1,0 +1,1 @@
+Final regression run includes runtime tests and JavaScript syntax checks.
