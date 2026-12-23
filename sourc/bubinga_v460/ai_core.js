@@ -3,7 +3,7 @@
 'use strict';
 if(typeof module!=='undefined'&&module.exports)require('./rci_dmi_core.js');
 const STEP=60000, HISTORY_BARS=1500, avg=a=>a.reduce((s,v)=>s+v,0)/a.length;
-function normalize(rows){
+function normalize(rows,stepMs=STEP){
  if(!Array.isArray(rows))throw Error('ローソク足は配列で指定してください');
  if(rows.length>20000)throw Error('最大20,000本まで読み込めます');
  const m=new Map();
@@ -12,7 +12,7 @@ function normalize(rows){
   let t=r.t??r.time??r.timestamp;
   if(typeof t==='string'&&!/^\d+(\.\d+)?$/.test(t)){if(!/(Z|[+-]\d\d:\d\d)$/.test(t))throw Error('日時にはZまたはタイムゾーンを付けてください');t=Date.parse(t);}else{t=Number(t);if(t<1e11)t*=1000;}
   const volume=Number(r.v??r.volume??r.vol??r.tickVolume),b={t,o:Number(r.o??r.open),h:Number(r.h??r.high),l:Number(r.l??r.low),c:Number(r.c??r.close),...(Number.isFinite(volume)&&volume>=0?{v:volume}:{})};
-  if(![b.t,b.o,b.h,b.l,b.c].every(Number.isFinite)||t<=0||t%STEP!==0||b.l<=0||b.h<Math.max(b.o,b.c)||b.l>Math.min(b.o,b.c)||b.h<b.l)throw Error('OHLCまたは1分足の開始時刻が不正です');
+  if(![b.t,b.o,b.h,b.l,b.c].every(Number.isFinite)||t<=0||t%stepMs!==0||b.l<=0||b.h<Math.max(b.o,b.c)||b.l>Math.min(b.o,b.c)||b.h<b.l)throw Error('OHLCまたは1分足の開始時刻が不正です');
   const prev=m.get(t);if(prev&&JSON.stringify(prev)!==JSON.stringify(b))throw Error('同じ日時に異なる足があります');m.set(t,b);
  }
  return [...m.values()].sort((a,b)=>a.t-b.t);
@@ -68,7 +68,7 @@ function trendContext(b){
  }
  return {atr10,ema9,ema21,ema50,supertrend,supertrendDir,chop14,dmi14};
 }
-function features(b){
+function features(b,stepMs=STEP){
  const reversal=root.BST336_RCIDMI.build(b),tc=trendContext(b);
  let e12,e26,e9,ag=0,al=0;const out=[],ks=[];
  for(let i=0;i<b.length;i++){
@@ -130,22 +130,22 @@ function features(b){
    ema9:ema9x,ema21,ema50,emaRibbonDir,atr10:tc.atr10[i],supertrend,supertrendDir,adx14,plusDI14,minusDI14,chop14,trendScore,trendZone,rsiRegimeVote,
    vector:vals.map(x=>clamp(x,-8,8))});
  }
- applyConfirmedContext(b,out);
+ applyConfirmedContext(b,out,stepMs);
  return out;
 }
 // Higher-timeframe trend uses only complete, contiguous groups. A group is
 // exposed to a 1m bar at the close of its final component minute. evaluate()
 // supplies completed 1m bars only, so no unfinished 3m/5m values can leak backwards.
-function confirmedHigherTimeframe(b,minutes){
- const span=minutes*STEP,groups=[];let i=0;
+function confirmedHigherTimeframe(b,minutes,stepMs=STEP){
+ const span=minutes*stepMs,groups=[];let i=0;
  while(i<b.length){
   const start=Math.floor(b[i].t/span)*span,end=start+span;
   let j=i,o=b[i].o,h=-Infinity,l=Infinity,c=b[i].c,count=0,valid=b[i].t===start;
   while(j<b.length&&b[j].t<end){
-   const q=b[j];if(q.t!==start+count*STEP){valid=false;break;}
+   const q=b[j];if(q.t!==start+count*stepMs){valid=false;break;}
    if(!count)o=q.o;h=Math.max(h,q.h);l=Math.min(l,q.l);c=q.c;count++;j++;
   }
-  if(valid&&count===minutes&&b[j-1]?.t===end-STEP)groups.push({t:start,end,o,h,l,c});
+  if(valid&&count===minutes&&b[j-1]?.t===end-stepMs)groups.push({t:start,end,o,h,l,c});
   i=Math.max(i+1,j);
  }
  const trend=[];let fast=NaN,slow=NaN;const slowHistory=[],trHistory=[];
@@ -166,15 +166,15 @@ function confirmedHigherTimeframe(b,minutes){
  }
  const out=new Array(b.length).fill(0);let pointer=0,last=0;
  for(let k=0;k<b.length;k++){
-  while(pointer<trend.length&&trend[pointer].end<=b[k].t+STEP){last=trend[pointer].dir;pointer++;}
+  while(pointer<trend.length&&trend[pointer].end<=b[k].t+stepMs){last=trend[pointer].dir;pointer++;}
   out[k]=last;
  }
  return out;
 }
 // Two-left/two-right pivots are only published at their confirmation bar.
 // Structure breaks, support/resistance and RSI divergence are therefore causal.
-function applyConfirmedContext(b,out){
- const mtf3=confirmedHigherTimeframe(b,3),mtf5=confirmedHigherTimeframe(b,5);
+function applyConfirmedContext(b,out,stepMs=STEP){
+ const mtf3=confirmedHigherTimeframe(b,3,stepMs),mtf5=confirmedHigherTimeframe(b,5,stepMs);
  const highs=[],lows=[];let priorStructure=0,bullDivUntil=-1,bearDivUntil=-1;
  for(let i=0;i<b.length;i++){
   const pivot=i-2;
@@ -435,11 +435,11 @@ function barsKey(b){
  return b.length+':'+(x>>>0)+':'+b[0]?.t+':'+last?.t+':'+last?.c;
 }
 const modelCache=new Map();
-function modelFor(b,h,payout,ensemble,gateOn){
+function modelFor(b,h,payout,ensemble,gateOn,stepMs=STEP){
  const key=[h,payout,ensemble,gateOn,barsKey(b)].join('|');
  const hit=modelCache.get(key);
  if(hit){modelCache.delete(key);modelCache.set(key,hit);return hit;}
- const f=features(b),i=b.length-1,breakEven=1/(1+payout);
+ const f=features(b,stepMs),i=b.length-1,breakEven=1/(1+payout);
  let wins=0,losses=0,ties=0,lastSelected=-1;const records=[];
  const filterCounts={evaluated:0,scorePass:0,volBlocked:0,regimeBlocked:0,gateBlocked:0,overlapBlocked:0,accepted:0};
  let pred=null;
@@ -485,7 +485,7 @@ function modelFor(b,h,payout,ensemble,gateOn){
   filterCounts.accepted++;
   const d=Math.sign(b[j+h].c-b[j+1].o),win=(p.candidate==='HIGH'&&d>0)||(p.candidate==='LOW'&&d<0);
   if(d===0)ties++;else if(win)wins++;else losses++;
-  records.push({proof:b[j].c,at:b[j+1].t,expiry:b[j+h].t+STEP,direction:p.candidate,entry:b[j+1].o,exit:b[j+h].c,result:d===0?'TIE':win?'WIN':'LOSS'});
+  records.push({proof:b[j].c,at:b[j+1].t,expiry:b[j+h].t+stepMs,direction:p.candidate,entry:b[j+1].o,exit:b[j+h].c,result:d===0?'TIE':win?'WIN':'LOSS'});
   lastSelected=j+h-1;
  }
  const n=wins+losses+ties,lower=wilson(wins,n);
@@ -494,19 +494,19 @@ function modelFor(b,h,payout,ensemble,gateOn){
  return result;
 }
 function evaluate(rows,opts={}){
- const now=opts.now??Date.now(),h=Number(opts.horizon??1),payout=Number(opts.payout??.8);
- if(![1,3,5].includes(h)||!Number.isFinite(payout)||payout<=0||payout>2)throw Error('判定時間または純利益倍率が不正です');
+ const now=opts.now??Date.now(),h=Number(opts.horizon??1),payout=Number(opts.payout??.8),intervalSeconds=Number(opts.intervalSeconds??60),stepMs=intervalSeconds*1000;
+ if(![1,3,5].includes(h)||!Number.isFinite(payout)||payout<=0||payout>2||!Number.isFinite(stepMs)||stepMs<1000||stepMs>86400000)throw Error('判定時間・足間隔または純利益倍率が不正です');
  const ensemble=opts.strategy==='ensemble',strict=!ensemble||opts.strict===true,gateOn=ensemble&&opts.gate!==false;
- const raw=normalize(rows),minute=Math.floor(now/STEP)*STEP;
- const all=raw.filter(x=>x.t+STEP<=now);
+ const raw=normalize(rows,stepMs),minute=Math.floor(now/stepMs)*stepMs;
+ const all=raw.filter(x=>x.t+stepMs<=now);
  // Never bridge missing candles. Keep only the continuous latest segment.
- let start=0;for(let i=1;i<all.length;i++)if(all[i].t-all[i-1].t!==STEP)start=i;
+ let start=0;for(let i=1;i<all.length;i++)if(all[i].t-all[i-1].t!==stepMs)start=i;
  const b=all.slice(start).slice(-HISTORY_BARS),last=b.at(-1),i=b.length-1,reasons=[];
- const {f,pred,wins,losses,ties,n,lower,breakEven,records,filterCounts,streaks}=modelFor(b,h,payout,ensemble,gateOn);
+ const {f,pred,wins,losses,ties,n,lower,breakEven,records,filterCounts,streaks}=modelFor(b,h,payout,ensemble,gateOn,stepMs);
  // Ties count as losses in conservative research statistics.
  if(b.length<120)reasons.push('連続した確定足が不足：'+b.length+'/120本');
  if(start)reasons.push('欠損前の履歴を除外しました');
- if(!last||last.t!==minute-STEP)reasons.push('直近の確定足が未到着／データが古い');
+ if(!last||last.t!==minute-stepMs)reasons.push('直近の確定足が未到着／データが古い');
  if(raw.some(x=>x.t>minute))reasons.push('未来の時刻を検出');
  if(opts.dataInvalid)reasons.push('取得エラー／接続を確認してください');
  if(opts.symbolMismatch)reasons.push('本体に選択銘柄のチャートを確認できないためライブ判定を保留（独立チャートの過去分析は継続）');
@@ -519,7 +519,7 @@ function evaluate(rows,opts={}){
  if(strict&&n<50)reasons.push('時間順検証の候補が不足：'+n+'/50件');
  else if(strict&&lower<=breakEven)reasons.push('検証勝率の95%下限が損益分岐を超えていません');
  if(opts.newsRequired){
-  if(!opts.newsAt||now-opts.newsAt>15*STEP||opts.newsAt>now)reasons.push('経済情報が未取得／15分以上経過');
+  if(!opts.newsAt||now-opts.newsAt>15*60000||opts.newsAt>now)reasons.push('経済情報が未取得／15分以上経過');
   else if((opts.events||[]).some(e=>Number(e.Importance)>=3&&Math.abs(eventTime(e.Date)-now)<=15*STEP))reasons.push('重要経済指標の前後15分（全世界・保守的フィルター）');
  }
  const checks={
@@ -531,7 +531,7 @@ function evaluate(rows,opts={}){
   news:!opts.newsRequired||(!!opts.newsAt&&now-opts.newsAt<=15*STEP&&opts.newsAt<=now&&!(opts.events||[]).some(e=>Number(e.Importance)>=3&&Math.abs(eventTime(e.Date)-now)<=15*STEP))
  };
  const stage=!checks.data?'DATA':!checks.news?'NEWS':!checks.model?'MODEL':strict&&!checks.sample?'SAMPLE':strict&&!checks.performance?'PERFORMANCE':!checks.timing?'TIMING':'READY';
- return {signal:stage==='READY'?pred.candidate:'WAIT',stage,checks,reasons,pred,indicators:f[i]||null,bars:b,series:f,count:b.length,asOf:last?.t??null,entryAt:minute,expiryAt:minute+h*STEP,stats:{wins,losses,ties,n,winRate:n?wins/n:null,lower,breakEven,net:wins*payout-losses-ties,records,filterCounts,streaks,from:records[0]?.at??null,to:records.at(-1)?.expiry??null,windowBars:b.length},trend:trendDirection(f[i]),gateOn,horizon:h};
+ return {signal:stage==='READY'?pred.candidate:'WAIT',stage,checks,reasons,pred,indicators:f[i]||null,bars:b,series:f,count:b.length,asOf:last?.t??null,entryAt:minute,expiryAt:minute+h*stepMs,stats:{wins,losses,ties,n,winRate:n?wins/n:null,lower,breakEven,net:wins*payout-losses-ties,records,filterCounts,streaks,from:records[0]?.at??null,to:records.at(-1)?.expiry??null,windowBars:b.length},trend:trendDirection(f[i]),gateOn,horizon:h};
 }
 function eventTime(s){if(typeof s!=='string')return NaN;return Date.parse(/(Z|[+-]\d\d:\d\d)$/.test(s)?s:s+'Z');}
 function parse(text){
