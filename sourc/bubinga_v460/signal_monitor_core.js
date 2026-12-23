@@ -309,14 +309,18 @@
     }
     function restoreState(saved, input) {
       const now = clock(input && input.now);
-      if (!saved || saved.schemaVersion !== SCHEMA || saved.methodId !== meta.methodId || !Array.isArray(saved.records)) return { restored: 0, ignored: 0, reason: '保存形式が一致しません', settledRecords: [] };
+      const legacyV1 = !!(saved && saved.schemaVersion === 1 && saved.methodId === 'bubinga-ensemble-minute-reference-v1');
+      const currentV2 = !!(saved && saved.schemaVersion === SCHEMA && saved.methodId === meta.methodId);
+      if ((!legacyV1 && !currentV2) || !Array.isArray(saved.records)) return { restored: 0, ignored: 0, reason: '保存形式が一致しません', settledRecords: [] };
       let restored = 0, ignored = Math.max(0, saved.records.length - maxRecords);
       for (const source of saved.records.slice(-maxRecords)) {
         if (!source || typeof source !== 'object') { ignored++; continue; }
         const symbol = canonicalSymbol(source.symbol), assetId = text(source.assetId).trim(), horizon = Number(source.horizon);
         const intervalSeconds = Number(source.intervalSeconds || 60), stepMs = intervalSeconds * 1000;
         const id = recordId(symbol, assetId, horizon, source.entryAt, intervalSeconds);
-        const basic = validIdentity(symbol, assetId, horizon) && source.id === id && DIRECTIONS.has(source.direction) && RESULTS.has(source.result) &&
+        const legacyId = symbol + '|' + assetId + '|' + horizon + '|' + source.entryAt;
+        const sourceIdValid = legacyV1 ? source.id === legacyId : source.id === id;
+        const basic = validIdentity(symbol, assetId, horizon) && sourceIdValid && DIRECTIONS.has(source.direction) && RESULTS.has(source.result) &&
           positive(source.entry) && positive(source.entryAt) && Number.isFinite(stepMs) && stepMs >= 1000 && stepMs <= 86400000 && source.entryAt % stepMs === 0 &&
           source.asOf === source.entryAt - stepMs && source.expiryAt === source.entryAt + horizon * stepMs &&
           finite(source.detectedAt) && source.detectedAt >= source.entryAt && source.detectedAt <= source.entryAt + entryWindowMs && source.detectedAt <= now &&
