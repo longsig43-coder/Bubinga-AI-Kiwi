@@ -360,17 +360,16 @@ function storeMark(key,value){
 function finishMarks(asset,bars,now){
  const pending=[...marks].filter(([id,m])=>m.asset===asset&&!outcomes.has(id)&&m.expiry<=now);
  if(!pending.length)return;
- const byTime=new Map(A.normalize(bars).filter(b=>b.t+60000<=now).map(b=>[b.t,b]));
  for(const [id,m] of pending){
-   // Require *all* closed candles up to the judgement deadline; never silently
-   // settle a 3/5-minute result across a missing or unfinished candle.
+   const intervalSeconds=Number(m.intervalSeconds)||60,stepMs=intervalSeconds*1000;
+   const normalized=A.normalize(bars,stepMs);
+   const byTime=new Map(normalized.filter(b=>b.t+stepMs<=now).map(b=>[b.t,b]));
    const h=Number(m.h),expiry=Number(m.expiry),entry=Number(m.entryAt);
-   if(![1,3,5].includes(h)||expiry-entry!==h*60000||!['HIGH','LOW'].includes(m.dir))continue;
+   if(![1,3,5].includes(h)||expiry-entry!==h*stepMs||!['HIGH','LOW'].includes(m.dir))continue;
    let complete=true;
-   for(let step=0;step<h;step++)if(!byTime.has(entry+step*60000)){complete=false;break;}
+   for(let step=0;step<h;step++)if(!byTime.has(entry+step*stepMs)){complete=false;break;}
    if(!complete)continue;
-   const first=byTime.get(entry),last=byTime.get(expiry-60000);
-   const delta=last.c-first.o;
+   const first=byTime.get(entry),last=byTime.get(expiry-stepMs),delta=last.c-first.o;
    const win=m.dir==='HIGH'?delta>0:delta<0;
    storeMark(resultPrefix+id,{label:win?'○':'×',tie:delta===0,open:first.o,close:last.c,expiry,entryOhlc:{t:first.t,o:first.o,h:first.h,l:first.l,c:first.c},endOhlc:{t:last.t,o:last.o,h:last.h,l:last.l,c:last.c}});
  }
@@ -391,8 +390,8 @@ function referenceDirection(result,data,now){
 let pageEnd=null;
 function windowBars(){return [20,40,80].includes(Number($('#windowBars').value))?Number($('#windowBars').value):20;}
 function pastMarkers(r,start,end){
- return r.stats.records.filter(rec=>rec.at<=end && rec.expiry-60000>=start).map(rec=>({
-   kind:'past',entry:rec.at/1000,end:rec.expiry/1000-60,dir:rec.direction,
+ const step=Number(r.intervalSeconds)||60;return r.stats.records.filter(rec=>rec.at<=end && rec.expiry-step*1000>=start).map(rec=>({
+   kind:'past',entry:rec.at/1000,end:rec.expiry/1000-step,dir:rec.direction,
    result:rec.result==='WIN'?'○':rec.result==='TIE'?'△':'×',proof:rec.proof,
    entryPrice:Number.isFinite(Number(rec.entry))?Number(rec.entry):null,exitPrice:Number.isFinite(Number(rec.exit))?Number(rec.exit):null
  }));
@@ -986,7 +985,7 @@ function plot(r,live){
  $('#olderpage').disabled=start===0;$('#newerpage').disabled=$('#latestpage').disabled=pageEnd===null;
  $('#period').textContent=bars.length?new Date(bars[0].t).toLocaleDateString('ja-JP',{timeZone:'Asia/Tokyo'})+' '+clock(bars[0].t)+'〜'+clock(bars.at(-1).t)+' JST':'';
  const past=bars.length&&$('#past').checked?pastMarkers(r,bars[0].t,bars.at(-1).t):[];
- const d=getData(),savedHere=bars.length&&!d.offline?chartMarks(keyFor(analysisSymbol,d.assetId),r.horizon,markMode()).filter(([,m])=>m.entryAt<=bars.at(-1).t&&m.expiry-60000>=bars[0].t):[];
+ const d=getData(),savedHere=bars.length&&!d.offline?chartMarks(keyFor(analysisSymbol,d.assetId),r.horizon,markMode()).filter(([,m])=>(Number(m.intervalSeconds)||60)===(Number(r.intervalSeconds)||60)&&m.entryAt<=bars.at(-1).t&&m.expiry-(Number(m.intervalSeconds)||60)*1000>=bars[0].t):[];
  $('#visibleMarks').textContent='表示 '+bars.length+'本 / 過去検証 '+past.length+'件（全期間 '+r.stats.n+'件） / 端末記録 '+savedHere.length+'件'+
   (windowBars()===80?' ｜ 印が小さい場合は20本を選んでください':'')+
   (past.length===0&&r.stats.n>0?' ｜ この範囲に記録がなければ「前の'+windowBars()+'本」を選択':'');
@@ -1329,18 +1328,18 @@ function render(){
  $('#candidate').textContent=showForecast?'スコア HIGH '+(prediction.highScore??0)+' / LOW '+(prediction.lowScore??0)+'（差 '+(prediction.weightedScore??0)+'）｜類似'+prediction.k+'例：上 '+prediction.up+'・下 '+prediction.down+'・同値 '+prediction.ties+' ／ MA '+prediction.trend+'・MACD '+prediction.momentum+' ／ Supertrend '+(zoneInfo.supertrendDir>0?'上':zoneInfo.supertrendDir<0?'下':'--')+'・EMAリボン '+(zoneInfo.emaRibbonDir>0?'上':zoneInfo.emaRibbonDir<0?'下':'中立')+'・3分 '+(zoneInfo.mtf3Dir>0?'上':zoneInfo.mtf3Dir<0?'下':'中立')+'／5分 '+(zoneInfo.mtf5Dir>0?'上':zoneInfo.mtf5Dir<0?'下':'中立'):'';
  $('#checklist').textContent=Object.entries({data:'データ',model:'方向・票数',...($('#strict').checked?{sample:'50件',performance:'成績'}:{}),news:'経済情報',timing:'受付時間'}).map(([k,label])=>k==='performance'&&!r.checks.sample?'保留 成績':k==='news'&&!$('#newsrequired').checked?'経済情報OFF':(r.checks[k]?'✓ ':'× ')+label).join(' / ')+( $('#strict').checked?'':' ／ 過去成績：'+(!r.checks.sample?'50件未満':r.checks.performance?'基準達成':'基準未達')+'（参考）');
  const asset=keyFor(analysisSymbol,d.assetId);
- const id=[asset,h,r.entryAt].join('|');
+ const id=[asset,intervalSeconds,h,r.entryAt].join('|');
  if(!offline&&d.assetId&&signal!=='WAIT'&&Date.now()-r.entryAt<=10000&&!marks.has(id)){
    const prev=r.bars.at(-1);
-   storeMark(prefix+id,{strategy:'ensemble',asset,h,entryAt:r.entryAt,expiry:r.expiryAt,at:now,dir:signal,proof:prev?.c,proofOhlc:prev?{t:prev.t,o:prev.o,h:prev.h,l:prev.l,c:prev.c}:null,verify:r.bars.slice(-10).map(b=>({t:b.t,o:b.o,h:b.h,l:b.l,c:b.c}))});
+   storeMark(prefix+id,{strategy:'ensemble',asset,h,intervalSeconds,entryAt:r.entryAt,expiry:r.expiryAt,at:now,dir:signal,proof:prev?.c,proofOhlc:prev?{t:prev.t,o:prev.o,h:prev.h,l:prev.l,c:prev.c}:null,verify:r.bars.slice(-10).map(b=>({t:b.t,o:b.o,h:b.h,l:b.l,c:b.c}))});
  }
  const mode=markMode();
  const reference=mode==='reference'&&referenceDirection(r,d,Date.now());
  if(reference&&!marks.has('ref|'+id)){
-   storeMark(prefix+'ref|'+id,{kind:'reference',asset,h,entryAt:r.entryAt,expiry:r.expiryAt,at:now,dir:reference,proof:r.bars.at(-1).c,proofOhlc:{t:r.bars.at(-1).t,o:r.bars.at(-1).o,h:r.bars.at(-1).h,l:r.bars.at(-1).l,c:r.bars.at(-1).c},verify:r.bars.slice(-10).map(b=>({t:b.t,o:b.o,h:b.h,l:b.l,c:b.c}))});
+   storeMark(prefix+'ref|'+id,{kind:'reference',asset,h,intervalSeconds,entryAt:r.entryAt,expiry:r.expiryAt,at:now,dir:reference,proof:r.bars.at(-1).c,proofOhlc:{t:r.bars.at(-1).t,o:r.bars.at(-1).o,h:r.bars.at(-1).h,l:r.bars.at(-1).l,c:r.bars.at(-1).c},verify:r.bars.slice(-10).map(b=>({t:b.t,o:b.o,h:b.h,l:b.l,c:b.c}))});
  }
  $('#markhelp').textContent=mode==='reference'?'△ HIGH・▽ LOW は毎分開始10秒以内にこの画面で確認した最初の参考予想。○×も参考予想の結果です。':'▲ HIGH・▼ LOW は全条件を満たしたシグナル。見送り中に新しい印は付きません。';
- if(!offline&&d.historyReady&&!d.quoteOnly&&d.ok&&d.receivedAt>=r.entryAt)finishMarks(asset,cache[asset]||d.bars,d.receivedAt);
+ if(!offline&&d.historyReady&&!d.quoteOnly&&d.ok&&d.receivedAt>=r.entryAt)finishMarks(asset,intervalSeconds===60?(cache[asset]||d.bars):d.bars,d.receivedAt);
  const records=offline?[]:chartMarks(asset,h,mode),previous=offline?null:chartMarks(asset,h).at(-1)?.[1];
    const historical=r.stats.streaks,saved=offline?null:savedStreak(asset,h,mode);
    const historicalText=historical.n?`現在 ${historical.currentLoss}連敗 / 最大 ${historical.maxLoss}連敗`:'確定結果なし';
