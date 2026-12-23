@@ -3508,9 +3508,9 @@
       const si=src.findIndex(q=>Math.abs(q.t-t)<=3);
       if(si<0||bst3310OhlcScore(r,src[si])>0.35)return null;
       // The actual result must be the immediate NEXT source candle.
-      const signalTime=bst3310TvSec(r?.signalTime);
+      const signalTime=bst3310TvSec(r?.signalTime),sourceStep=Math.max(1,Number(r?.intervalSeconds)||60);
       if(Number.isFinite(signalTime)){
-        if(!(t>signalTime&&t-signalTime<=93))return null;
+        if(!(t>signalTime&&t-signalTime<=Math.max(8,sourceStep*1.55)))return null;
         const prevIndex=src.findIndex(q=>Math.abs(q.t-signalTime)<=3);
         if(prevIndex>=0&&si!==prevIndex+1)return null;
       }
@@ -3608,8 +3608,13 @@
       for(const f of charts){
         const m=bst31Map(bst31OwnedResults,f.c);
         if(f!==primary||!enabled){for(const k of [...m.keys()])await bst31RemoveOwned(f.c,bst31OwnedResults,k);continue;}
-        let tvBars=[];try{const br=await bst31BarsFor(f);if(br?.ok&&Array.isArray(br.bars))tvBars=br.bars;if(br?.ok&&!bst3335IsOneMinuteResolution(br.resolution))wrongResolution=true}catch(_){}
-        if(!bst3335IsOneMinuteResolution(req.resolution))wrongResolution=true;
+        let tvBars=[],chartInterval=NaN;try{
+          const br=await bst31BarsFor(f);
+          if(br?.ok&&Array.isArray(br.bars))tvBars=br.bars;
+          chartInterval=bst3335ResolutionSeconds(br?.resolution,tvBars);
+        }catch(_){}
+        const sourceInterval=Number(req.intervalSeconds)||Number(items.find(x=>Number(x?.intervalSeconds)>0)?.intervalSeconds)||bst3335ResolutionSeconds(req.resolution,sourceBars);
+        if(!Number.isFinite(sourceInterval)||!Number.isFinite(chartInterval)||sourceInterval!==chartInterval)wrongResolution=true;
         const cache={src:sourceBars.map(bst3317NormBar).filter(q=>q&&[q.t,q.o,q.h,q.l,q.c].every(Number.isFinite)).sort((a,b)=>a.t-b.t),tv:tvBars.map(bst3317NormBar).filter(q=>q&&[q.t,q.o,q.h,q.l,q.c].every(Number.isFinite)).sort((a,b)=>a.t-b.t)};
         const want=new Set(),markerStacks=new Map();
         for(const r of items){
