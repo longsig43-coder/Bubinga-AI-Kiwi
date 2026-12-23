@@ -3121,6 +3121,9 @@
       // reducing it to the first two points would create a misleading straight
       // trendline instead of mirroring the auxiliary chart.
       try{let id=chart.createMultipointShape(pts.map(q=>({time:Number(q.time),price:Number(q.price)})),{shape:'polyline',text,lock:true,disableSelection:true,disableSave:true,disableUndo:true,showInObjectsTree:false,zOrder:'top',overrides:ov});if(id&&typeof id.then==='function')id=await id;if(id!=null)return{id,kind:'POLYLINE'}}catch(_){}
+      // Some embedded TradingView builds reject polyline drawings but still
+      // support a native two-anchor trend_line. Preserve the true endpoints.
+      try{const ends=pts.length===2?pts:[pts[0],pts.at(-1)];let id=chart.createMultipointShape(ends.map(q=>({time:Number(q.time),price:Number(q.price)})),{shape:'trend_line',text,lock:true,disableSelection:true,disableSave:true,disableUndo:true,showInObjectsTree:false,zOrder:'top',overrides:ov});if(id&&typeof id.then==='function')id=await id;if(id!=null)return{id,kind:'TREND-FALLBACK'}}catch(_){}
       return null;
     }
     if(pts.length>=2&&typeof chart.createMultipointShape==='function'){
@@ -3158,13 +3161,36 @@
           const tv=chartBars.bars.map(bst3317NormBar).filter(q=>q&&[q.t,q.o,q.h,q.l,q.c].every(Number.isFinite));
           const seq=bst3318SeqAlign(src,tv);
           alignment={score:Number(seq?.score),pairs:Number(seq?.pairs)||0,delta:Number(seq?.delta)||0,ok:!!seq?.ok};
-          if(!seq?.ok||seq.pairs<12||seq.score>1.45){for(const k of [...m.keys()])await bst31RemoveOwned(f.c,bst31OwnedLines,k);reason='OHLC_ALIGNMENT_UNVERIFIED';continue;}
-          const aligned=[];
+          // v4.6.5: tolerate modest sequence-score variation between Bubinga
+          // OHLC and the embedded chart. Each actual line anchor is still
+          // independently verified against the corresponding native candle.
+          if(!seq?.ok||seq.pairs<8||seq.score>2.10){for(const k of [...m.keys()])await bst31RemoveOwned(f.c,bst31OwnedLines,k);reason='OHLC_ALIGNMENT_UNVERIFIED';continue;}
+          const aligned=[],verifiedIndex=new Map();
           for(const z of lines){
             const pts=[];
             for(const p of (Array.isArray(z.points)?z.points:[])){
-              const si=Number(p.index),ti=si+Number(seq.delta),price=Number(p.price);
-              if(!Number.isInteger(si)||si<0||si>=src.length||!Number.isInteger(ti)||ti<0||ti>=tv.length||!Number.isFinite(price))continue;
+              const si=Number(p.index),price=Number(p.price);
+              if(!Number.isInteger(si)||si<0||si>=src.length||!Number.isFinite(price))continue;
+              let ti=verifiedIndex.get(si);
+              if(!Number.isInteger(ti)){
+                const guess=si+Number(seq.delta);
+                if(Number.isInteger(guess)&&guess>=0&&guess<tv.length){
+                  const score=bst3310OhlcScore({resultOpen:src[si].o,resultHigh:src[si].h,resultLow:src[si].l,resultClose:src[si].c},tv[guess]);
+                  if(score<=1.25)ti=guess;
+                }
+                // Secondary exact-OHLC search is limited to a narrow time window
+                // and requires a clear best match; this avoids drawing on a
+                // different candle when repeated prices occur.
+                if(!Number.isInteger(ti)){
+                  const step=bst3335ResolutionSeconds(actualResolution,tv);
+                  const maxDt=Number.isFinite(step)?Math.max(3,step*2):120;
+                  const ranked=tv.map((b,i)=>({i,b,score:bst3310OhlcScore({resultOpen:src[si].o,resultHigh:src[si].h,resultLow:src[si].l,resultClose:src[si].c},b),dt:Math.abs(b.t-src[si].t)}))
+                    .filter(x=>x.dt<=maxDt&&x.score<=0.65).sort((a,b)=>a.score-b.score||a.dt-b.dt);
+                  if(ranked.length&&(!ranked[1]||ranked[1].score-ranked[0].score>=0.04))ti=ranked[0].i;
+                }
+                if(Number.isInteger(ti))verifiedIndex.set(si,ti);
+              }
+              if(!Number.isInteger(ti)||ti<0||ti>=tv.length)continue;
               const score=bst3310OhlcScore({resultOpen:src[si].o,resultHigh:src[si].h,resultLow:src[si].l,resultClose:src[si].c},tv[ti]);
               if(score>1.25)continue;
               pts.push({time:tv[ti].t,price});
