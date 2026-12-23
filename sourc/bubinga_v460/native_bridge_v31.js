@@ -2697,6 +2697,74 @@
     }catch(_){}
     return false;
   }
+  // v4.6.7: draw confirmed swing structure on the same price canvas as the candles.
+  // Pixel fallback uses candle pixels directly; native Lightweight Charts uses verified OHLC.
+  function bstLwDrawStructureSvg(svg,width,height,highs,lows){
+    try{
+      let levels=0,trends=0;
+      const line=(x1,y1,x2,y2,color,dash,weight)=>{
+        if(![x1,y1,x2,y2].every(Number.isFinite))return false;
+        if(y1<-height*.5&&y2<-height*.5||y1>height*1.5&&y2>height*1.5)return false;
+        bstLwRasterSvgEl('line',{x1,y1,x2,y2,stroke:'#061522','stroke-width':weight+1.5,'stroke-linecap':'round','stroke-dasharray':dash,opacity:.82},svg);
+        bstLwRasterSvgEl('line',{x1,y1,x2,y2,stroke:color,'stroke-width':weight,'stroke-linecap':'round','stroke-dasharray':dash,opacity:.96},svg);
+        return true;
+      };
+      const label=(x,y,text,color)=>{
+        const yy=Math.max(12,Math.min(height-8,y-5)),w=Math.max(25,text.length*6+10),xx=Math.max(2,Math.min(width-w-2,x-w));
+        const g=bstLwRasterSvgEl('g',{},svg);
+        bstLwRasterSvgEl('rect',{x:xx,y:yy-9,width:w,height:15,rx:4,fill:'#071a2b','fill-opacity':'.86',stroke:color,'stroke-opacity':'.7'},g);
+        bstLwRasterSvgEl('text',{x:xx+w/2,y:yy+1,'text-anchor':'middle',fill:color,'font-size':9,'font-weight':800,'font-family':'Arial,sans-serif'},g).textContent=text;
+      };
+      const drawLevel=(p,color,text)=>{
+        if(!p)return;
+        if(line(Math.max(0,p.x),p.y,width,p.y,color,'5 4',1.25)){levels++;label(width-4,p.y,text,color);}
+      };
+      const drawTrend=(arr,color,text)=>{
+        if(!Array.isArray(arr)||arr.length<2)return;
+        const [a,b]=arr.slice(-2),dx=b.x-a.x;if(!(dx>=8))return;
+        const y2=b.y+(b.y-a.y)*(width-b.x)/dx;
+        if(line(a.x,a.y,width,y2,color,'8 5',2)){trends++;label(width-4,y2,text,color);}
+      };
+      drawLevel(highs.at(-1),'#ff718b','R');
+      drawLevel(lows.at(-1),'#38d6a6','S');
+      drawTrend(highs,'#ff718b','TR');
+      drawTrend(lows,'#38d6a6','TS');
+      return {lines:levels+trends,levels,trends};
+    }catch(_){return {lines:0,levels:0,trends:0};}
+  }
+  function bstLwPixelStructure(svg,rect,canvas,groups){
+    const highs=[],lows=[],ordered=(Array.isArray(groups)?groups:[]).filter(g=>g&&Number.isFinite(g.cx)).slice().sort((a,b)=>a.cx-b.cx);
+    for(let i=2;i<ordered.length-2;i++){
+      const w=ordered.slice(i-2,i+3),g=ordered[i],hi=Math.min(...w.map(q=>q.y0)),lo=Math.max(...w.map(q=>q.y1));
+      if(g.y0===hi&&w.filter(q=>q.y0===hi).length===1)highs.push({x:g.cx*rect.width/canvas.width,y:g.y0*rect.height/canvas.height});
+      if(g.y1===lo&&w.filter(q=>q.y1===lo).length===1)lows.push({x:g.cx*rect.width/canvas.width,y:g.y1*rect.height/canvas.height});
+    }
+    return bstLwDrawStructureSvg(svg,rect.width,rect.height,highs.slice(-8),lows.slice(-8));
+  }
+  function bstLwBarPivots(bars,lookback=180){
+    const highs=[],lows=[],rows=Array.isArray(bars)?bars:[];
+    for(let i=Math.max(2,rows.length-lookback);i<rows.length-2;i++){
+      const w=rows.slice(i-2,i+3),b=rows[i],hi=Math.max(...w.map(q=>Number(q.h))),lo=Math.min(...w.map(q=>Number(q.l)));
+      if(Number(b.h)===hi&&w.filter(q=>Number(q.h)===hi).length===1)highs.push({index:i,time:b.t,price:b.h});
+      if(Number(b.l)===lo&&w.filter(q=>Number(q.l)===lo).length===1)lows.push({index:i,time:b.t,price:b.l});
+    }
+    return {highs,lows};
+  }
+  function bstLwBuildStructureSeries(bars){
+    const {highs,lows}=bstLwBarPivots(bars),out={trendResistance:[],trendSupport:[],resistance:[],support:[]};
+    const buildTrend=(arr,key)=>{
+      if(arr.length<2)return;
+      const [a,b]=arr.slice(-2);if(b.index-a.index<3||!(b.time>a.time))return;
+      out[key]=bars.filter(q=>q.t>=a.time).map(q=>({time:q.t,value:a.price+(b.price-a.price)*(q.t-a.time)/(b.time-a.time)})).filter(q=>Number.isFinite(q.value));
+    };
+    const buildLevel=(p,key)=>{
+      if(!p)return;
+      out[key]=bars.filter(q=>q.t>=p.time).map(q=>({time:q.t,value:p.price}));
+    };
+    buildTrend(highs,'trendResistance');buildTrend(lows,'trendSupport');
+    buildLevel(highs.at(-1),'resistance');buildLevel(lows.at(-1),'support');
+    return out;
+  }
   function bstLwRasterSymbolMatches(root,target,hostVerification){
     try{const a=bst31Norm(target);if(!a)return false;
       // Prefer the symbol printed beside this exact chart's OHLC header. The
@@ -2888,9 +2956,9 @@
       if(drawBb&&paths.BB上限?.length>=2&&paths.BB下限?.length>=2){
         const top=paths.BB上限,bottom=paths.BB下限,band=`M ${top.map(p=>`${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(' L ')} L ${bottom.slice().reverse().map(p=>`${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(' L ')} Z`;
         bstLwRasterSvgEl('path',{d:band,fill:'#A99AFF','fill-opacity':'.075',stroke:'none'},svg);
-        // Keep the band behind indicator strokes by moving it to the first child.
         const bandEl=svg.lastElementChild;if(bandEl&&svg.firstChild!==bandEl)svg.insertBefore(bandEl,svg.firstChild);
       }
+      const structure=bstLwPixelStructure(svg,rect,canvas,ordered);
       // Recent journal markers can still be projected when the global OHLC-to-pixel
       // regression is unavailable. Anchor the visible candle sequence to the live
       // quote and only place events close to the newest visible bars.
@@ -2939,7 +3007,7 @@
       bstLwRasterSvgEl('text',{x:53,y:21,fill:'#16E0D0','font-size':10,'font-weight':800,'font-family':'Arial,sans-serif'},legend).textContent='EMA20';
       bstLwRasterSvgEl('text',{x:111,y:21,fill:'#E3DCFF','font-size':10,'font-weight':800,'font-family':'Arial,sans-serif'},legend).textContent='BB';
       const requiredLines=(drawMa?2:0)+(drawBb?3:0),ok=indicatorLines===requiredLines;
-      const result={ok,indicatorsOk:ok,marksOk:markerCount>0||!Array.isArray(req?.marks)||req.marks.length===0,mode:'PIXEL_SPACE_INDICATORS_SMOOTH',api:'visible-candle-body-pixels',target:String(req?.target||''),root:{width:Math.round(rect.width),height:Math.round(rect.height)},bars:0,totalBars:rows.length,interval,sourceInterval,candlesDetected:groups.length,bodyCandles:anchors.length,usableCandles:samples.length,bodyAnchorRatio:Number(anchorRatio.toFixed(3)),interpolatedCandles:interpolated,medianCandleSpacingPx:Number(medianSpacing.toFixed(2)),projection:{method:'CANDLE_BODY_CLOSE_PIXEL_SPACE',scale:'chart-native-screen-linear',priceTimeAlignmentRequired:false,visualSmoothing:'CATMULL_ROM_NO_OVERSHOOT',outlierCorrection:'LOW_CONFIDENCE_HAMPEL'},indicatorLines,indicatorPoints,indicatorCounts:lineCounts,nativeStudiesPresent:{ma:native.ma===true,bb:native.bb===true},markerCount,entryCount,resultCount,requestedMarks:Array.isArray(req?.marks)?req.marks.length:0,markerAlignment,reason:!ok?'PIXEL_INDICATOR_LINES_INCOMPLETE':markerCount===0&&Array.isArray(req?.marks)&&req.marks.length?'RECENT_MARKERS_NOT_IN_VISIBLE_TAIL':''};
+      const result={ok,indicatorsOk:ok,marksOk:markerCount>0||!Array.isArray(req?.marks)||req.marks.length===0,mode:'PIXEL_SPACE_INDICATORS_SMOOTH',api:'visible-candle-body-pixels',target:String(req?.target||''),root:{width:Math.round(rect.width),height:Math.round(rect.height)},bars:0,totalBars:rows.length,interval,sourceInterval,candlesDetected:groups.length,bodyCandles:anchors.length,usableCandles:samples.length,bodyAnchorRatio:Number(anchorRatio.toFixed(3)),interpolatedCandles:interpolated,medianCandleSpacingPx:Number(medianSpacing.toFixed(2)),projection:{method:'CANDLE_BODY_CLOSE_PIXEL_SPACE',scale:'chart-native-screen-linear',priceTimeAlignmentRequired:false,visualSmoothing:'CATMULL_ROM_NO_OVERSHOOT',outlierCorrection:'LOW_CONFIDENCE_HAMPEL'},indicatorLines,indicatorPoints,indicatorCounts:lineCounts,structureLines:structure.lines,structureLevels:structure.levels,trendLines:structure.trends,nativeStudiesPresent:{ma:native.ma===true,bb:native.bb===true},markerCount,entryCount,resultCount,requestedMarks:Array.isArray(req?.marks)?req.marks.length:0,markerAlignment,reason:!ok?'PIXEL_INDICATOR_LINES_INCOMPLETE':markerCount===0&&Array.isArray(req?.marks)&&req.marks.length?'RECENT_MARKERS_NOT_IN_VISIBLE_TAIL':''};
       bstLwRasterRenderCache.set(root,{signature,svg,result});return result;
     }catch(e){return {ok:false,reason:'PIXEL_INDICATOR_OVERLAY_ERROR',error:String(e?.message||e).slice(0,140)}}
   }
@@ -2996,6 +3064,9 @@
       const native=req?.nativeStudiesPresent||{},defs=[...(req?.indicatorsEnabled!==false&&native.ma!==true?[['ema9','#FFD84D',2.8,''],['ema20','#24D8D0',2.6,'']]:[]),...(req?.indicatorsEnabled!==false&&native.bb!==true&&!req?.hideBb?[['bbUpper','#AFA0FF',1.45,''],['bbMid','#E3DCFF',1.25,'6 4'],['bbLower','#AFA0FF',1.45,'']]:[]),...(req?.indicatorsEnabled!==false?[['stBull','#36DDA0',1.9,''],['stBear','#FF7189',1.9,''],['zoneTop','#E4B85F',1.1,'5 4'],['zoneBottom','#E4B85F',1.1,'5 4'],['zoneMid','#F3D799',.95,'2 4']]:[])];
       let indicatorPoints=0,indicatorLines=0;
       if(req?.indicatorsEnabled!==false){for(const [key,color,width,dash] of defs){const pts=[];for(let i=fit.start;i<=fit.end;i++){const b=bars[i],v=featureMaps[key].get(b.t);if(!Number.isFinite(v))continue;const x=xOf(i),y=yOf(v);if(Number.isFinite(x)&&Number.isFinite(y)&&y>-80&&y<rect.height+80)pts.push(`${x.toFixed(2)},${y.toFixed(2)}`)}if(pts.length>=2){const points=pts.join(' ');bstLwRasterSvgEl('polyline',{points,fill:'none',stroke:'#061522','stroke-width':width+1.35,'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':dash||'','vector-effect':'non-scaling-stroke',opacity:.78},svg);bstLwRasterSvgEl('polyline',{points,fill:'none',stroke:color,'stroke-width':width,'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':dash||'','vector-effect':'non-scaling-stroke',opacity:key.startsWith('bb')?.9:1},svg);indicatorLines++;indicatorPoints+=pts.length}}}
+      const structurePivots=bstLwBarPivots(barsWindow),structure=bstLwDrawStructureSvg(svg,rect.width,rect.height,
+        structurePivots.highs.map(p=>({x:xOf(p.index+fit.start),y:yOf(p.price)})),
+        structurePivots.lows.map(p=>({x:xOf(p.index+fit.start),y:yOf(p.price)})));
       const barIndexFor=(time,priceHint,field)=>bstLwPriceTimeIndex(bars,fit.start,fit.end,time,priceHint,field,interval);
       const addBadge=(x,y,label,color,fill)=>{if(!Number.isFinite(x)||!Number.isFinite(y)||y<-30||y>rect.height+30)return false;const g=bstLwRasterSvgEl('g',{},svg);bstLwRasterSvgEl('circle',{cx:x,cy:y,r:7.1,fill:fill||'#102235',stroke:color,'stroke-width':1.7},g);bstLwRasterSvgEl('text',{x,y:y+.35,'text-anchor':'middle','dominant-baseline':'central',fill:color,'font-size':label.length>1?7.6:10.5,'font-weight':'800','font-family':'Arial,sans-serif'},g).textContent=label;return true};
       let markerCount=0,entryCount=0,resultCount=0,offscreenEntryCount=0,offscreenResultCount=0;
@@ -3012,7 +3083,7 @@
       const offscreenMarkerCount=offscreenEntryCount+offscreenResultCount;
       const indicatorsOk=req?.indicatorsEnabled===false||indicatorLines>=1,marksOk=items.length===0||markerCount>0;
       const mode=req?.indicatorsEnabled===false?'RASTER_MARKERS_ONLY':'DOM_RASTER_OVERLAY';
-      const result={ok:indicatorsOk,indicatorsOk,marksOk,mode,api:'canvas-pixel-calibrated-svg',target:String(req?.target||''),root:{width:Math.round(rect.width),height:Math.round(rect.height)},bars:barsWindow.length,totalBars:bars.length,interval,sourceInterval,candlesDetected:groups.length,matchedStart:fit.start,matchedEnd:fit.end,projection:{method:fit.source||'OHLC_PIXEL_REGRESSION',medianErrorPx:Number(fit.median.toFixed(2)),meanErrorPx:Number(fit.mean.toFixed(2)),r2:Number(fit.r2.toFixed(4)),directionMatch:Number(fit.directionMatch.toFixed(4))},indicatorLines,indicatorPoints,indicatorCounts:{ema9:featureMaps.ema9.size,ema20:featureMaps.ema20.size,bbUpper:featureMaps.bbUpper.size,bbMid:featureMaps.bbMid.size,bbLower:featureMaps.bbLower.size},markerCount,entryCount,resultCount,requestedMarks:items.length,offscreenMarkerCount,offscreenEntryCount,offscreenResultCount,reason:!indicatorsOk?'EMA9_LINE_NOT_RENDERED':!marksOk?'NO_VISIBLE_MARKERS_IN_VIEW':'',indicatorAvailability:{ema9:featureMaps.ema9.size>=1,ema20:featureMaps.ema20.size>=1,bb:featureMaps.bbUpper.size>=1&&featureMaps.bbMid.size>=1&&featureMaps.bbLower.size>=1},indicatorMinimums:{ema9:9,ema20:20,bb:20}};
+      const result={ok:indicatorsOk,indicatorsOk,marksOk,mode,api:'canvas-pixel-calibrated-svg',target:String(req?.target||''),root:{width:Math.round(rect.width),height:Math.round(rect.height)},bars:barsWindow.length,totalBars:bars.length,interval,sourceInterval,candlesDetected:groups.length,matchedStart:fit.start,matchedEnd:fit.end,projection:{method:fit.source||'OHLC_PIXEL_REGRESSION',medianErrorPx:Number(fit.median.toFixed(2)),meanErrorPx:Number(fit.mean.toFixed(2)),r2:Number(fit.r2.toFixed(4)),directionMatch:Number(fit.directionMatch.toFixed(4))},indicatorLines,indicatorPoints,indicatorCounts:{ema9:featureMaps.ema9.size,ema20:featureMaps.ema20.size,bbUpper:featureMaps.bbUpper.size,bbMid:featureMaps.bbMid.size,bbLower:featureMaps.bbLower.size},markerCount,entryCount,resultCount,structureLines:structure.lines,structureLevels:structure.levels,trendLines:structure.trends,requestedMarks:items.length,offscreenMarkerCount,offscreenEntryCount,offscreenResultCount,reason:!indicatorsOk?'EMA9_LINE_NOT_RENDERED':!marksOk?'NO_VISIBLE_MARKERS_IN_VIEW':'',indicatorAvailability:{ema9:featureMaps.ema9.size>=1,ema20:featureMaps.ema20.size>=1,bb:featureMaps.bbUpper.size>=1&&featureMaps.bbMid.size>=1&&featureMaps.bbLower.size>=1},indicatorMinimums:{ema9:9,ema20:20,bb:20}};
       bstLwRasterRenderCache.set(root,{signature,svg,result});return result;
     }catch(e){return {ok:false,reason:'DOM_RASTER_OVERLAY_ERROR',error:String(e?.message||e).slice(0,140)}}
   }
@@ -3060,6 +3131,21 @@
     const videoData=features;
     const videoCounts={};
     for(const k of ['stBull','stBear','zoneTop','zoneBottom','zoneMid']){const d=videoData[k]||[];videoCounts[k]=d.some(q=>Number.isFinite(Number(q.value)))?bstLwAddOrUpdate(chart,state,k,styles[k],d):true;if(!d.some(q=>Number.isFinite(Number(q.value)))&&state.series[k]){try{chart.removeSeries?.(state.series[k])}catch(_){}delete state.series[k];delete state.dataCache?.[k];}}
+    // Draw one confirmed resistance, one support and the two corresponding
+    // pivot-to-current trend lines as native chart series. This keeps them
+    // anchored through pan/zoom and avoids the separate Drawing API.
+    const structureData=bstLwBuildStructureSeries(bars),structureStyles={
+      trendResistance:{color:'#FF718B',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'Trend Resistance'},
+      trendSupport:{color:'#38D6A6',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'Trend Support'},
+      resistance:{color:'#E58A9D',lineWidth:1.5,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'Resistance'},
+      support:{color:'#3FC59B',lineWidth:1.5,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'Support'}
+    },structureCounts={};
+    for(const k of Object.keys(structureStyles)){
+      const d=structureData[k]||[];
+      if(d.length>=2)structureCounts[k]=bstLwAddOrUpdate(chart,state,k,structureStyles[k],d);
+      else{try{if(state.series[k])chart.removeSeries?.(state.series[k])}catch(_){}delete state.series[k];delete state.dataCache?.[k];structureCounts[k]=false;}
+    }
+    const structureLines=Object.entries(structureCounts).filter(([,ok])=>ok).length;
     const arrowItems=items;
     let markerSeries=state.series.markers;if(!markerSeries)markerSeries=state.series.markers=bstLwLineSeries(chart,styles.markers);
     let markers=bstLwMakeMarkers(arrowItems,bars,interval),markerCount=0,markerMode='none';
@@ -3098,7 +3184,7 @@
       const nativeFallback=bstLwRasterFallback({...req,nativeStudiesPresent:{ma:counts.ema9===true&&counts.ema20===true,bb:counts.bbUpper===true&&counts.bbMid===true&&counts.bbLower===true}},found,bars0,items,target);
       if(nativeFallback.ok)return {...nativeFallback,nativeAttempt:{ok:false,reason:'LINE_SERIES_CREATE_FAILED',indicators:counts},nativeFallback:true};
     }
-    return {ok,indicatorsOk,marksOk,mode:f.version,api:f.label,target,indicatorsEnabled,root:{width:Math.round(root.getBoundingClientRect().width),height:Math.round(root.getBoundingClientRect().height)},bars:bars.length,interval,sourceInterval,indicators:counts,videoIndicators:videoCounts,videoScore:videoData.latest||{},markerCount,markerMode,requestedMarks:arrowItems.length,visibleCandidateMarks:markers.length,offscreenMarkerCount,reason:!indicatorsOk?'LINE_SERIES_CREATE_FAILED':!marksOk?'MARKER_API_UNAVAILABLE':''};
+    return {ok,indicatorsOk,marksOk,mode:f.version,api:f.label,target,indicatorsEnabled,root:{width:Math.round(root.getBoundingClientRect().width),height:Math.round(root.getBoundingClientRect().height)},bars:bars.length,interval,sourceInterval,indicators:counts,videoIndicators:videoCounts,structureLines,structureCounts,videoScore:videoData.latest||{},markerCount,markerMode,requestedMarks:arrowItems.length,visibleCandidateMarks:markers.length,offscreenMarkerCount,reason:!indicatorsOk?'LINE_SERIES_CREATE_FAILED':!marksOk?'MARKER_API_UNAVAILABLE':''};
   }
   document.addEventListener('bst31-lightweight-overlay-request',()=>{
     try{let req={};try{req=JSON.parse(document.documentElement.getAttribute('data-bst31-lightweight-overlay')||'{}')}catch(_){}
