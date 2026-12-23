@@ -482,9 +482,30 @@ function nativeLines(){
  });
  flushSuper();
  const lastIndex=features.length-1,last=features[lastIndex];
+ // Draw confirmed swing support/resistance even when the latest feature row
+ // has no pivot level. Pivots use two bars on each side, so no future leak.
+ const highs=[],lows=[];
+ for(let i=2;i<sourceBars.length-2;i++){
+  const p=sourceBars[i],win=sourceBars.slice(i-2,i+3);
+  if(p.h===Math.max(...win.map(x=>x.h))&&win.filter(x=>x.h===p.h).length===1)highs.push({index:i,price:p.h});
+  if(p.l===Math.min(...win.map(x=>x.l))&&win.filter(x=>x.l===p.l).length===1)lows.push({index:i,price:p.l});
+ }
+ const addTrend=(arr,key,label,color)=>{
+  const pair=arr.slice(-2);if(pair.length!==2)return;
+  const [a,b]=pair;if(b.index-a.index<3)return;
+  const midIndex=Math.floor((a.index+b.index)/2);
+  const midPrice=a.price+(b.price-a.price)*(midIndex-a.index)/(b.index-a.index);
+  lines.push({key,label,color,width:2.2,dashed:true,shape:'polyline',showLabel:true,
+   points:[{index:a.index,price:a.price},{index:midIndex,price:midPrice},{index:b.index,price:b.price}]});
+ };
+ addTrend(highs,'bai-trend-resistance','Trend Resistance','#ff718b');
+ addTrend(lows,'bai-trend-support','Trend Support','#38d6a6');
+ // Keep the two most recent confirmed swing levels on each side.
+ highs.slice(-2).forEach((p,i)=>lines.push({key:'bai-resistance-'+i,label:'Resistance '+(i+1),color:'#e58a9d',width:1.5,shape:'horizontal_line',extendLeft:true,extendRight:true,showLabel:true,points:[{index:p.index,price:p.price}]}));
+ lows.slice(-2).forEach((p,i)=>lines.push({key:'bai-support-'+i,label:'Support '+(i+1),color:'#3fc59b',width:1.5,shape:'horizontal_line',extendLeft:true,extendRight:true,showLabel:true,points:[{index:p.index,price:p.price}]}));
  for(const [field,key,label,color] of [
-  ['supportLevel','bai-support','Support','#3fc59b'],
-  ['resistanceLevel','bai-resistance','Resistance','#e58a9d']
+  ['supportLevel','bai-support-current','Support (latest)','#3fc59b'],
+  ['resistanceLevel','bai-resistance-current','Resistance (latest)','#e58a9d']
  ]){
   const raw=last?.[field],price=Number(raw);
   if(raw!==null&&raw!==undefined&&raw!==''&&Number.isFinite(price))lines.push({key,label,color,width:1.5,shape:'horizontal_line',extendLeft:true,extendRight:true,showLabel:true,points:[{index:lastIndex,price}]});
@@ -1631,7 +1652,7 @@ function showNews(){const events=(news?.events||[]).filter(x=>A.eventTime(x.Date
 async function fetchNews(){try{$('#newsstatus').textContent='経済情報を取得中…';news=await message({type:'BAI_NEWS'});$('#newsstatus').textContent='取得 '+clock(news.at)+' JST / 指標 '+news.events.length+'件 / ニュース '+news.news.length+'件';showNews();render();}catch(e){news=null;$('#newsstatus').textContent=e.message;showNews();render();}}
 $('#newsfetch').onclick=fetchNews;$('#search').oninput=showNews;$('#newsrequired').onchange=()=>{saveSettings();if($('#newsrequired').checked)fetchNews();};
 setInterval(()=>{if(!document.hidden&&$('#newsrequired').checked)fetchNews();},300000);
-if(!standalone)try{chrome.storage.local.get(['bai_settings'],r=>{const s=r.bai_settings;if(!s)return;restoredSettings430={...s,syncNativeCurrency:false};$('#strict').checked=s.strict===true;$('#gate').checked=s.gate!==false;if(['1','3','5'].includes(s.horizon))$('#horizon').value=s.horizon;if([20,40,80].includes(Number(s.windowBars)))$('#windowBars').value=String(s.windowBars);if(Number(s.payout)>0&&Number(s.payout)<=2)$('#payout').value=s.payout;$('#newsrequired').checked=!!s.newsRequired;for(const id of ['autoFollow','alertSound','alertVibration','alertBanner'])if(typeof s[id]==='boolean')$('#'+id).checked=s[id];if(typeof s.hudVisible==='boolean')hudVisible=s.hudVisible;if(s.selectedSymbol&&allowed421.has(s.selectedSymbol))pendingSelectedSymbol=s.selectedSymbol;syncSymbolOptions(globalThis.BST322_BUBINGA_FEED?.getActiveSymbol?.()||'');render();if(s.newsRequired)fetchNews();});}catch(_){}
+if(!standalone)try{chrome.storage.local.get(['bai_settings'],r=>{const s=r.bai_settings;if(!s)return;restoredSettings430={...s,syncNativeCurrency:false};$('#strict').checked=s.strict===true;$('#gate').checked=false; // v4.6.4: allow qualified model signals by default; strict gate remains user-selectable.if(['1','3','5'].includes(s.horizon))$('#horizon').value=s.horizon;if([20,40,80].includes(Number(s.windowBars)))$('#windowBars').value=String(s.windowBars);if(Number(s.payout)>0&&Number(s.payout)<=2)$('#payout').value=s.payout;$('#newsrequired').checked=!!s.newsRequired;for(const id of ['autoFollow','alertSound','alertVibration','alertBanner'])if(typeof s[id]==='boolean')$('#'+id).checked=s[id];if(typeof s.hudVisible==='boolean')hudVisible=s.hudVisible;if(s.selectedSymbol&&allowed421.has(s.selectedSymbol))pendingSelectedSymbol=s.selectedSymbol;syncSymbolOptions(globalThis.BST322_BUBINGA_FEED?.getActiveSymbol?.()||'');render();if(s.newsRequired)fetchNews();});}catch(_){}
 if(!standalone){
  chrome.storage.onChanged?.addListener((changes,area)=>{
    if(area!=='local')return;
