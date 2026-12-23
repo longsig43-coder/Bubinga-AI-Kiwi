@@ -4,6 +4,6 @@
   "private": true,
   "description": "Bubinga Kiwi extension timeframe core tests",
   "scripts": {
-    "test": "node tests/timeframe_core.test.cjs && node tests/ai_interval.test.cjs"
+    "test": "node tests/timeframe_core.test.cjs && node tests/ai_interval.test.cjs && node tests/signal_monitor_interval.test.cjs"
   }
 }
