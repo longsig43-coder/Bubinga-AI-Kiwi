@@ -4,24 +4,24 @@
  */
 (function (root) {
   'use strict';
-  const STEP = 60000, SCHEMA = 1, VERSION = '1.2.0';
+  const STEP = 60000, SCHEMA = 2, VERSION = '1.3.0';
   const DIRECTIONS = new Set(['HIGH', 'LOW']);
   const RESULTS = new Set(['PENDING', 'WIN', 'LOSS', 'TIE', 'MISSING']);
   const METHODS = ['RCI・DMI', 'kNN類似', '順張り', '高安突破', 'BB反発', 'MA反発', '足の勢い', 'ストキャス・一目', 'Supertrend', 'EMAリボン', 'トレンドゾーン', 'BBスクイーズ突破', 'RSIレジーム', '3分足トレンド', '5分足トレンド', '市場構造', 'RSIダイバージェンス'];
   const copy = value => JSON.parse(JSON.stringify(value));
   const finite = value => typeof value === 'number' && Number.isFinite(value);
   const positive = value => finite(value) && value > 0;
-  const minute = value => Math.floor(value / STEP) * STEP;
+  const minute = (value, stepMs = STEP) => Math.floor(value / stepMs) * stepMs;
   const text = value => String(value == null ? '' : value).slice(0, 300);
   function canonicalSymbol(value) {
     return text(value).normalize('NFKC').trim().toUpperCase()
       .replace(/\s*\/\s*/g, '/').replace(/\s*\(\s*OTC\s*\)\s*$/, ' (OTC)').replace(/\s+/g, ' ');
   }
-  function identity(symbol, assetId, horizon) {
-    return canonicalSymbol(symbol) + '|' + text(assetId).trim() + '|' + Number(horizon);
+  function identity(symbol, assetId, horizon, intervalSeconds = 60) {
+    return canonicalSymbol(symbol) + '|' + text(assetId).trim() + '|' + Number(horizon) + '|' + Number(intervalSeconds);
   }
-  function recordId(symbol, assetId, horizon, entryAt) {
-    return identity(symbol, assetId, horizon) + '|' + entryAt;
+  function recordId(symbol, assetId, horizon, entryAt, intervalSeconds = 60) {
+    return identity(symbol, assetId, horizon, intervalSeconds) + '|' + entryAt;
   }
   function validIdentity(symbol, assetId, horizon) {
     return !!symbol && symbol.length <= 60 && /^[0-9]{1,12}$/.test(assetId) && [1, 3, 5].includes(horizon);
@@ -46,13 +46,13 @@
       : null;
     return { weightedScore: score, agreement: agreement, strong: strong, medium: medium, level: level, levelLabel: levelLabel, confidencePct: confidencePct };
   }
-  function normalizeBars(rows, now) {
+  function normalizeBars(rows, now, stepMs = STEP) {
     if (!Array.isArray(rows) || rows.length > 20000) return { ok: false, reason: 'ローソク足の形式が不正です', bars: new Map() };
-    const bars = new Map(), current = minute(now);
+    const bars = new Map(), current = minute(now, stepMs);
     for (const source of rows) {
       if (!source || typeof source !== 'object') return { ok: false, reason: 'ローソク足の行が不正です', bars: new Map() };
       const b = { t: source.t, o: source.o, h: source.h, l: source.l, c: source.c };
-      if (!Object.values(b).every(finite) || !positive(b.t) || b.t % STEP !== 0 || b.t > current ||
+      if (!Object.values(b).every(finite) || !positive(b.t) || b.t % stepMs !== 0 || b.t > current ||
           !positive(b.l) || b.h < Math.max(b.o, b.c) || b.l > Math.min(b.o, b.c) || b.h < b.l) {
         return { ok: false, reason: '時刻・OHLCが不正、または未来の足です', bars: new Map() };
       }
@@ -121,20 +121,22 @@
         records.delete(record.id);
       }
     }
-    function settleFor(symbol, assetId, normalized, dataValid, now, settledRecords) {
+    function settleFor(symbol, assetId, normalized, dataValid, now, settledRecords, intervalSeconds = 60) {
       let changed = false;
       for (const record of records.values()) {
         if (record.result !== 'PENDING') continue;
+        if (Number(record.intervalSeconds || 60) !== Number(intervalSeconds)) continue;
+        const stepMs = Number(record.intervalSeconds || 60) * 1000;
         if (now >= record.expiryAt + settlementGraceMs) {
           record.result = 'MISSING'; record.settledAt = now;
           record.reason = '期限内に同じ銘柄・IDの必要な確定足を確認できませんでした';
           settledRecords.push(copy(record)); changed = true; continue;
         }
         if (!dataValid || !normalized.ok || record.symbol !== symbol || record.assetId !== assetId || now < record.expiryAt) continue;
-        const exitAt = record.expiryAt - STEP, exit = normalized.bars.get(exitAt);
-        if (!exit || exit.t + STEP > now) continue;
+        const exitAt = record.expiryAt - stepMs, exit = normalized.bars.get(exitAt);
+        if (!exit || exit.t + stepMs > now) continue;
         let complete = true;
-        for (let t = record.entryAt; t <= exitAt; t += STEP) if (!normalized.bars.has(t)) { complete = false; break; }
+        for (let t = record.entryAt; t <= exitAt; t += stepMs) if (!normalized.bars.has(t)) { complete = false; break; }
         if (!complete) continue;
         record.exit = exit.c; record.settledAt = now;
         const difference = exit.c - record.entry;
@@ -147,7 +149,8 @@
     function stateCopy(channel, now) {
       if (!channel) return null;
       const state = copy(channel.state);
-      state.nextCloseAt = minute(now) + STEP;
+      const stepMs = Number(state.intervalSeconds || 60) * 1000;
+      state.nextCloseAt = minute(now, stepMs) + stepMs;
       state.countdownMs = Math.max(0, state.nextCloseAt - now);
       if (state.phase === 'ENTRY' && now > state.entryAt + entryWindowMs) {
         state.phase = DIRECTIONS.has(state.candidate) ? 'STANDBY' : 'WAIT';
@@ -163,9 +166,9 @@
       channel.state = state;
       return before !== JSON.stringify(state);
     }
-    function observedTail(bars, asOf) {
+    function observedTail(bars, asOf, stepMs = STEP) {
       const tail = [];
-      for (let t = asOf; tail.length < 200 && bars.has(t); t -= STEP) tail.push(bars.get(t));
+      for (let t = asOf; tail.length < 200 && bars.has(t); t -= stepMs) tail.push(bars.get(t));
       return tail;
     }
     function sameObservedTail(tail, bars) {
@@ -177,12 +180,13 @@
     function observe(input) {
       input = input || {};
       const now = clock(input.now), symbol = canonicalSymbol(input.symbol), assetId = text(input.assetId).trim();
-      const horizon = Number(input.horizon || (input.result && input.result.horizon) || 1);
-      const key = identity(symbol, assetId, horizon), result = input.result || null;
-      const normalized = normalizeBars(input.bars || [], now);
+      const horizon = Number(input.horizon || (input.result && input.result.horizon) || 1), result = input.result || null;
+      const intervalSeconds = Number(result && result.intervalSeconds || input.intervalSeconds || 60), stepMs = intervalSeconds * 1000;
+      const key = identity(symbol, assetId, horizon, intervalSeconds);
+      const normalized = normalizeBars(input.bars || [], now, stepMs);
       const dataValid = input.dataValid === true || (input.dataValid == null && !!(result && result.checks && result.checks.data));
       const settledRecords = [], newRecords = [];
-      let changed = settleFor(symbol, assetId, normalized, dataValid && validIdentity(symbol, assetId, horizon), now, settledRecords);
+      let changed = settleFor(symbol, assetId, normalized, dataValid && validIdentity(symbol, assetId, horizon), now, settledRecords, intervalSeconds);
       updatedAt = Math.max(updatedAt, now);
       // A passive feed update can settle a previously saved signal without
       // selecting a different instrument or activating a live signal.
@@ -198,18 +202,18 @@
       const previousState = channel.state;
       const asOf = finite(result.asOf) ? result.asOf : null;
       const state = {
-        key: key, symbol: symbol, assetId: assetId, horizon: horizon,
+        key: key, symbol: symbol, assetId: assetId, horizon: horizon, intervalSeconds: intervalSeconds,
         phase: 'WAIT', reason: '', candidate: candidate, direction: 'WAIT', strong: strength.strong, medium: strength.medium, strengthLevel: strength.level, strengthLabel: strength.levelLabel, confidencePct: strength.confidencePct,
         weightedScore: strength.weightedScore, agreement: strength.agreement,
         asOf: asOf, entryAt: finite(result.entryAt) ? result.entryAt : null,
         expiryAt: finite(result.expiryAt) ? result.expiryAt : null,
         updatedAt: now, latestId: previousState && previousState.latestId || '', source: text(input.source)
       };
-      const currentMinute = minute(now);
+      const currentMinute = minute(now, stepMs);
       const identityValid = validIdentity(symbol, assetId, horizon);
-      const clockValid = result.horizon === horizon && result.entryAt === currentMinute && result.expiryAt === currentMinute + horizon * STEP;
+      const clockValid = result.horizon === horizon && result.entryAt === currentMinute && result.expiryAt === currentMinute + horizon * stepMs;
       const valid = identityValid && normalized.ok && dataValid &&
-        !!(result.checks && result.checks.data) && clockValid && asOf === currentMinute - STEP;
+        !!(result.checks && result.checks.data) && clockValid && asOf === currentMinute - stepMs;
       const permitted = input.allowed === true;
       const gap = channel.lastSeenAt !== null && now - channel.lastSeenAt > observationGapMs;
       const backwards = channel.lastSeenAt !== null && now < channel.lastSeenAt;
@@ -221,8 +225,8 @@
       // an older gap, a changed selection or explicit permission loss disarms.
       const waitingForBoundary = permitted && !valid && channel.armed && channel.lastAllowed && activeKey === key &&
         !gap && !backwards && identityValid && normalized.ok && clockValid && now - currentMinute <= entryWindowMs &&
-        asOf === currentMinute - 2 * STEP && channel.lastValidAsOf === asOf &&
-        finite(channel.lastValidAt) && channel.lastValidAt >= currentMinute - STEP && channel.lastValidAt < currentMinute &&
+        asOf === currentMinute - 2 * stepMs && channel.lastValidAsOf === asOf &&
+        finite(channel.lastValidAt) && channel.lastValidAt >= currentMinute - stepMs && channel.lastValidAt < currentMinute &&
         sameObservedTail(channel.lastValidTail, normalized.bars);
       if (waitingForBoundary) {
         state.phase = 'HOLD'; state.reason = '新しい確定足の到着待ち／監視は継続中';
@@ -235,7 +239,7 @@
         activeKey = key; state.phase = 'BASELINE'; state.reason = '監視開始の基準足を確認／次の足確定から記録';
       } else {
         channel.lastAllowed = true;
-        const oldRecord = records.get(recordId(symbol, assetId, horizon, result.entryAt));
+        const oldRecord = records.get(recordId(symbol, assetId, horizon, result.entryAt, intervalSeconds));
         if (oldRecord && now <= result.entryAt + entryWindowMs) {
           state.phase = 'ENTRY'; state.direction = oldRecord.direction; state.strong = oldRecord.strong; state.medium = oldRecord.medium || false; state.strengthLevel = oldRecord.strengthLevel || (oldRecord.strong ? 'STRONG' : 'MEDIUM'); state.strengthLabel = oldRecord.strengthLabel || (oldRecord.strong ? '強' : '中'); state.confidencePct = oldRecord.confidencePct ?? strength.confidencePct;
           state.weightedScore = oldRecord.weightedScore; state.agreement = oldRecord.agreement;
@@ -255,7 +259,7 @@
         } else {
           const entryBar = normalized.bars.get(result.entryAt);
           const record = {
-            id: recordId(symbol, assetId, horizon, result.entryAt), symbol: symbol, assetId: assetId, horizon: horizon,
+            id: recordId(symbol, assetId, horizon, result.entryAt, intervalSeconds), symbol: symbol, assetId: assetId, horizon: horizon, intervalSeconds: intervalSeconds,
             direction: result.signal, strong: strength.strong, medium: strength.medium, strengthLevel: strength.level, strengthLabel: strength.levelLabel, confidencePct: strength.confidencePct, weightedScore: strength.weightedScore, agreement: strength.agreement,
             asOf: asOf, entryAt: result.entryAt, expiryAt: result.expiryAt,
             entry: entryBar.o, exit: null, detectedAt: now, settledAt: null, result: 'PENDING',
@@ -269,7 +273,7 @@
       }
       if (permitted && valid && !backwards) {
         channel.lastValidAsOf = asOf; channel.lastValidAt = now;
-        channel.lastValidTail = observedTail(normalized.bars, asOf);
+        channel.lastValidTail = observedTail(normalized.bars, asOf, stepMs);
       }
       channel.lastSeenAt = Math.max(channel.lastSeenAt || 0, now);
       changed = updateState(channel, state) || changed;
@@ -277,7 +281,9 @@
     }
     function tick(input) {
       const now = clock(input && input.now), settledRecords = [];
-      let changed = settleFor('', '', { ok: false, bars: new Map() }, false, now, settledRecords);
+      let changed = false;
+      for (const intervalSeconds of new Set(Array.from(records.values()).map(r => Number(r.intervalSeconds || 60))))
+        changed = settleFor('', '', { ok: false, bars: new Map() }, false, now, settledRecords, intervalSeconds) || changed;
       for (const channel of channels.values()) {
         if (!channel.state) continue;
         if (now - channel.state.updatedAt > observationGapMs && channel.armed) {
@@ -292,7 +298,8 @@
       const now = finite(filters.now) ? filters.now : updatedAt;
       const symbol = filters.symbol ? canonicalSymbol(filters.symbol) : '';
       const horizon = filters.horizon ? Number(filters.horizon) : 0;
-      const filter = item => (!symbol || item.symbol === symbol) && (!horizon || item.horizon === horizon) && (!filters.strongOnly || item.strong === true);
+      const intervalSeconds = filters.intervalSeconds ? Number(filters.intervalSeconds) : 0;
+      const filter = item => (!symbol || item.symbol === symbol) && (!horizon || item.horizon === horizon) && (!intervalSeconds || Number(item.intervalSeconds || 60) === intervalSeconds) && (!filters.strongOnly || item.strong === true);
       const selected = Array.from(records.values()).filter(filter).sort((a, b) => b.entryAt - a.entryAt || b.detectedAt - a.detectedAt);
       const views = Array.from(channels.values()).map(channel => stateCopy(channel, now)).filter(Boolean).filter(filter);
       return { schemaVersion: SCHEMA, meta: copy(meta), channels: views, records: copy(selected), stats: summarize(selected), lossGuard: getLossGuard(now), updatedAt: updatedAt };
@@ -307,10 +314,11 @@
       for (const source of saved.records.slice(-maxRecords)) {
         if (!source || typeof source !== 'object') { ignored++; continue; }
         const symbol = canonicalSymbol(source.symbol), assetId = text(source.assetId).trim(), horizon = Number(source.horizon);
-        const id = recordId(symbol, assetId, horizon, source.entryAt);
+        const intervalSeconds = Number(source.intervalSeconds || 60), stepMs = intervalSeconds * 1000;
+        const id = recordId(symbol, assetId, horizon, source.entryAt, intervalSeconds);
         const basic = validIdentity(symbol, assetId, horizon) && source.id === id && DIRECTIONS.has(source.direction) && RESULTS.has(source.result) &&
-          positive(source.entry) && positive(source.entryAt) && source.entryAt % STEP === 0 &&
-          source.asOf === source.entryAt - STEP && source.expiryAt === source.entryAt + horizon * STEP &&
+          positive(source.entry) && positive(source.entryAt) && Number.isFinite(stepMs) && stepMs >= 1000 && stepMs <= 86400000 && source.entryAt % stepMs === 0 &&
+          source.asOf === source.entryAt - stepMs && source.expiryAt === source.entryAt + horizon * stepMs &&
           finite(source.detectedAt) && source.detectedAt >= source.entryAt && source.detectedAt <= source.entryAt + entryWindowMs && source.detectedAt <= now &&
           (source.weightedScore === null || finite(source.weightedScore)) && Number.isInteger(source.agreement) && source.agreement >= 0 && source.agreement <= METHODS.length;
         if (!basic || records.has(id)) { ignored++; continue; }
@@ -325,7 +333,7 @@
         if (!valid) { ignored++; continue; }
         const strong = source.agreement >= 4 && (source.direction === 'HIGH' ? source.weightedScore >= 4 : source.weightedScore <= -4);
         records.set(id, {
-          id: id, symbol: symbol, assetId: assetId, horizon: horizon, direction: source.direction,
+          id: id, symbol: symbol, assetId: assetId, horizon: horizon, intervalSeconds: intervalSeconds, direction: source.direction,
           strong: strong, weightedScore: source.weightedScore, agreement: source.agreement,
           asOf: source.asOf, entryAt: source.entryAt, expiryAt: source.expiryAt,
           entry: source.entry, exit: source.exit, detectedAt: source.detectedAt, settledAt: source.settledAt,
