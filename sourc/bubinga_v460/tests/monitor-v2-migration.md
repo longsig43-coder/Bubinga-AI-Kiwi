@@ -1,1 +1,0 @@
-The signal monitor regression test validates 10-second entry records, outcome settlement, and timeframe-specific history filtering.
