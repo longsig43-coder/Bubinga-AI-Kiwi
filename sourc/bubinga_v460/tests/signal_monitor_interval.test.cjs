@@ -71,19 +71,33 @@ assert.equal(monitor.snapshot({ intervalSeconds: 10 }).records.length, 1);
 
 // Existing v1 minute records remain importable and are upgraded to the
 // timeframe-aware v2 identity without losing their historical outcomes.
-const exported = monitor.exportState();
-const legacyRecords = exported.records.map(record => {
-  const copy = { ...record };
-  copy.id = copy.symbol + '|' + copy.assetId + '|' + copy.horizon + '|' + copy.entryAt;
-  delete copy.intervalSeconds;
-  return copy;
-});
-const legacyMonitor = api.create({ now: slot2 + stepMs + 2000 });
+const legacyNow = slot2 + stepMs + 2000;
+const legacyEntry = Math.floor((legacyNow - 120_000) / 60_000) * 60_000;
+const legacyRecord = {
+  id: 'TEST/TEST|123|1|' + legacyEntry,
+  symbol: 'TEST/TEST',
+  assetId: '123',
+  horizon: 1,
+  direction: 'HIGH',
+  weightedScore: 5,
+  agreement: 4,
+  asOf: legacyEntry - 60_000,
+  entryAt: legacyEntry,
+  expiryAt: legacyEntry + 60_000,
+  entry: 100,
+  exit: 101,
+  detectedAt: legacyEntry + 1000,
+  settledAt: legacyEntry + 60_000,
+  result: 'WIN',
+  source: 'legacy-v1',
+  reason: 'legacy minute result'
+};
+const legacyMonitor = api.create({ now: legacyNow });
 const migration = legacyMonitor.restoreState({
   schemaVersion: 1,
   methodId: 'bubinga-ensemble-minute-reference-v1',
-  records: legacyRecords
-}, { now: slot2 + stepMs + 2000 });
+  records: [legacyRecord]
+}, { now: legacyNow });
 assert.equal(migration.restored, 1);
 assert.equal(legacyMonitor.snapshot({ intervalSeconds: 60 }).records.length, 1);
 console.log('signal_monitor_interval: all tests passed');
