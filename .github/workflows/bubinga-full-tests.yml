@@ -1,4 +1,5 @@
 name: Bubinga full regression and package
+# v4.6.3: rebuild from the latest indicator-overlay fixes.
 
 on:
   push:
