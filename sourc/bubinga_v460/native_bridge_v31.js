@@ -1,0 +1,3778 @@
+(function(){
+  if(window.__BST_NATIVE_BRIDGE_242)return; window.__BST_NATIVE_BRIDGE_242=true;
+  const send=(obj)=>{try{document.documentElement.setAttribute('data-bst-native-result-204',JSON.stringify(obj));document.dispatchEvent(new Event('bst-native-result-204'));}catch(_){}};
+  function safe(v,k){try{return v[k]}catch(_){return undefined}}
+  function frames(win,out,seen){
+    if(!win||seen.has(win))return; seen.add(win); out.push(win);
+    try{for(let i=0;i<win.frames.length;i++){try{frames(win.frames[i],out,seen)}catch(_){}}}catch(_){ }
+  }
+  function findCharts(){
+    const wins=[];frames(window,wins,new Set());const found=[],seen=new Set();
+    const add=(c,owner,label)=>{try{if(!c||seen.has(c)||typeof c.createStudy!=='function')return;seen.add(c);found.push({c,owner,label});}catch(_){}};
+    for(const w of wins){
+      let keys=[];try{keys=Object.getOwnPropertyNames(w)}catch(_){continue}
+      const pri=['tvWidget','widget','chartWidget','tradingViewWidget','TradingViewWidget'];
+      keys=[...pri,...keys.filter(k=>!pri.includes(k))].slice(0,1800);
+      for(const k of keys){
+        let v=safe(w,k);if(!v)continue;
+        try{if(typeof v.activeChart==='function')add(v.activeChart(),v,k+'.activeChart()')}catch(_){ }
+        try{if(typeof v.chart==='function')add(v.chart(),v,k+'.chart()')}catch(_){ }
+        try{if(typeof v.createStudy==='function' && (typeof v.getAllStudies==='function'||typeof v.removeEntity==='function'))add(v,v,k)}catch(_){ }
+        if(typeof v==='object'||typeof v==='function'){
+          for(const sub of ['widget','chartWidget','activeChart','chart']){
+            let q=safe(v,sub);if(!q)continue;
+            try{if(typeof q==='function'&&sub==='activeChart')add(q.call(v),v,k+'.'+sub+'()');else if(typeof q==='function'&&sub==='chart')add(q.call(v),v,k+'.'+sub+'()');else if(typeof q.activeChart==='function')add(q.activeChart(),q,k+'.'+sub+'.activeChart()')}catch(_){ }
+          }
+        }
+      }
+    }
+    found.sort((a,b)=>{
+      const sc=x=>{let n=0;try{if(typeof x.c.createShape==='function'||typeof x.c.createMultipointShape==='function')n+=50;if(typeof x.c.getAllStudies==='function')n+=20;if(typeof x.c.getPanes==='function')n+=10;if(/activeChart\(\)/i.test(String(x.label||'')))n+=30;if(/tvWidget|chartWidget|widget/i.test(String(x.label||'')))n+=12;}catch(_){}return n};
+      return sc(b)-sc(a);
+    });
+    return found;
+  }
+
+  // v2.10.244 FAST STUDY DISCOVERY.  MA SET should not enumerate ~1800
+  // properties in every frame on every tap. Probe only the known TradingView
+  // entry points first; the exhaustive findCharts() remains a fallback.
+  let lastStudyChart242=null,lastStudyOwner242=null,lastStudyLabel242='';
+  function findChartsQuick242(){
+    const wins=[];frames(window,wins,new Set());const found=[],seen=new Set();
+    const add=(c,owner,label)=>{try{if(!c||seen.has(c)||typeof c.createStudy!=='function')return;seen.add(c);found.push({c,owner,label});}catch(_){}};
+    if(lastStudyChart242)add(lastStudyChart242,lastStudyOwner242,lastStudyLabel242||'CACHE');
+    if(lastVisibleChart209)add(lastVisibleChart209,lastVisibleOwner209,lastVisibleLabel209||'VISIBLE');
+    const keys=['tradingViewApi','tvWidget','widget','chartWidget','tradingViewWidget','TradingViewWidget','TradingView','tv','chart'];
+    for(const w of wins){
+      for(const k of keys){
+        const v=safe(w,k);if(!v)continue;
+        try{if(typeof v.activeChart==='function')add(v.activeChart(),v,k+'.activeChart()')}catch(_){}
+        try{if(typeof v.chart==='function')add(v.chart(),v,k+'.chart()')}catch(_){}
+        add(v,w,k);
+        for(const sub of ['widget','chartWidget','api','chartApi']){
+          const q=safe(v,sub);if(!q)continue;
+          try{if(typeof q.activeChart==='function')add(q.activeChart(),q,k+'.'+sub+'.activeChart()')}catch(_){}
+          try{if(typeof q.chart==='function')add(q.chart(),q,k+'.'+sub+'.chart()')}catch(_){}
+          add(q,v,k+'.'+sub);
+        }
+      }
+    }
+    return found;
+  }
+
+  // v2.10.186: drawing API discovery is intentionally separate from study API
+  // discovery. Some Bubinga/TradingView builds expose createStudy on one wrapper
+  // and createShape/createMultipointShape on another chart facade.
+  function findDrawingCharts186(){
+    const wins=[];frames(window,wins,new Set());const found=[],seen=new Set();
+    const add=(c,owner,label)=>{try{
+      if(!c||seen.has(c))return;
+      if(typeof c.createShape!=='function'&&typeof c.createMultipointShape!=='function'&&typeof c.createExecutionShape!=='function'&&typeof c.createAnchoredShape!=='function')return;
+      seen.add(c);found.push({c,owner,label});
+    }catch(_){}};
+    for(const w of wins){
+      let keys=[];try{keys=Object.getOwnPropertyNames(w)}catch(_){continue}
+      const pri=['tvWidget','widget','chartWidget','tradingViewWidget','TradingViewWidget'];
+      keys=[...pri,...keys.filter(k=>!pri.includes(k))].slice(0,2200);
+      for(const k of keys){
+        let v=safe(w,k);if(!v)continue;
+        try{if(typeof v.activeChart==='function')add(v.activeChart(),v,k+'.activeChart()')}catch(_){}
+        try{if(typeof v.chart==='function')add(v.chart(),v,k+'.chart()')}catch(_){}
+        add(v,w,k);
+        if(typeof v==='object'||typeof v==='function'){
+          for(const sub of ['widget','chartWidget','activeChart','chart']){
+            let q=safe(v,sub);if(!q)continue;
+            try{
+              if(typeof q==='function'&&(sub==='activeChart'||sub==='chart'))add(q.call(v),v,k+'.'+sub+'()');
+              else add(q,v,k+'.'+sub);
+              if(typeof q.activeChart==='function')add(q.activeChart(),q,k+'.'+sub+'.activeChart()');
+              if(typeof q.chart==='function')add(q.chart(),q,k+'.'+sub+'.chart()');
+            }catch(_){}
+          }
+        }
+      }
+    }
+    found.sort((a,b)=>{
+      const sc=x=>{let n=0;try{if(typeof x.c.createStudy==='function')n+=45;if(typeof x.c.getAllStudies==='function')n+=15;if(/activeChart\(\)/i.test(String(x.label||'')))n+=30;if(/tvWidget|chartWidget|widget/i.test(String(x.label||'')))n+=12;}catch(_){}return n};
+      return sc(b)-sc(a);
+    });
+    return found;
+  }
+  // v2.10.282 SIGNAL DRAW FIX: first search only around the chart/owner that
+  // successfully created the visible studies. Bubinga can hide the drawing API
+  // a few wrappers below that object while a full-window scan is both slow and
+  // unreliable on Kiwi. Cache the focused result and use the expensive global
+  // discovery only when this narrow search finds nothing.
+  let focusedDrawingCache282=[], focusedDrawingAt282=0;
+  function findFocusedDrawingCharts282(force=false){
+    try{
+      const now=Date.now();
+      if(!force&&focusedDrawingCache282.length&&now-focusedDrawingAt282<15000)return focusedDrawingCache282.slice();
+      const out=[],seen=new Set(),queued=new Set(),queue=[];
+      const push=(v,label,depth=0)=>{try{if(!v||(typeof v!=='object'&&typeof v!=='function')||queued.has(v)||depth>4)return;queued.add(v);queue.push({v,label,depth});}catch(_){}};
+      const add=(c,owner,label)=>{try{if(!c||seen.has(c))return;if(typeof c.createShape!=='function'&&typeof c.createMultipointShape!=='function'&&typeof c.createExecutionShape!=='function'&&typeof c.createAnchoredShape!=='function')return;seen.add(c);out.push({c,owner,label});}catch(_){}};
+      push(lastVisibleChart209,'LAST-VISIBLE',0);push(lastVisibleOwner209,'LAST-OWNER',0);
+      push(lastStudyChart242,'LAST-STUDY',0);push(lastStudyOwner242,'LAST-STUDY-OWNER',0);
+      if(activeSignalChart217)push(activeSignalChart217,'ACTIVE-SIGNAL',0);
+      const hot=['activeChart','chart','widget','chartWidget','api','chartApi','model','chartModel','mainSeries','pane','drawingApi','drawingTools'];
+      let scanned=0;
+      while(queue.length&&scanned<260){
+        const {v,label,depth}=queue.shift();scanned++;
+        add(v,null,label);
+        try{if(typeof v.activeChart==='function'){const q=v.activeChart();add(q,v,label+'.activeChart()');push(q,label+'.activeChart()',depth+1)}}catch(_){ }
+        try{if(typeof v.chart==='function'){const q=v.chart();add(q,v,label+'.chart()');push(q,label+'.chart()',depth+1)}}catch(_){ }
+        if(depth>=4)continue;
+        const keys=[];
+        for(const k of hot)keys.push(k);
+        try{for(const k of Object.getOwnPropertyNames(v).slice(0,90))if(!keys.includes(k))keys.push(k)}catch(_){ }
+        for(const k of keys.slice(0,110)){
+          let q;try{q=v[k]}catch(_){continue}
+          if(!q||(typeof q!=='object'&&typeof q!=='function'))continue;
+          add(q,v,label+'.'+k);push(q,label+'.'+k,depth+1);
+        }
+      }
+      focusedDrawingCache282=out.slice(0,24);focusedDrawingAt282=now;
+      return focusedDrawingCache282.slice();
+    }catch(_){return []}
+  }
+
+  async function applyStyle164(chart,id,overrides){
+    let applied=false,err='';
+    try{
+      const study=chart.getStudyById?.(id);
+      if(study){
+        if(typeof study.applyOverrides==='function'){
+          try{let r=study.applyOverrides(overrides||{});if(r&&typeof r.then==='function')await r;applied=true}catch(e){err=String(e&&e.message||e)}
+        }
+        if(!applied&&typeof study.setProperties==='function'){
+          try{let r=study.setProperties(overrides||{});if(r&&typeof r.then==='function')await r;applied=true}catch(e){err=String(e&&e.message||e)}
+        }
+      }
+    }catch(e){err=String(e&&e.message||e)}
+    try{
+      if(typeof chart.applyStudiesOverrides==='function'){
+        let r=chart.applyStudiesOverrides(overrides||{});if(r&&typeof r.then==='function')await r;applied=true;
+      }
+    }catch(e){if(!err)err=String(e&&e.message||e)}
+    return {applied,error:err};
+  }
+  async function createOne(chart,name,inputs,overrides){
+    const attempts=[
+      ()=>chart.createStudy(name,false,false,inputs,overrides||{}),
+      ()=>chart.createStudy(name,false,false,inputs),
+    ];
+    let err='';
+    for(const fn of attempts){
+      try{
+        let r=fn();if(r&&typeof r.then==='function')r=await r;
+        if(r!=null){
+          const id=r;
+          // Some TradingView builds accept overrides in createStudy, while
+          // others only apply them through the returned Study API. Do both.
+          const sty=await applyStyle164(chart,id,overrides||{});
+          return {ok:true,id:String(id),styleApplied:!!sty.applied,styleError:sty.error||''};
+        }
+      }catch(e){err=String(e&&e.message||e)}
+    }
+    return {ok:false,error:err};
+  }
+  async function removeKinds(chart,action){
+    let removed=0,matched=0;
+    try{
+      const all=await Promise.resolve(chart.getAllStudies?.()||[]);
+      for(const st of all||[]){
+        let blob='';
+        try{blob=JSON.stringify(st,(_k,v)=>typeof v==='function'?undefined:v)||'';}catch(_){blob='';}
+        const txt=[st?.name,st?.title,st?.description,st?.shortDescription,st?.studyType,st?.type,st?.metaInfo?.name,st?.metaInfo?.description,st?.metaInfo?.shortDescription,blob].filter(Boolean).join(' ');
+        const isMA=/\bEMA\b|Exponential Moving Average|Moving Average Exponential|指数移動平均|moving_average_exponential|MovingAverageExponential|EMA@/i.test(txt);
+        const isBB=/Bollinger Bands|ボリンジャー|\bBB\b|bollinger_bands|BollingerBands|BB@/i.test(txt);
+        const isRSI=/Relative Strength Index|\bRSI\b|相対力指数|relative_strength_index/i.test(txt);
+        const isStoch=/Stochastic|ストキャス|stochastic/i.test(txt);
+        const hit=(action==='ma'&&isMA)||(action==='bb'&&isBB)||(action==='rsi'&&isRSI)||(action==='stoch'&&isStoch)||(action==='all'&&(isMA||isBB||isRSI||isStoch));
+        if(!hit)continue;matched++;
+        const ids=[st?.id,st?.entityId,st?.studyId,st?.sourceId,st?.entity_id].filter(v=>v!=null);
+        let ok=false;
+        for(const id of ids){try{if(typeof chart.removeEntity==='function'){await Promise.resolve(chart.removeEntity(id));ok=true;break;}}catch(_){}}
+        if(!ok){try{if(typeof chart.removeStudy==='function'){const id=ids[0];if(id!=null){await Promise.resolve(chart.removeStudy(id));ok=true;}}}catch(_){}}
+        if(ok)removed++;
+      }
+    }catch(_){ }
+    try{chart.__bstLastRemoveKinds666={action,removed,matched,at:Date.now()};}catch(_){}
+    return removed;
+  }
+  async function countKinds666(chart,action){
+    let n=0;
+    try{const all=await Promise.resolve(chart.getAllStudies?.()||[]);for(const st of all||[]){let blob='';try{blob=JSON.stringify(st,(_k,v)=>typeof v==='function'?undefined:v)||'';}catch(_){blob='';}const txt=[st?.name,st?.title,st?.description,st?.shortDescription,st?.studyType,st?.type,st?.metaInfo?.name,st?.metaInfo?.description,st?.metaInfo?.shortDescription,blob].filter(Boolean).join(' ');const isMA=/\bEMA\b|Exponential Moving Average|Moving Average Exponential|指数移動平均|moving_average_exponential|MovingAverageExponential|EMA@/i.test(txt),isBB=/Bollinger Bands|ボリンジャー|\bBB\b|bollinger_bands|BollingerBands|BB@/i.test(txt),isRSI=/Relative Strength Index|\bRSI\b|相対力指数|relative_strength_index/i.test(txt),isStoch=/Stochastic|ストキャス|stochastic/i.test(txt);if((action==='ma'&&isMA)||(action==='bb'&&isBB)||(action==='rsi'&&isRSI)||(action==='stoch'&&isStoch)||(action==='all'&&(isMA||isBB||isRSI||isStoch)))n++;}}catch(_){}return n;
+  }
+  async function createMA(chart){
+    const out=[];
+    const emas=[[9,'#ffd400'],[20,'#00d9ff']];
+    for(const [len,color] of emas){
+      let r={ok:false};
+      const ov={
+        'plot.color':color,'plot.linewidth':2,'plot.lineWidth':2,
+        'Plot.color':color,'Plot.linewidth':2,'Plot.lineWidth':2,
+        'MA.color':color,'MA.linewidth':2,'MA.lineWidth':2,
+        'EMA.color':color,'EMA.linewidth':2,'EMA.lineWidth':2,
+        'plot_0.color':color,'plot_0.linewidth':2,'plot_0.lineWidth':2
+      };
+      for(const nm of ['Moving Average Exponential','Exponential Moving Average','EMA']){
+        r=await createOne(chart,nm,{length:len,source:'close',offset:0},ov); if(r.ok)break;
+      }
+      out.push({kind:'ema',len,...r}); if(!r.ok)break;
+    }
+    return out;
+  }
+  async function createBB(chart){
+    let b={ok:false};
+    const bov={
+      'basis.color':'#2388ff','basis.linewidth':1,'basis.lineWidth':1,
+      'median.color':'#2388ff','median.linewidth':1,'median.lineWidth':1,
+      'upper.color':'#2388ff','upper.linewidth':1,'upper.lineWidth':1,
+      'lower.color':'#2388ff','lower.linewidth':1,'lower.lineWidth':1,
+      'Basis.color':'#2388ff','Basis.linewidth':1,'Median.color':'#2388ff','Median.linewidth':1,
+      'Upper.color':'#2388ff','Upper.linewidth':1,'Lower.color':'#2388ff','Lower.linewidth':1,
+      'plot_0.color':'#2388ff','plot_0.linewidth':1,'plot_1.color':'#2388ff','plot_1.linewidth':1,
+      'plot_2.color':'#2388ff','plot_2.linewidth':1
+    };
+    const inputs=[{in_0:20,in_1:2},{length:20,mult:2,source:'close'},{length:20,mult:2}];
+    for(const inp of inputs){for(const nm of ['Bollinger Bands','BB']){b=await createOne(chart,nm,inp,bov);if(b.ok)break;}if(b.ok)break;}
+    return [{kind:'bb',len:20,mult:2,...b}];
+  }
+  async function compactOscillatorPanes174(chart){
+    try{
+      if(typeof chart.getPanes!=='function')return false;
+      let panes=await Promise.resolve(chart.getPanes()||[]);
+      panes=Array.isArray(panes)?panes:[];
+      if(panes.length<=1)return false;
+      // Keep the main price pane large. Every secondary oscillator pane is
+      // compact on mobile so RSI + Stoch do not consume half the chart.
+      const target=(window.innerWidth||600)<=900?82:105;
+      let changed=false;
+      for(let i=1;i<panes.length;i++){
+        const pane=panes[i];
+        try{
+          if(pane&&typeof pane.setHeight==='function'){
+            let r=pane.setHeight(target);if(r&&typeof r.then==='function')await r;changed=true;
+          }
+        }catch(_){ }
+      }
+      return changed;
+    }catch(_){return false}
+  }
+  async function createRSI(chart){
+    let r={ok:false};
+    const ov={
+      'plot.color':'#ffb74d','plot.linewidth':2,'plot.lineWidth':2,
+      'RSI.color':'#ffb74d','RSI.linewidth':2,'RSI.lineWidth':2,
+      'plot_0.color':'#ffb74d','plot_0.linewidth':2,'plot_0.lineWidth':2
+    };
+    const inputs=[{length:14,source:'close'},{period:14,source:'close'},{Length:14},{in_0:14},{length:14}];
+    for(const nm of ['Relative Strength Index','RSI','Relative Strength Index@tv-basicstudies','RSI@tv-basicstudies']){
+      for(const inp of inputs){r=await createOne(chart,nm,inp,ov);if(r.ok)break;}
+      if(r.ok)break;
+    }
+    if(r.ok){try{await new Promise(q=>setTimeout(q,120));await compactOscillatorPanes174(chart)}catch(_){ }}
+    return [{kind:'rsi',len:14,...r}];
+  }
+  async function createStoch(chart){
+    let r={ok:false};
+    const ov={
+      '%K.color':'#2388ff','%K.linewidth':2,'%K.lineWidth':2,
+      '%D.color':'#ff3b30','%D.linewidth':2,'%D.lineWidth':2,
+      'K.color':'#2388ff','K.linewidth':2,'K.lineWidth':2,
+      'D.color':'#ff3b30','D.linewidth':2,'D.lineWidth':2,
+      'plot_0.color':'#2388ff','plot_0.linewidth':2,'plot_1.color':'#ff3b30','plot_1.linewidth':2
+    };
+    const inputs=[
+      {length:14,smoothK:5,smoothD:3},
+      {k:14,d:3,smoothK:5},
+      {K:14,D:3,smooth:5},
+      {periodK:14,periodD:3,smoothK:5},
+      {in_0:14,in_1:5,in_2:3},
+      {length:14,smoothK:5,smoothD:3,source:'close'}
+    ];
+    for(const nm of ['Stochastic','Stochastic Oscillator','Stoch','Stochastic@tv-basicstudies']){
+      for(const inp of inputs){r=await createOne(chart,nm,inp,ov);if(r.ok)break;}
+      if(r.ok)break;
+    }
+    if(r.ok){try{await new Promise(q=>setTimeout(q,120));await compactOscillatorPanes174(chart)}catch(_){ }}
+    return [{kind:'stoch',len:14,smoothK:5,smoothD:3,...r}];
+  }
+  // v2.10.278 SMART ENSURE: do not delete/recreate healthy TradingView studies.
+  // On Kiwi, removing six studies and adding them again is the main source of the
+  // 15-20 second SET stall.  First inspect the active chart and only create the
+  // groups that are actually missing.
+  function studyText278(st){
+    let blob='';
+    try{blob=JSON.stringify(st,(_k,v)=>typeof v==='function'?undefined:v)||'';}catch(_){}
+    return [st?.name,st?.title,st?.description,st?.shortDescription,st?.studyType,st?.type,st?.metaInfo?.name,st?.metaInfo?.description,st?.metaInfo?.shortDescription,blob].filter(Boolean).join(' ');
+  }
+  async function ensureStudyVisible278(chart,id){
+    if(id==null||id==='')return false;
+    try{
+      const st=chart.getStudyById?.(id); if(!st)return false;
+      for(const fn of ['setVisible','show']){try{if(typeof st[fn]==='function'){let r=st[fn](true);if(r&&typeof r.then==='function')await r;return true;}}catch(_){}}
+      if(typeof st.setProperties==='function'){for(const props of [{visible:true},{isVisible:true}]){try{let r=st.setProperties(props);if(r&&typeof r.then==='function')await r;return true;}catch(_){}}}
+      if(typeof st.applyOverrides==='function'){for(const props of [{visible:true},{visibility:true},{isVisible:true}]){try{let r=st.applyOverrides(props);if(r&&typeof r.then==='function')await r;return true;}catch(_){}}}
+    }catch(_){}
+    return false;
+  }
+  async function ensureGroupVisible278(chart,arr){
+    try{for(const it of (Array.isArray(arr)?arr:[]))await ensureStudyVisible278(chart,it?.id||it?.entityId||it?.studyId||it?.sourceId);}catch(_){}
+  }
+  async function existingKinds278(chart){
+    const found={ma:[],bb:[],rsi:[],stoch:[]};
+    try{
+      if(typeof chart.getAllStudies!=='function')return found;
+      const all=await Promise.resolve(chart.getAllStudies()||[]);
+      for(const st of (Array.isArray(all)?all:[])){
+        const txt=studyText278(st);
+        const id=st?.id||st?.entityId||st?.studyId||st?.sourceId||'';
+        if(/\bEMA\b|Exponential Moving Average|Moving Average Exponential|指数移動平均|MovingAverageExponential|EMA@/i.test(txt))found.ma.push({kind:'ema',ok:true,existing:true,id:String(id)});
+        else if(/Bollinger Bands|ボリンジャー|\bBB\b|bollinger_bands|BollingerBands|BB@/i.test(txt))found.bb.push({kind:'bb',ok:true,existing:true,id:String(id)});
+        else if(/Relative Strength Index|\bRSI\b|相対力指数|relative_strength_index/i.test(txt))found.rsi.push({kind:'rsi',ok:true,existing:true,id:String(id)});
+        else if(/Stochastic|ストキャス|\bStoch\b|stochastic/i.test(txt))found.stoch.push({kind:'stoch',ok:true,existing:true,id:String(id)});
+      }
+    }catch(_){ }
+    return found;
+  }
+  async function dedupeStudies409(chart){
+    try{
+      const ex=await existingKinds278(chart),limits={ma:2,bb:1,rsi:1,stoch:1};let removed=0;
+      for(const g of Object.keys(limits)){const arr=Array.isArray(ex[g])?ex[g]:[];for(const it of arr.slice(limits[g])){const id=it?.id;if(id!=null&&id!==''){try{await Promise.resolve(chart.removeEntity?.(id));removed++;}catch(_){}}}}
+      return removed;
+    }catch(_){return 0;}
+  }
+
+  async function ensureGroup278(chart,group,existing){
+    const need=group==='ma'?2:group==='bb'?1:group==='rsi'?1:1;
+    const current=Array.isArray(existing[group])?existing[group].slice(0,need):[];
+    if(current.length>=need){await ensureGroupVisible278(chart,current);return current;}
+    await removeKinds(chart,group);
+    let made=group==='ma'?await createMA(chart):group==='bb'?await createBB(chart):group==='rsi'?await createRSI(chart):await createStoch(chart);
+    await new Promise(r=>setTimeout(r,350));
+    let verify=await existingKinds278(chart);
+    let got=Array.isArray(verify[group])?verify[group].slice(0,need):[];
+    if(got.length<need){
+      await new Promise(r=>setTimeout(r,800));
+      verify=await existingKinds278(chart); got=Array.isArray(verify[group])?verify[group].slice(0,need):[];
+    }
+    if(got.length<need){
+      await removeKinds(chart,group);
+      made=group==='ma'?await createMA(chart):group==='bb'?await createBB(chart):group==='rsi'?await createRSI(chart):await createStoch(chart);
+      await new Promise(r=>setTimeout(r,400));
+      verify=await existingKinds278(chart); got=Array.isArray(verify[group])?verify[group].slice(0,need):[];
+    }
+    if(got.length)await ensureGroupVisible278(chart,got);
+    return got.length?got:made;
+  }
+  async function preset(chart,action='all'){
+    const raw=String(action||'all').toLowerCase();
+    const force=raw.startsWith('force-');
+    action=force?raw.slice(6):raw;
+    action=['ma','bb','rsi','stoch'].includes(action)?action:'all';
+    const out=[];
+    const groups=action==='all'?['ma','bb','rsi','stoch']:[action];
+    if(force){
+      for(const g of groups){
+        await removeKinds(chart,g);
+        if(g==='ma')out.push(...await createMA(chart));
+        else if(g==='bb')out.push(...await createBB(chart));
+        else if(g==='rsi')out.push(...await createRSI(chart));
+        else out.push(...await createStoch(chart));
+      }
+    }else{
+      await dedupeStudies409(chart);
+      const existing=await existingKinds278(chart);
+      for(const g of groups)out.push(...await ensureGroup278(chart,g,existing));
+    }
+    if(action==='rsi'||action==='stoch'||action==='all'){try{await new Promise(q=>setTimeout(q,80));await compactOscillatorPanes174(chart)}catch(_){ }}
+    return out;
+  }
+
+  // v2.10.204: oscillator creation is not considered complete merely because
+  // createStudy returned an id.  Kiwi can return before a secondary pane is
+  // attached.  Poll the returned Study API / study list / pane count so RSI and
+  // Stoch are applied strictly one after another.
+  async function verifyCreated203(chart,action,result,beforePaneCount,timeout=4800){
+    if(action!=='rsi'&&action!=='stoch')return {ok:true,how:'not-osc'};
+    const ids=(Array.isArray(result)?result:[]).filter(x=>x&&x.ok&&x.id!=null).map(x=>x.id);
+    const re=action==='rsi'?/Relative Strength Index|\bRSI\b|相対力指数/i:/Stochastic|ストキャス|\bStoch\b/i;
+    const until=Date.now()+Math.max(1200,timeout|0);
+    let inspectable=false;
+    while(Date.now()<until){
+      try{
+        if(typeof chart.getStudyById==='function'){
+          inspectable=true;
+          for(const id of ids){try{if(chart.getStudyById(id))return {ok:true,how:'study-id'}}catch(_){}}
+        }
+      }catch(_){}
+      try{
+        if(typeof chart.getAllStudies==='function'){
+          inspectable=true;
+          const all=await Promise.resolve(chart.getAllStudies()||[]);
+          for(const st of (Array.isArray(all)?all:[])){
+            const txt=String(st?.name||st?.title||st?.description||'');
+            if(re.test(txt))return {ok:true,how:'study-list'};
+          }
+        }
+      }catch(_){}
+      try{
+        if(typeof chart.getPanes==='function'){
+          inspectable=true;
+          const panes=await Promise.resolve(chart.getPanes()||[]);
+          if(Array.isArray(panes)&&Number.isFinite(beforePaneCount)&&panes.length>beforePaneCount)return {ok:true,how:'pane'};
+        }
+      }catch(_){}
+      await new Promise(q=>setTimeout(q,240));
+    }
+    // On older chart facades there is no readable verification API.  In that
+    // case the returned entity id is the strongest available acknowledgement.
+    if(!inspectable&&ids.length)return {ok:true,how:'entity-id'};
+    return {ok:false,how:'VERIFY_TIMEOUT'};
+  }
+
+  // v2.10.214: remember the exact TradingView chart facade that successfully
+  // created the visible native indicators. BUY/SELL signals are now rendered by
+  // TradingView itself so pan, zoom and pane resize are handled by the chart.
+  let lastVisibleChart209=null, lastVisibleOwner209=null, lastVisibleLabel209='';
+
+  // v2.10.217: keep native primitives by a stable signal key. A resync now
+  // performs a DIFF instead of deleting every arrow and creating all of them again.
+  // This is critical on Kiwi because some TradingView facades can display an entity
+  // before their remove API is fully ready, which made old versions accumulate arrows.
+  // Map<chart, Map<signalKey,{...entity, sig}>>
+  const signalEntities214=new Map();
+  let activeSignalChart217=null;
+  async function removeSignalEntity217(chart,it){
+    try{
+      if(it?.labelId!=null){
+        try{const la=chart.getShapeById?.(it.labelId);la?.remove?.()}catch(_){}
+        try{await Promise.resolve(chart.removeEntity?.(it.labelId))}catch(_){}
+        try{await Promise.resolve(chart.removeShape?.(it.labelId))}catch(_){}
+      }
+      if(it&&it.kind==='execution'&&it.adapter&&typeof it.adapter.remove==='function'){
+        try{it.adapter.remove()}catch(_){}
+        return;
+      }
+      if(it&&it.id!=null){
+        try{const api=chart.getShapeById?.(it.id);api?.remove?.()}catch(_){}
+        try{await Promise.resolve(chart.removeEntity?.(it.id))}catch(_){}
+        try{await Promise.resolve(chart.removeShape?.(it.id))}catch(_){}
+        try{await Promise.resolve(chart.removeEntityById?.(it.id))}catch(_){}
+      }
+    }catch(_){}
+  }
+  function entityMap217(chart){
+    const old=signalEntities214.get(chart);
+    if(old instanceof Map)return old;
+    const m=new Map();
+    if(Array.isArray(old)){for(let i=0;i<old.length;i++)m.set('legacy:'+i,old[i]);}
+    signalEntities214.set(chart,m);return m;
+  }
+  async function clearSignalShapes185(chart){
+    const m=entityMap217(chart),items=[...m.values()];
+    m.clear();
+    for(const it of items)await removeSignalEntity217(chart,it);
+    if(activeSignalChart217===chart)activeSignalChart217=null;
+  }
+  // v2.10.308: persistent TradingView-native support/resistance shapes.
+  // Map<chart, Map<'R'|'S',{id,price,sig}>>. These are chart entities, not
+  // browser overlays, so TradingView automatically reprojects them on pan/zoom.
+  const srEntities308=new Map();
+  let activeSrChart308=null;
+  function srMap308(chart){const old=srEntities308.get(chart);if(old instanceof Map)return old;const m=new Map();srEntities308.set(chart,m);return m;}
+  async function clearSrShapes308(chart){const m=srMap308(chart),items=[...m.values()];m.clear();for(const it of items)await removeSignalEntity217(chart,it);if(activeSrChart308===chart)activeSrChart308=null;}
+  // v2.10.316: robust orphan cleanup for extension-managed TradingView drawings.
+  // TradingView exposes drawing IDs via getAllShapes(), and getShapeById(id)
+  // exposes properties/points. Older builds only inspected the shallow EntityInfo,
+  // so stale countdown text and old R/S horizontal lines could survive an update.
+  function shapeId311(x){try{return x?.id??x?.entityId??x?.shapeId??x?._id??null}catch(_){return null}}
+  async function shapeMeta312(chart,q){
+    const id=shapeId311(q); if(id==null)return null;
+    let api=null,props={},pts=[];
+    try{api=chart.getShapeById?.(id)||null}catch(_){}
+    try{const r=api?.getProperties?.();props=(r&&typeof r.then==='function')?await r:(r||{})}catch(_){}
+    try{const r=api?.getPoints?.();pts=(r&&typeof r.then==='function')?await r:(Array.isArray(r)?r:[])}catch(_){}
+    let txt='';try{txt=[JSON.stringify(q),JSON.stringify(props)].join(' ')}catch(_){txt=String(q||'')}
+    const name=String(q?.name||props?.shape||props?.toolname||props?.name||'').toLowerCase();
+    let t=0,p=NaN;try{const z=Array.isArray(pts)&&pts.length?pts[0]:null;t=canonSec214(z?.time);p=Number(z?.price)}catch(_){}
+    return {id,api,props,pts,txt,name,t,p};
+  }
+  async function removeMeta312(chart,m){
+    if(!m||m.id==null)return;
+    try{m.api?.remove?.()}catch(_){}
+    try{await Promise.resolve(chart.removeEntity?.(m.id))}catch(_){}
+    try{await Promise.resolve(chart.removeShape?.(m.id))}catch(_){}
+    try{await Promise.resolve(chart.removeEntityById?.(m.id))}catch(_){}
+  }
+  function ownedIds312(chart,kind){
+    const keep=new Set();
+    try{if(kind!=='SR')for(const it of entityMap217(chart).values()){if(it?.id!=null)keep.add(String(it.id));if(it?.labelId!=null)keep.add(String(it.labelId));}}catch(_){}
+    try{if(kind!=='SIGNAL')for(const it of srMap308(chart).values()){if(it?.id!=null)keep.add(String(it.id));if(it?.labelId!=null)keep.add(String(it.labelId));}}catch(_){}
+    return keep;
+  }
+  function looksWhite312(x){const z=String(x||'').toLowerCase();return /#fff(?:fff)?\b|rgba?\(\s*255\s*,\s*255\s*,\s*255|\bwhite\b/.test(z)}
+  async function cleanupSignalOrphans312(chart,currentT=0){
+    try{
+      if(!chart||typeof chart.getAllShapes!=='function')return 0;
+      const keep=ownedIds312(chart,'SIGNAL');
+      let all=[];try{all=await Promise.resolve(chart.getAllShapes()||[])}catch(_){return 0}
+      if(!Array.isArray(all))return 0;
+      let n=0;
+      for(const q of all){
+        const id=shapeId311(q);if(id==null||keep.has(String(id)))continue;
+        const m=await shapeMeta312(chart,q);if(!m)continue;
+        const entryText=/トレードまであと|予測対象足|次回エントリー待ち|ENTRY NOW|[▲▼]\s*(?:BUY|SELL)/i.test(m.txt);
+        const arrow=/arrow[_ -]?(?:up|down)|arrowup|arrowdown/i.test(m.name+' '+m.txt);
+        const near=currentT>0&&m.t>0&&Math.abs(m.t-currentT)<=180;
+        // Old live markers used white arrow/text styles and sit on/near the current bar.
+        const oldWhite=near&&arrow&&looksWhite312(m.txt);
+        if(!entryText&&!oldWhite)continue;
+        await removeMeta312(chart,m);n++;
+      }
+      return n;
+    }catch(_){return 0}
+  }
+  async function cleanupSrOrphans312(chart,levels){
+    try{
+      if(!chart||typeof chart.getAllShapes!=='function')return 0;
+      const keep=ownedIds312(chart,'SR');
+      const prices=(Array.isArray(levels)?levels:[]).map(z=>Number(z?.price)).filter(Number.isFinite);
+      let all=[];try{all=await Promise.resolve(chart.getAllShapes()||[])}catch(_){return 0}
+      if(!Array.isArray(all))return 0;
+      let n=0;
+      for(const q of all){
+        const id=shapeId311(q);if(id==null||keep.has(String(id)))continue;
+        const m=await shapeMeta312(chart,q);if(!m)continue;
+        const srText=/(?:^|[^A-Z0-9])[RS]\s*(?:5m|15m|5m\+15m|HTF)(?:[^A-Z0-9]|$)|\b(?:R|S)(?:5m|15m)\b|STRONG/i.test(m.txt);
+        const hline=/horizontal[_ -]?line|horzline|hline/i.test(m.name+' '+m.txt);
+        const ourColor=/#ff8a3d\b|#3ee873\b/i.test(m.txt);
+        const nearPrice=Number.isFinite(m.p)&&prices.some(x=>Math.abs(x-m.p)<=Math.max(1e-10,Math.abs(x)*2e-7));
+        if(!srText&&!(hline&&ourColor&&nearPrice))continue;
+        await removeMeta312(chart,m);n++;
+      }
+      return n;
+    }catch(_){return 0}
+  }
+  // Backward-compatible wrapper used by older call sites in this file.
+  async function cleanupManagedOrphans311(chart){return cleanupSignalOrphans312(chart,0)}
+  async function createSrShape308(chart,z){
+    const type=String(z?.type||'').toUpperCase()==='R'?'R':'S',price=Number(z?.price),t=canonSec214(z?.t)||Math.floor(Date.now()/1000);
+    if(!Number.isFinite(price)||price<=0)return null;
+    const color=type==='R'?'#ff8a3d':'#3ee873',label=type+' '+String(z?.tf||'HTF')+(z?.strong?' STRONG':'');
+    const overrides={linecolor:color,lineColor:color,color,linewidth:z?.strong?3:2,lineWidth:z?.strong?3:2,linestyle:2,lineStyle:2,showPrice:true,showLabel:true,textcolor:color,textColor:color,fontsize:11,fontSize:11};
+    const opts=[
+      {shape:'horizontal_line',text:label,lock:true,disableSelection:true,disableSave:true,disableUndo:true,showInObjectsTree:false,zOrder:'top',overrides},
+      {shape:'horizontal_line',text:label,lock:true,disableSelection:true,disableSave:true,disableUndo:true,overrides},
+      {shape:'horizontal_line',lock:true,disableSelection:true,disableSave:true,disableUndo:true,overrides}
+    ];
+    if(typeof chart.createShape==='function'){
+      for(const opt of opts){try{let id=chart.createShape({time:t,price},opt);if(id&&typeof id.then==='function')id=await id;if(id!=null){try{const api=chart.getShapeById?.(id);api?.setProperties?.({text:label,...overrides});api?.setSelectionEnabled?.(false);api?.setSavingEnabled?.(false);api?.setShowInObjectsTreeEnabled?.(false);api?.bringToFront?.();}catch(_){}return {kind:'shape',id,how:'HLINE'};}}catch(_){} }
+    }
+    // Fallback stays TradingView-native: a trend line with both-side extension.
+    if(typeof chart.createMultipointShape==='function'){
+      const p1={time:t-3600,price},p2={time:t+3600,price};
+      const opt={shape:'trend_line',text:label,lock:true,disableSelection:true,disableSave:true,disableUndo:true,showInObjectsTree:false,zOrder:'top',overrides:{...overrides,extendLeft:true,extendRight:true,showPrice:true}};
+      try{let id=chart.createMultipointShape([p1,p2],opt);if(id&&typeof id.then==='function')id=await id;if(id!=null)return {kind:'shape',id,how:'TREND-EXT'};}catch(_){}
+    }
+    return null;
+  }
+  async function syncSrShapes308(chart,levels){
+    const desired=(Array.isArray(levels)?levels:[]).filter(z=>/^[RS]$/.test(String(z?.type||'').toUpperCase())&&Number.isFinite(Number(z?.price)));
+    const m=srMap308(chart),types=new Set(desired.map(z=>String(z.type).toUpperCase())),methods=[];
+    for(const [k,it] of [...m.entries()]){if(!types.has(k)){m.delete(k);await removeSignalEntity217(chart,it);}}
+    let rendered=0;
+    for(const z0 of desired){
+      const z={...z0,type:String(z0.type).toUpperCase()},k=z.type,price=Number(z.price),sig=[k,price.toPrecision(12),String(z.tf||''),z.strong?'1':'0'].join('|');
+      let it=m.get(k);
+      if(it&&it.sig!==sig){
+        let updated=false;
+        try{
+          const api=it.id!=null?chart.getShapeById?.(it.id):null;
+          if(api){
+            const t=canonSec214(z?.t)||Math.floor(Date.now()/1000),type=k==='R'?'R':'S',color=type==='R'?'#ff8a3d':'#3ee873',label=type+' '+String(z?.tf||'HTF')+(z?.strong?' STRONG':'');
+            const props={text:label,linecolor:color,lineColor:color,color,linewidth:z?.strong?3:2,lineWidth:z?.strong?3:2,linestyle:2,lineStyle:2,showPrice:true,showLabel:true,textcolor:color,textColor:color};
+            if(typeof api.setPoints==='function'){api.setPoints([{time:t,price}]);updated=true;}
+            else if(typeof api.setPoint==='function'){api.setPoint(0,{time:t,price});updated=true;}
+            try{api.setProperties?.(props)}catch(_){}
+            try{api.bringToFront?.()}catch(_){}
+          }
+        }catch(_){}
+        if(updated){it.sig=sig;it.price=price;methods.push('UPDATE');}
+        else{m.delete(k);await removeSignalEntity217(chart,it);it=null;methods.push('REMAKE');}
+      }
+      if(!it){const made=await createSrShape308(chart,z);if(made){it={...made,sig,price};m.set(k,it);methods.push(String(made.how||'NEW'));}}
+      else if(it.sig===sig&&!methods.length)methods.push('KEEP');
+      if(it)rendered++;
+    }
+    srEntities308.set(chart,m);return {rendered,entities:m.size,methods};
+  }
+
+  // v2.10.316: persistent TradingView-native 5m / 15m trend lines.
+  const trendEntities316=new Map();
+  let activeTrendChart316=null;
+  function trendMap316(chart){const old=trendEntities316.get(chart);if(old instanceof Map)return old;const m=new Map();trendEntities316.set(chart,m);return m;}
+  async function clearTrendShapes316(chart){const m=trendMap316(chart),items=[...m.values()];m.clear();for(const it of items)await removeSignalEntity217(chart,it);if(activeTrendChart316===chart)activeTrendChart316=null;}
+  async function cleanupTrendOrphans316(chart){
+    try{
+      if(!chart||typeof chart.getAllShapes!=='function')return 0;
+      const keep=new Set();for(const it of trendMap316(chart).values()){if(it?.id!=null)keep.add(String(it.id));}
+      let all=[];try{all=await Promise.resolve(chart.getAllShapes()||[])}catch(_){return 0}
+      let n=0;for(const q of (Array.isArray(all)?all:[])){const id=shapeId311(q);if(id==null||keep.has(String(id)))continue;const m=await shapeMeta312(chart,q);if(!m)continue;if(!/TL\s+(?:5m|15m)\s+(?:UP|DOWN)/i.test(m.txt))continue;await removeMeta312(chart,m);n++;}return n;
+    }catch(_){return 0;}
+  }
+  async function createTrendShape316(chart,z){
+    try{
+      if(typeof chart.createMultipointShape!=='function')return null;
+      const tf=String(z?.tf||''),dir=String(z?.dir||'').toUpperCase(),p1=z?.p1||{},p2=z?.p2||{};
+      const t1=canonSec214(p1.time),t2=canonSec214(p2.time),v1=Number(p1.price),v2=Number(p2.price);
+      if(!t1||!t2||!(t2>t1)||![v1,v2].every(Number.isFinite))return null;
+      const color=tf==='15m'?'#b388ff':'#00d2ff',label='TL '+tf+' '+dir;
+      const overrides={linecolor:color,lineColor:color,color,linewidth:tf==='15m'?3:2,lineWidth:tf==='15m'?3:2,linestyle:dir==='UP'?0:2,lineStyle:dir==='UP'?0:2,extendLeft:false,extendRight:true,showPrice:false,showLabel:true,textcolor:color,textColor:color,fontsize:11,fontSize:11};
+      const opt={shape:'trend_line',text:label,lock:true,disableSelection:true,disableSave:true,disableUndo:true,showInObjectsTree:false,zOrder:'top',overrides};
+      let id=chart.createMultipointShape([{time:t1,price:v1},{time:t2,price:v2}],opt);if(id&&typeof id.then==='function')id=await id;
+      if(id==null)return null;
+      try{const api=chart.getShapeById?.(id);api?.setProperties?.({text:label,...overrides});api?.setSelectionEnabled?.(false);api?.setSavingEnabled?.(false);api?.setShowInObjectsTreeEnabled?.(false);api?.bringToFront?.();}catch(_){}
+      return {kind:'shape',id,how:'TREND_LINE'};
+    }catch(_){return null;}
+  }
+  async function syncTrendShapes316(chart,lines){
+    const desired=(Array.isArray(lines)?lines:[]).filter(z=>/^(5m|15m)$/.test(String(z?.tf||''))&&/^(UP|DOWN)$/.test(String(z?.dir||'').toUpperCase()));
+    const m=trendMap316(chart),keys=new Set(desired.map(z=>String(z.tf))),methods=[];
+    for(const [k,it] of [...m.entries()]){if(!keys.has(k)){m.delete(k);await removeSignalEntity217(chart,it);}}
+    let rendered=0;
+    for(const z0 of desired){const z={...z0,dir:String(z0.dir).toUpperCase()},k=String(z.tf),sig=JSON.stringify([k,z.dir,z.p1?.time,Number(z.p1?.price).toPrecision(12),z.p2?.time,Number(z.p2?.price).toPrecision(12)]);let it=m.get(k);
+      if(it&&it.sig!==sig){let updated=false;try{const api=it.id!=null?chart.getShapeById?.(it.id):null;if(api&&typeof api.setPoints==='function'){api.setPoints([{time:canonSec214(z.p1.time),price:Number(z.p1.price)},{time:canonSec214(z.p2.time),price:Number(z.p2.price)}]);const color=k==='15m'?'#b388ff':'#00d2ff',label='TL '+k+' '+z.dir;api.setProperties?.({text:label,linecolor:color,lineColor:color,color,linewidth:k==='15m'?3:2,lineWidth:k==='15m'?3:2,linestyle:z.dir==='UP'?0:2,lineStyle:z.dir==='UP'?0:2,extendLeft:false,extendRight:true});api.bringToFront?.();updated=true;}}catch(_){}
+        if(updated){it.sig=sig;methods.push('UPDATE');}else{m.delete(k);await removeSignalEntity217(chart,it);it=null;methods.push('REMAKE');}}
+      if(!it){const made=await createTrendShape316(chart,z);if(made){it={...made,sig};m.set(k,it);methods.push('NEW');}}
+      if(it)rendered++;
+    }
+    trendEntities316.set(chart,m);return {rendered,entities:m.size,methods};
+  }
+
+  // v2.10.317: persistent TradingView-native Smart Money Concepts.
+  const smcEntities317=new Map();
+  let activeSmcChart317=null;
+  function smcMap317(chart){const old=smcEntities317.get(chart);if(old instanceof Map)return old;const m=new Map();smcEntities317.set(chart,m);return m;}
+  async function removeSmcEntity317(chart,it){
+    try{if(Array.isArray(it?.ids)){for(const id of it.ids){await removeSignalEntity217(chart,{kind:'shape',id});}return;}}catch(_){}
+    await removeSignalEntity217(chart,it);
+  }
+  async function clearSmcShapes317(chart){const m=smcMap317(chart),items=[...m.values()];m.clear();for(const it of items)await removeSmcEntity317(chart,it);if(activeSmcChart317===chart)activeSmcChart317=null;}
+  // v2.10.335: remove stale/duplicate extension-managed SMC drawings that may
+  // survive a Bubinga symbol switch even when TradingView replaces its chart facade.
+  // Only shapes matching both our SMC labels and our palette are removed.
+  async function cleanupSmcOrphans335(chart){
+    try{
+      if(!chart||typeof chart.getAllShapes!=='function')return 0;
+      const keep=new Set();
+      try{for(const it of smcMap317(chart).values()){if(it?.id!=null)keep.add(String(it.id));if(Array.isArray(it?.ids))for(const id of it.ids)keep.add(String(id));}}catch(_){}
+      let all=[];try{all=await Promise.resolve(chart.getAllShapes()||[])}catch(_){return 0}
+      if(!Array.isArray(all))return 0;
+      let n=0;
+      for(const q of all){
+        const id=shapeId311(q);if(id==null||keep.has(String(id)))continue;
+        const m=await shapeMeta312(chart,q);if(!m)continue;
+        const txt=String(m.txt||'');
+        const smcText=/(?:FVG\s*[↑↓]?|BULL\s+OB|BEAR\s+OB|CHoCH\s*[↑↓]?|BOS\s*[↑↓]?|(?:BSL|SSL)(?:\s+SWEEP)?)/i.test(txt);
+        const ourColor=/#00c896|#ff5b6e|#ffd166|#38d9ff|#b58cff/i.test(txt);
+        if(!smcText||!ourColor)continue;
+        await removeMeta312(chart,m);n++;
+      }
+      return n;
+    }catch(_){return 0}
+  }
+  function smcSpec317(z){
+    const kind=String(z?.kind||'').toUpperCase(),dir=String(z?.dir||'').toUpperCase(),side=String(z?.side||'').toUpperCase();
+    const green='#00c896',red='#ff5b6e',gold='#ffd166',cyan='#38d9ff',violet='#b58cff';
+    const t=canonSec214(z?.t),t1=canonSec214(z?.t1),t2=canonSec214(z?.t2),price=Number(z?.price),low=Number(z?.low),high=Number(z?.high);
+    if(kind==='STRUCT'&&t1&&t2&&Number.isFinite(price)){
+      const choch=String(z?.sub||'').toUpperCase()==='CHOCH',color=choch?violet:(dir==='BUY'?green:red),label=(choch?'CHoCH':'BOS')+(dir==='BUY'?' ↑':' ↓');
+      return {shape:'trend_line',points:[{time:t1,price},{time:t2,price}],text:label,overrides:{linecolor:color,lineColor:color,color,linewidth:choch?3:2,lineWidth:choch?3:2,linestyle:choch?0:2,lineStyle:choch?0:2,extendLeft:false,extendRight:false,showPrice:false,showLabel:true,textcolor:color,textColor:color,fontsize:10,fontSize:10}};
+    }
+    if((kind==='FVG'||kind==='OB')&&t1&&t2&&t2>t1&&Number.isFinite(low)&&Number.isFinite(high)&&high>low){
+      const color=kind==='FVG'?cyan:(dir==='BUY'?green:red),label=kind==='FVG'?(dir==='BUY'?'FVG ↑':'FVG ↓'):(dir==='BUY'?'BULL OB':'BEAR OB');
+      return {shape:'rectangle',points:[{time:t1,price:low},{time:t2,price:high}],text:label,overrides:{linecolor:color,lineColor:color,color,linewidth:1,lineWidth:1,linestyle:kind==='FVG'?2:0,lineStyle:kind==='FVG'?2:0,backgroundcolor:color,backgroundColor:color,transparency:88,backgroundTransparency:88,showLabel:true,textcolor:color,textColor:color,fontsize:10,fontSize:10}};
+    }
+    if(kind==='LIQ'&&t1&&t2&&Number.isFinite(price)){
+      const color=gold,label=side==='SSL'?'SSL':'BSL';
+      return {shape:'trend_line',points:[{time:t1,price},{time:t2,price}],text:label,overrides:{linecolor:color,lineColor:color,color,linewidth:1,lineWidth:1,linestyle:3,lineStyle:3,extendLeft:false,extendRight:true,showPrice:false,showLabel:true,textcolor:color,textColor:color,fontsize:9,fontSize:9}};
+    }
+    if(kind==='SWEEP'&&t&&Number.isFinite(price)){
+      const color=dir==='BUY'?green:red,label=String(z?.label||'SWEEP');
+      return {single:true,shape:dir==='BUY'?'arrow_up':'arrow_down',point:{time:t,price},text:label,overrides:{color,linecolor:color,lineColor:color,textcolor:color,textColor:color,fontsize:9,fontSize:9}};
+    }
+    return null;
+  }
+  async function createSmcShape317(chart,z){
+    const sp=smcSpec317(z);if(!sp)return null;
+    const base={text:sp.text,lock:true,disableSelection:true,disableSave:true,disableUndo:true,showInObjectsTree:false,zOrder:'top',overrides:sp.overrides};
+    if(sp.single&&typeof chart.createShape==='function'){
+      try{let id=chart.createShape(sp.point,{shape:sp.shape,...base});if(id&&typeof id.then==='function')id=await id;if(id!=null){try{const api=chart.getShapeById?.(id);api?.setProperties?.({text:sp.text,...sp.overrides});api?.setSelectionEnabled?.(false);api?.setSavingEnabled?.(false);api?.setShowInObjectsTreeEnabled?.(false);api?.bringToFront?.();}catch(_){}return {kind:'shape',id,how:'SINGLE'};}}catch(_){}
+      return null;
+    }
+    if(typeof chart.createMultipointShape!=='function')return null;
+    try{let id=chart.createMultipointShape(sp.points,{shape:sp.shape,...base});if(id&&typeof id.then==='function')id=await id;if(id!=null){try{const api=chart.getShapeById?.(id);api?.setProperties?.({text:sp.text,...sp.overrides});api?.setSelectionEnabled?.(false);api?.setSavingEnabled?.(false);api?.setShowInObjectsTreeEnabled?.(false);api?.bringToFront?.();}catch(_){}return {kind:'shape',id,how:sp.shape.toUpperCase()};}}catch(_){}
+    // Some embedded TradingView builds disable rectangle. Keep the zone native
+    // by falling back to a center trend-line rather than a browser overlay.
+    if((String(z?.kind||'').toUpperCase()==='FVG'||String(z?.kind||'').toUpperCase()==='OB')&&Array.isArray(sp.points)){
+      try{const mid=(Number(z.low)+Number(z.high))/2;let id=chart.createMultipointShape([{time:canonSec214(z.t1),price:mid},{time:canonSec214(z.t2),price:mid}],{shape:'trend_line',...base,overrides:{...sp.overrides,extendRight:true}});if(id&&typeof id.then==='function')id=await id;if(id!=null)return {kind:'shape',id,how:'ZONE-LINE'};}catch(_){}
+    }
+    return null;
+  }
+  async function syncSmcShapes317(chart,items){
+    const desired=(Array.isArray(items)?items:[]).filter(z=>z&&String(z.key||'')&&/^(STRUCT|FVG|OB|LIQ|SWEEP)$/.test(String(z.kind||'').toUpperCase())).slice(-14);
+    const m=smcMap317(chart),keys=new Set(desired.map(z=>String(z.key))),methods=[];
+    for(const [k,it] of [...m.entries()]){if(!keys.has(k)){m.delete(k);await removeSmcEntity317(chart,it);}}
+    let rendered=0;
+    for(const z of desired){const k=String(z.key),sig=JSON.stringify([z.kind,z.sub,z.dir,z.side,z.t,z.t1,z.t2,Number(z.price).toPrecision?.(12)||'',Number(z.low).toPrecision?.(12)||'',Number(z.high).toPrecision?.(12)||'']);let it=m.get(k);
+      if(it&&it.sig!==sig){let updated=false;try{const sp=smcSpec317(z),api=it.id!=null?chart.getShapeById?.(it.id):null;if(api&&sp){if(sp.single&&typeof api.setPoints==='function'){api.setPoints([sp.point]);updated=true;}else if(!sp.single&&typeof api.setPoints==='function'){api.setPoints(sp.points);updated=true;}if(updated){api.setProperties?.({text:sp.text,...sp.overrides});api.bringToFront?.();}}}catch(_){}
+        if(updated){it.sig=sig;methods.push('UPDATE');}else{m.delete(k);await removeSmcEntity317(chart,it);it=null;methods.push('REMAKE');}}
+      if(!it){const made=await createSmcShape317(chart,z);if(made){it={...made,sig};m.set(k,it);methods.push('NEW');}}
+      if(it)rendered++;
+    }
+    smcEntities317.set(chart,m);return {rendered,entities:m.size,methods};
+  }
+
+  function signalKey217(s){
+    // v2.10.316: the live/white forecast has ONE stable slot per TradingView chart.
+    // A changing minute or BUY/SELL direction must replace that slot instead of
+    // leaving another white label behind. Historical arrows keep their own keys.
+    if(s?.current===true||String(s?.result||'').toUpperCase()==='PENDING')return '__BST_ACTIVE_ENTRY_311__';
+    const k=String(s?.key||'').trim();
+    if(k)return k;
+    return String(canonSec214(s?.t))+'|'+String(s?.dir||'').toUpperCase();
+  }
+  function signalSig217(s){
+    // v2.10.316: current price changes update in place, but a direction change
+    // must rebuild the native arrow (arrow_up <-> arrow_down).
+    if(s?.current)return signalKey217(s)+'|C|'+(String(s?.dir||'BUY').toUpperCase()==='SELL'?'SELL':'BUY');
+    const p=Number(s?.p),ps=Number.isFinite(p)?p.toPrecision(12):'x';
+    return signalKey217(s)+'|'+ps+'|H';
+  }
+  function canonSec214(v){const n=Number(v||0);if(!Number.isFinite(n)||n<=0)return 0;return n>1e11?Math.floor(n/1000):Math.floor(n);}
+  async function getVisibleBars214(chart){
+    try{if(typeof chart.getVisibleBarsRange==='function'){const r=await Promise.resolve(chart.getVisibleBarsRange());if(r&&Number.isFinite(Number(r.from))&&Number.isFinite(Number(r.to)))return {from:Number(r.from),to:Number(r.to),how:'bars'};}}catch(_){}
+    try{if(typeof chart.getVisibleRange==='function'){const r=await Promise.resolve(chart.getVisibleRange());if(r&&Number.isFinite(Number(r.from))&&Number.isFinite(Number(r.to)))return {from:Number(r.from),to:Number(r.to),how:'range'};}}catch(_){}
+    return null;
+  }
+  async function normalizeSignals214(chart,signals){
+    // v2.10.219: NEVER rewrite a signal timestamp from the visible-range edge.
+    // In Bubinga the TradingView visible range can extend into the future/right
+    // margin (expiry area). Older builds used vr.to as the live candle time and
+    // shifted every marker to the right. Native drawings already understand
+    // candle timestamps, so feed the exact source bar time straight to TV.
+    const arr=(Array.isArray(signals)?signals:[])
+      .map(s=>({...s,t:canonSec214(s?.t),p:Number(s?.p)}))
+      .filter(s=>s.t>0&&Number.isFinite(s.p));
+    const vr=await getVisibleBars214(chart);
+    return {signals:arr,range:vr,shift:0,timeMode:'EXACT_BAR_TIME'};
+  }
+  function signalText214(s){
+    // v2.10.316: historical arrows stay text-free, but the ONE white live marker
+    // shows the entry countdown directly on the TradingView chart. The text is
+    // updated in-place by a lightweight timer, so pan/zoom remains native.
+    if(!s?.current)return '';
+    const at=Number(s?.entryAtMs||0),win=Math.max(0.5,Number(s?.entryWindowSec||1.5));
+    if(!Number.isFinite(at)||at<=0)return '次回エントリー待ち';
+    const d=at-Date.now();
+    if(d>0)return 'トレードまであと '+Math.max(1,Math.ceil(d/1000))+'秒';
+    if(d>=-win*1000)return 'ENTRY NOW';
+    return '予測対象足';
+  }
+  function liveSignalLabel310(s){
+    if(!s?.current)return '';
+    const dir=String(s?.dir||'BUY').toUpperCase()==='SELL'?'SELL':'BUY';
+    const arrow=dir==='BUY'?'▲':'▼';
+    return arrow+' '+dir+'  '+signalText214(s);
+  }
+  function liveSignalLabelPrice310(s){
+    const p=Number(s?.p),lp=Number(s?.labelPrice);
+    if(Number.isFinite(lp))return lp;
+    if(!Number.isFinite(p))return p;
+    const dir=String(s?.dir||'BUY').toUpperCase()==='SELL'?'SELL':'BUY';
+    const d=Math.max(Math.abs(p)*0.000025,1e-8);
+    return dir==='BUY'?p-d:p+d;
+  }
+  // v2.10.281: historical arrows stay muted green/red; the ONE current
+  // entry arrow is bright gold and larger so it cannot be confused with history.
+  async function createExecution214(chart,s){
+    if(typeof chart.createExecutionShape!=='function')return null;
+    const dir=String(s?.dir||'BUY').toUpperCase()==='SELL'?'SELL':'BUY';
+    const color=s.current?'#FFFFFF':(dir==='BUY'?'#00a67d':'#d94a52'), text=s.current?'':signalText214(s), tip=s.current?liveSignalLabel310(s):text;
+    try{
+      let ex=chart.createExecutionShape(); if(ex&&typeof ex.then==='function')ex=await ex;
+      if(!ex)return null;
+      try{ex.setDirection?.(dir.toLowerCase())}catch(_){}
+      try{ex.setTime?.(canonSec214(s.t))}catch(_){}
+      try{ex.setPrice?.(Number(s.p))}catch(_){}
+      try{ex.setText?.(text)}catch(_){}
+      try{ex.setTooltip?.(tip)}catch(_){}
+      try{ex.setArrowColor?.(color)}catch(_){}
+      try{ex.setTextColor?.(color)}catch(_){}
+      try{ex.setFont?.('bold 12px sans-serif')}catch(_){}
+      try{ex.setArrowHeight?.(s.current?28:10)}catch(_){}
+      // Verify adapter state where getters exist. A mismatched time/price means
+      // the primitive did not accept our location and should not count as success.
+      try{if(typeof ex.getTime==='function'&&Math.abs(Number(ex.getTime())-canonSec214(s.t))>2){ex.remove?.();return null;}}catch(_){}
+      try{if(typeof ex.getPrice==='function'&&!Number.isFinite(Number(ex.getPrice()))){ex.remove?.();return null;}}catch(_){}
+      return {kind:'execution',adapter:ex,how:'EXEC'};
+    }catch(_){return null;}
+  }
+  async function verifyShape214(chart,id,t,p){
+    if(id==null)return false;
+    // Some bundled TradingView builds publish the entity id a frame before
+    // getShapeById()/getAllShapes sees it. Retry briefly instead of deleting a
+    // valid drawing immediately.
+    for(let attempt=0;attempt<4;attempt++){
+      try{
+        if(typeof chart.getShapeById==='function'){
+          const api=chart.getShapeById(id);
+          if(api){
+            try{api.bringToFront?.()}catch(_){}
+            try{
+              const pts=api.getPoints?.();
+              if(Array.isArray(pts)&&pts.length){
+                const q=pts[0]||{},qt=canonSec214(q.time),qp=Number(q.price);
+                if(qt&&Math.abs(qt-canonSec214(t))>120)return false;
+                if(Number.isFinite(qp)&&Number.isFinite(Number(p))&&Math.abs(qp-Number(p))>Math.max(1e-9,Math.abs(Number(p))*0.05))return false;
+              }
+            }catch(_){}
+            return true;
+          }
+        }
+      }catch(_){}
+      try{
+        if(typeof chart.getAllShapes==='function'){
+          const all=await Promise.resolve(chart.getAllShapes()||[]);
+          if(Array.isArray(all)&&all.some(x=>String(x?.id??x?.entityId??'')===String(id)))return true;
+        }
+      }catch(_){}
+      if(attempt<3)await new Promise(q=>setTimeout(q,45+attempt*35));
+    }
+    // If the build exposes no verification APIs, the returned entity id is the
+    // strongest available acknowledgement. If it DOES expose them and the id
+    // never appeared, treat it as a failed/stale facade.
+    const inspectable=typeof chart.getShapeById==='function'||typeof chart.getAllShapes==='function';
+    return !inspectable;
+  }
+  async function createPointShape214(chart,s){
+    if(typeof chart.createShape!=='function'&&typeof chart.createMultipointShape!=='function')return null;
+    const dir=String(s?.dir||'BUY').toUpperCase()==='SELL'?'SELL':'BUY';
+    const shape=dir==='BUY'?'arrow_up':'arrow_down',point={time:canonSec214(s.t),price:Number(s.p)};
+    // v2.10.219: use TradingView native arrow marks at the EXACT bar time/price. The
+    // chart owns all coordinate conversion, just like its MA studies. Current forecast
+    // is larger + bold; historical arrows are smaller and muted. No text is drawn.
+    const current=!!s?.current;
+    const color=current?'#FFFFFF':(dir==='BUY'?'#00a67d':'#d94a52');
+    const text='';
+    const style={arrowColor:color,color,textcolor:color,textColor:color,fontsize:13,fontSize:13,bold:current,italic:false,showLabel:false,showText:false,linewidth:current?4:2,lineWidth:current?4:2};
+    const opt={shape,text,lock:true,disableSelection:true,disableSave:true,disableUndo:true,showInObjectsTree:false,zOrder:'top',overrides:style};
+    if(typeof chart.createShape==='function'){
+      try{
+        let id=chart.createShape(point,opt);
+        if(id&&typeof id.then==='function')id=await id;
+        if(id!=null){
+          try{
+            const api=chart.getShapeById?.(id);
+            if(api){
+              try{api.setProperties?.({...style,text})}catch(_){}
+              try{api.setSelectionEnabled?.(false)}catch(_){}
+              try{api.setSavingEnabled?.(false)}catch(_){}
+              try{api.setShowInObjectsTreeEnabled?.(false)}catch(_){}
+              try{api.bringToFront?.()}catch(_){}
+            }
+          }catch(_){}
+          const verified=await verifyShape214(chart,id,s.t,s.p);
+          if(verified)return {kind:'shape',id,how:'SHAPE'};
+          try{await removeSignalEntity217(chart,{kind:'shape',id})}catch(_){}
+        }
+      }catch(_){}
+    }
+    if(typeof chart.createMultipointShape==='function'){
+      try{
+        let id=chart.createMultipointShape([point],opt);
+        if(id&&typeof id.then==='function')id=await id;
+        if(id!=null){
+          try{const api=chart.getShapeById?.(id);api?.setProperties?.({...style,text});api?.bringToFront?.();}catch(_){}
+          const verified=await verifyShape214(chart,id,s.t,s.p);
+          if(verified)return {kind:'shape',id,how:'MULTI'};
+          try{await removeSignalEntity217(chart,{kind:'shape',id})}catch(_){}
+        }
+      }catch(_){}
+    }
+    return null;
+  }
+  async function createAnchoredCurrent214(chart,s){
+    if(!s?.current||typeof chart.createAnchoredShape!=='function')return null;
+    const dir=String(s?.dir||'BUY').toUpperCase()==='SELL'?'SELL':'BUY';
+    const text=dir==='BUY'?'▲':'▼', color='#FFFFFF';
+    const pos={x:0.58,y:0.10};
+    const variants=[
+      {shape:'anchored_text',text,lock:true,disableSelection:true,disableSave:true,disableUndo:true,showInObjectsTree:false,zOrder:'top'},
+      {shape:'anchored_text',text}
+    ];
+    for(const opt of variants){
+      try{
+        let id=chart.createAnchoredShape(pos,opt); if(id&&typeof id.then==='function')id=await id;
+        if(id!=null){
+          try{
+            const api=chart.getShapeById?.(id); if(api){
+              try{api.setProperties?.({color,textColor:color,fontsize:20,fontSize:20,bold:true})}catch(_){}
+              try{api.setSelectionEnabled?.(false)}catch(_){}
+              try{api.setSavingEnabled?.(false)}catch(_){}
+              try{api.setShowInObjectsTreeEnabled?.(false)}catch(_){}
+              try{api.bringToFront?.()}catch(_){}
+            }
+          }catch(_){}
+          return {kind:'shape',id,how:'ANCHOR'};
+        }
+      }catch(_){}
+    }
+    return null;
+  }
+  async function createCountdownText309(chart,s){
+    if(!s?.current||typeof chart.createShape!=='function')return null;
+    const t=canonSec214(s.t),p=Number(s.p),lp=liveSignalLabelPrice310(s),text=liveSignalLabel310(s);
+    if(!t||!Number.isFinite(p)||!Number.isFinite(lp)||!text)return null;
+    const dir=String(s.dir||'BUY').toUpperCase()==='SELL'?'SELL':'BUY';
+    const style={color:'#FFFFFF',textcolor:'#FFFFFF',textColor:'#FFFFFF',fontsize:11,fontSize:11,bold:true,italic:false,showLabel:true,showText:true,backgroundColor:'#07101acc',borderColor:dir==='BUY'?'#18e08a':'#ff4d67'};
+    const opts=[
+      {shape:'text',text,lock:true,disableSelection:true,disableSave:true,disableUndo:true,showInObjectsTree:false,zOrder:'top',overrides:style},
+      {shape:'text',text,lock:true,disableSelection:true,disableSave:true,disableUndo:true,overrides:style}
+    ];
+    for(const opt of opts){
+      try{let id=chart.createShape({time:t,price:lp},opt);if(id&&typeof id.then==='function')id=await id;if(id!=null){try{const api=chart.getShapeById?.(id);api?.setProperties?.({...style,text});api?.setSelectionEnabled?.(false);api?.setSavingEnabled?.(false);api?.bringToFront?.();}catch(_){}return id;}}catch(_){}
+    }
+    return null;
+  }
+
+  async function createSignalNative214(chart,s){
+    const created=[];
+    // v2.10.221: history stays as exact TradingView point drawings, while the ONE live
+    // forecast uses TradingView's live execution primitive first. ExecutionShape accepts
+    // setTime/setPrice updates in place, so the current marker can follow the live candle
+    // high/low without delete/recreate or browser-coordinate drift. No text is drawn.
+    let primary=null;
+    if(s?.current){
+      // v2.10.239: Kiwi/Bubinga visibly rendered createShape() arrows in the
+      // validated v215-v219 builds, while some createExecutionShape adapters
+      // acknowledge setTime/setPrice without painting anything. Prefer the
+      // exact-bar TradingView shape for the live ENTRY marker as well.
+      primary=await createPointShape214(chart,s);
+      if(!primary)primary=await createExecution214(chart,s);
+      if(!primary)primary=await createAnchoredCurrent214(chart,s);
+    }else{
+      primary=await createPointShape214(chart,s);
+      if(!primary)primary=await createExecution214(chart,s);
+    }
+    if(primary){
+      if(s?.current){try{primary.labelId=await createCountdownText309(chart,s)}catch(_){}}
+      created.push(primary);
+    }
+    return created;
+  }
+  async function updateLiveEntity220(chart,it,s){
+    if(!it||!s?.current)return false;
+    const t=canonSec214(s.t),p=Number(s.p),labelP=liveSignalLabelPrice310(s),text=liveSignalLabel310(s);
+    if(!t||!Number.isFinite(p))return false;
+    try{
+      it.entryAtMs=Number(s.entryAtMs||it.entryAtMs||0);
+      it.entryWindowSec=Number(s.entryWindowSec||it.entryWindowSec||1.5);
+      it.dir=String(s.dir||it.dir||'BUY').toUpperCase();
+      if(it.kind==='execution'&&it.adapter){
+        try{it.adapter.setTime?.(t)}catch(_){}
+        try{it.adapter.setPrice?.(p)}catch(_){}
+        try{it.adapter.setDirection?.(String(s.dir||'BUY').toLowerCase())}catch(_){}
+        try{it.adapter.setText?.('')}catch(_){}
+        try{it.adapter.setTooltip?.(text)}catch(_){}
+        if(it.labelId!=null){try{const la=chart.getShapeById?.(it.labelId);if(la){if(typeof la.setPoints==='function')la.setPoints([{time:t,price:labelP}]);else if(typeof la.setPoint==='function')la.setPoint(0,{time:t,price:labelP});la.setProperties?.({text,showLabel:true,showText:true,textcolor:'#FFFFFF',textColor:'#FFFFFF',bold:true});la.bringToFront?.();}}catch(_){}}
+        it.lastCountdownText=text;
+        return true;
+      }
+      if(it.id!=null&&typeof chart.getShapeById==='function'){
+        const api=chart.getShapeById(it.id);
+        if(api){
+          let moved=false;
+          if(typeof api.setPoints==='function'){api.setPoints([{time:t,price:p}]);moved=true;}
+          else if(typeof api.setPoint==='function'){api.setPoint(0,{time:t,price:p});moved=true;}
+          try{api.setProperties?.({text:'',showLabel:false,showText:false,textcolor:'#FFFFFF',textColor:'#FFFFFF',bold:true})}catch(_){}
+          try{api.bringToFront?.()}catch(_){}
+          if(it.labelId!=null){try{const la=chart.getShapeById?.(it.labelId);if(la){if(typeof la.setPoints==='function')la.setPoints([{time:t,price:labelP}]);else if(typeof la.setPoint==='function')la.setPoint(0,{time:t,price:labelP});la.setProperties?.({text,showLabel:true,showText:true,textcolor:'#FFFFFF',textColor:'#FFFFFF',bold:true});la.bringToFront?.();}}catch(_){}}
+          it.lastCountdownText=text;
+          return moved||true;
+        }
+      }
+    }catch(_){}
+    return false;
+  }
+
+  // v2.10.316: update only the ONE live label text locally in page context. This avoids
+  // re-running indicator discovery or rebuilding the TradingView shape every second.
+  let liveCountdownTimer309=null;
+  function startLiveCountdown309(){
+    if(liveCountdownTimer309)return;
+    liveCountdownTimer309=setInterval(()=>{
+      try{
+        for(const [chart,m] of signalEntities214.entries()){
+          if(!(m instanceof Map))continue;
+          for(const it of m.values()){
+            if(!it?.current)continue;
+            const pseudo={current:true,entryAtMs:it.entryAtMs,entryWindowSec:it.entryWindowSec,dir:it.dir||'BUY'};
+            const text=liveSignalLabel310(pseudo);
+            if(text===it.lastCountdownText)continue;
+            if(it.kind==='execution'&&it.adapter){try{it.adapter.setText?.('');it.adapter.setTooltip?.(text);}catch(_){}}
+            if(it.labelId!=null&&typeof chart.getShapeById==='function'){try{const la=chart.getShapeById(it.labelId);la?.setProperties?.({text,showLabel:true,showText:true,textcolor:'#FFFFFF',textColor:'#FFFFFF',bold:true});la?.bringToFront?.();it.lastCountdownText=text;}catch(_){}}
+          }
+        }
+      }catch(_){}
+    },500);
+  }
+  startLiveCountdown309();
+
+  async function syncSignalShapes185(chart,signals){
+    const norm=await normalizeSignals214(chart,signals);
+    // Deduplicate after timestamp normalization as a second safety net. Current
+    // forecast wins if a payload accidentally contains the same key twice.
+    const dedup=new Map();
+    for(const s of norm.signals){const k=signalKey217(s);const prev=dedup.get(k);if(!prev||s.current)dedup.set(k,s);}
+    const unique=[...dedup.values()];
+    const current=[...unique].reverse().find(s=>s.current===true||String(s.result||'').toUpperCase()==='PENDING')||null;
+    const desired=[...unique.filter(s=>!(s.current===true||String(s.result||'').toUpperCase()==='PENDING')).slice(-10),...(current?[current]:[])];
+    const desiredKeys=new Set(desired.map(signalKey217));
+    const owned=entityMap217(chart),methods=[];
+
+    // v2.10.316 hard guard: there may never be two current/white BST entities
+    // in one chart. This also clears a legacy current key created before 2.10.316.
+    const activeKey=current?signalKey217(current):'';
+    for(const [k,it] of [...owned.entries()]){
+      if(it?.current&&k!==activeKey){owned.delete(k);await removeSignalEntity217(chart,it);methods.push('DROP-OLD-ACTIVE');}
+    }
+
+    // Remove only stale/changed entities. Unchanged arrows stay owned by
+    // TradingView and therefore keep perfect pan/zoom/resize tracking.
+    for(const [k,it] of [...owned.entries()]){
+      const s=desired.find(q=>signalKey217(q)===k);
+      if(!desiredKeys.has(k)||!s||String(it?.sig||'')!==signalSig217(s)){
+        owned.delete(k);await removeSignalEntity217(chart,it);
+      }
+    }
+
+    let rendered=0,currentVisible=false;
+    for(const s of desired){
+      const k=signalKey217(s),sig=signalSig217(s);
+      let it=owned.get(k);
+      if(it&&s.current){
+        const p=Number(s.p),prev=Number(it.lastP);
+        const changed=!Number.isFinite(prev)||Math.abs(prev-p)>Math.max(1e-12,Math.abs(p)*1e-12);
+        const updated=await updateLiveEntity220(chart,it,s);
+        if(updated){it.lastP=p;it.lastT=canonSec214(s.t);it.entryAtMs=Number(s.entryAtMs||it.entryAtMs||0);it.entryWindowSec=Number(s.entryWindowSec||it.entryWindowSec||1.5);it.dir=String(s.dir||it.dir||'BUY').toUpperCase();methods.push(changed?'UPDATE':'LABEL');}
+        else if(changed){owned.delete(k);await removeSignalEntity217(chart,it);it=null;methods.push('REMAKE');}
+        else methods.push('KEEP');
+      }else if(it)methods.push('KEEP');
+      if(!it){
+        const made=await createSignalNative214(chart,s);
+        if(made.length){
+          // createSignalNative214 intentionally returns one primary primitive.
+          it={...made[0],sig,key:k,current:!!s.current,lastP:Number(s.p),lastT:canonSec214(s.t),entryAtMs:Number(s.entryAtMs||0),entryWindowSec:Number(s.entryWindowSec||1.5),dir:String(s.dir||'').toUpperCase(),lastCountdownText:liveSignalLabel310(s)};owned.set(k,it);
+          methods.push(String(it.how||'NEW'));
+        }
+      }
+      if(it){
+        rendered++;
+        if(s.current&&(it.how==='EXEC'||it.how==='SHAPE'||it.how==='MULTI'||it.how==='ANCHOR'))currentVisible=true;
+      }
+    }
+    signalEntities214.set(chart,owned);
+    return {rendered,entities:owned.size,methods,range:norm.range,shift:norm.shift,currentVisible};
+  }
+  async function rankCandidates214(candidates,signals){
+    const cur=[...(Array.isArray(signals)?signals:[])].reverse().find(s=>s?.current)||null;
+    const out=[];
+    for(const f of candidates){
+      let score=0,diag={};
+      if(f.c===lastVisibleChart209)score+=1000;
+      if(/activeChart\(\)/i.test(f.label||''))score+=120;
+      try{const r=await getVisibleBars214(f.c);if(r){diag.range=r;score+=80;if(cur){const t=canonSec214(cur.t);if(t>=r.from-36*3600&&t<=r.to+36*3600)score+=120;}}}catch(_){}
+      try{const rr=String(f.c.resolution?.()||'');diag.resolution=rr;if(rr==='1'||rr==='1m'||rr==='1M')score+=80;}catch(_){}
+      try{const sy=String(f.c.symbol?.()||'');diag.symbol=sy;if(sy)score+=30;}catch(_){}
+      try{
+        const st=await Promise.resolve(f.c.getAllStudies?.()||[]);
+        const txt=JSON.stringify(st||[]);
+        if(/Moving Average Exponential|Exponential Moving Average|Bollinger Bands|Relative Strength Index|Stochastic|EMA|RSI/i.test(txt))score+=260;
+      }catch(_){}
+      if(typeof f.c.createShape==='function')score+=100;
+      if(typeof f.c.createExecutionShape==='function')score+=40;
+      if(typeof f.c.createAnchoredShape==='function')score+=40;
+      out.push({...f,score,diag});
+    }
+    out.sort((a,b)=>b.score-a.score);return out;
+  }
+
+
+  // v2.10.227: TradingView DATAFEED-first OHLC heartbeat.
+  // The user's Kiwi build can expose createStudy/createShape while omitting or
+  // rejecting exportData(). The chart still has to receive bars from a datafeed,
+  // so discover the widget's datafeed object and call its standard getBars API
+  // using the chart's own symbolExt()/resolution(). exportData remains fallback.
+  const sendTvBars225=(obj)=>{try{document.documentElement.setAttribute('data-bst-tv-bars-result-227',JSON.stringify(obj));document.dispatchEvent(new Event('bst-tv-bars-result-227'));}catch(_){} };
+  function normalizeTvTime226(t){
+    t=Number(t);if(!Number.isFinite(t)||t<=0)return NaN;
+    if(t>1e14)return Math.floor(t/1000);
+    if(t>1e11)return Math.floor(t);
+    if(t>1e9)return Math.floor(t*1000);
+    return NaN;
+  }
+  function normalizeTvBar226(q){
+    try{
+      if(!q)return null;
+      let t,o,h,l,c;
+      if(Array.isArray(q)){[t,o,h,l,c]=q.map(Number)}
+      else {t=Number(q.time??q.t??q.timestamp);o=Number(q.open??q.o);h=Number(q.high??q.h);l=Number(q.low??q.l);c=Number(q.close??q.c??q.price)}
+      t=normalizeTvTime226(t);
+      if(![t,o,h,l,c].every(Number.isFinite)||o<=0||h<=0||l<=0||c<=0)return null;
+      if(h<l){const z=h;h=l;l=z} h=Math.max(h,o,c);l=Math.min(l,o,c);
+      return {t,o,h,l,c};
+    }catch(_){return null}
+  }
+  function exportedBars225(ed){
+    try{
+      const schema=Array.isArray(ed?.schema)?ed.schema:[], data=Array.isArray(ed?.data)?ed.data:[];
+      if(!schema.length||data.length!==schema.length)return [];
+      let ti=-1,oi=-1,hi=-1,li=-1,ci=-1;
+      for(let i=0;i<schema.length;i++){
+        const q=schema[i]||{},type=String(q.type||'').toLowerCase(),src=String(q.sourceType||'').toLowerCase(),plot=String(q.plotTitle||q.title||'').toLowerCase();
+        if((type==='time'||plot==='time')&&ti<0){ti=i;continue;}
+        if(src&&src!=='series')continue;
+        if(plot==='open'&&oi<0)oi=i; else if(plot==='high'&&hi<0)hi=i; else if(plot==='low'&&li<0)li=i; else if(plot==='close'&&ci<0)ci=i;
+      }
+      if(ti<0||[oi,hi,li,ci].some(i=>i<0))return [];
+      const cols=[ti,oi,hi,li,ci].map(i=>data[i]);
+      const n=Math.min(...cols.map(a=>Number(a?.length)||0)); if(n<1)return [];
+      const out=[];
+      for(let r=Math.max(0,n-240);r<n;r++){
+        const b=normalizeTvBar226({time:cols[0][r],open:cols[1][r],high:cols[2][r],low:cols[3][r],close:cols[4][r]});
+        if(b)out.push(b);
+      }
+      return out;
+    }catch(_){return []}
+  }
+  const likelyFeedKeys226=['datafeed','dataFeed','_datafeed','_dataFeed','feed','_feed','data_feed','_options','options','_config','config','chartWidget','widget','_widget','chartWidgetCollection','_chartWidgetCollection','chart','_chart','model','_model','chartModel','_chartModel','series','_series','mainSeries','_mainSeries','data','_data','source','_source','provider','_provider','api','_api'];
+  function findDatafeeds226(chart,owner){
+    const out=[],seen=new Set(),walkSeen=new Set();
+    const add=(v,label)=>{try{if(!v||seen.has(v))return;if(typeof v.getBars==='function'||typeof v.subscribeBars==='function'){seen.add(v);out.push({df:v,label:String(label||'DATAFEED')});}}catch(_){} };
+    const walk=(v,label,depth)=>{
+      try{
+        if(!v||(typeof v!=='object'&&typeof v!=='function')||walkSeen.has(v)||depth>4)return;walkSeen.add(v);add(v,label);
+        const dyn=[];try{for(const k of Object.getOwnPropertyNames(v).slice(0,220)){if(/feed|data|series|model|chart|widget|source|provider|api/i.test(k)&&!likelyFeedKeys226.includes(k))dyn.push(k);if(dyn.length>=48)break;}}catch(_){} for(const k of [...likelyFeedKeys226,...dyn]){let q;try{q=v[k]}catch(_){continue}if(!q)continue;add(q,label+'.'+k);if(depth<4&&(/option|config|widget|feed|data|series|model|chart|source|provider|api/i.test(k)))walk(q,label+'.'+k,depth+1);}
+      }catch(_){}
+    };
+    walk(owner,'OWNER',0);walk(chart,'CHART',0);
+    const wins=[];frames(window,wins,new Set());
+    for(const w of wins){
+      let keys=[];try{keys=Object.getOwnPropertyNames(w)}catch(_){continue}
+      const pri=['tvWidget','widget','chartWidget','tradingViewWidget','TradingViewWidget','datafeed','dataFeed'];
+      keys=[...pri,...keys.filter(k=>/datafeed|feed|widget|chart|model|series|source|provider|api/i.test(k)&&!pri.includes(k))].slice(0,420);
+      for(const k of keys){let v=safe(w,k);if(!v)continue;walk(v,'WIN.'+k,0);}
+    }
+    return out.slice(0,24);
+  }
+
+  // v2.10.227: last-resort page-world visual heartbeat. Some Kiwi/Bubinga
+  // builds expose TradingView drawing/study APIs but hide datafeed/exportData.
+  // The visible chart still paints the live price every tick. Capture that price
+  // from TradingView's own canvas/DOM in PAGE WORLD, then use it for panel-only
+  // current technical values. Forecast/history are never rewritten by this lane.
+  const visualText227=[]; const visualRects227=[]; const visualTimes227=[]; let lastHeavyProbe227=0;
+  function parseVisualPrice227(v){
+    try{const m=String(v??'').replace(/\u00a0/g,' ').match(/(?:^|[^\d])((?:\d{1,3}(?:,\d{3})+|\d{2,7})\.\d{2,10})(?:[^\d]|$)/);if(!m)return NaN;const n=Number(m[1].replace(/,/g,''));return Number.isFinite(n)&&n>10&&n<1e8?n:NaN}catch(_){return NaN}
+  }
+  function colorScore227(st){
+    try{const x=String(st||'').toLowerCase();let m=x.match(/rgba?\(([^)]+)\)/);let a=null;if(m)a=m[1].split(',').slice(0,3).map(Number);else if(/^#[0-9a-f]{6}$/i.test(x))a=[parseInt(x.slice(1,3),16),parseInt(x.slice(3,5),16),parseInt(x.slice(5,7),16)];if(!a||a.some(q=>!Number.isFinite(q)))return 0;const [r,g,b]=a;if(r>215&&g>215&&b>215)return 220;if((g>120&&g>r*1.25)||(r>150&&r>g*1.25)||(b>150&&b>r*1.15))return 85;if(r>120&&g>120&&b>120)return 25;return 0}catch(_){return 0}
+  }
+  function pruneVisual227(){const cut=Date.now()-4500;while(visualText227.length&&visualText227[0].t<cut)visualText227.shift();while(visualRects227.length&&visualRects227[0].t<cut)visualRects227.shift();while(visualTimes227.length&&visualTimes227[0].t<cut)visualTimes227.shift();if(visualText227.length>1600)visualText227.splice(0,visualText227.length-1600);if(visualRects227.length>500)visualRects227.splice(0,visualRects227.length-500);}
+  function installVisualCanvas227(){
+    try{
+      const P=window.CanvasRenderingContext2D&&CanvasRenderingContext2D.prototype;
+      // v2.10.274: early_page_hook already samples study text from the real
+      // PAGE-world prototype. Do not stack another fillText/fillRect/roundRect
+      // wrapper on top of TradingView; that duplicate interception was a major
+      // source of mobile chart lag. DOM/axis fallback remains available.
+      if(!P||P.__bstVisual227||P.__bstEarlyStudy265||globalThis.__BST_EARLY_CANVAS_STUDY_265)return;
+      Object.defineProperty(P,'__bstVisual227',{value:true,configurable:true});
+      const fr=P.fillRect;if(typeof fr==='function')P.fillRect=function(x,y,w,h){try{const c=this.canvas,W=Number(c?.width)||0,H=Number(c?.height)||0,cs=colorScore227(this.fillStyle);if(W>150&&H>100&&cs>=80&&Number(x)>W*.45&&Number(w)>3&&Number(w)<260&&Number(h)>3&&Number(h)<100){visualRects227.push({c,x:Number(x),y:Number(y),w:Number(w),h:Number(h),t:Date.now(),cs});pruneVisual227();}}catch(_){}return fr.apply(this,arguments)};
+      // v2.10.255: current-price labels are often rounded rectangles.
+      const rr=P.roundRect;if(typeof rr==='function'&&!rr.__bst255)P.roundRect=function(x,y,w,h){try{const c=this.canvas,W=Number(c?.width)||0,H=Number(c?.height)||0,cs=colorScore227(this.fillStyle);if(W>150&&H>100&&cs>=80&&Number(x)>W*.45&&Number(w)>3&&Number(w)<260&&Number(h)>3&&Number(h)<100){visualRects227.push({c,x:Number(x),y:Number(y),w:Number(w),h:Number(h),t:Date.now(),cs});pruneVisual227();}}catch(_){}return rr.apply(this,arguments)};
+      for(const name of ['fillText','strokeText']){const fn=P[name];if(typeof fn!=='function')continue;P[name]=function(text,x,y){try{const c=this.canvas,W=Number(c?.width)||0,H=Number(c?.height)||0,xx=Number(x)||0,yy=Number(y)||0,now=Date.now();if(W>120&&H>80&&/^\s*\d{1,2}:\d{2}\s*$/.test(String(text||''))){visualTimes227.push({c,x:xx,y:yy,t:now,raw:String(text).trim()});pruneVisual227();}const p=parseVisualPrice227(text);if(Number.isFinite(p)&&W>120&&H>80){let score=10+colorScore227(this.fillStyle||this.strokeStyle);if(xx>W*.52)score+=70;if(xx>W*.76)score+=80;for(let i=visualRects227.length-1;i>=0&&i>visualRects227.length-80;i--){const r=visualRects227[i];if(r.c!==c||now-r.t>900)continue;if(xx>=r.x-8&&xx<=r.x+r.w+8&&yy>=r.y-10&&yy<=r.y+r.h+12){score+=520+r.cs;break;}}visualText227.push({p,score,t:now,src:'CANVAS',raw:String(text).slice(0,50),x:xx,y:yy,W,H,c});pruneVisual227();}}catch(_){}return fn.apply(this,arguments)};}
+    }catch(_){}
+  }
+  installVisualCanvas227();
+  function domVisualCandidates227(){
+    const out=[];try{
+      const root=document.body||document.documentElement;if(!root)return out;const vw=Math.max(1,window.innerWidth||800),vh=Math.max(1,window.innerHeight||800);let all=[];try{all=[...root.querySelectorAll('span,div,[aria-label],[data-name],[class]')]}catch(_){}
+      for(let i=0;i<Math.min(all.length,2600);i++){const el=all[i];let r;try{r=el.getBoundingClientRect()}catch(_){continue}if(!r||r.width<1||r.height<1||r.width>300||r.height>110||r.bottom<0||r.top>vh||r.right<0||r.left>vw)continue;let tx='';try{tx=String(el.innerText||el.textContent||el.getAttribute?.('aria-label')||'').trim()}catch(_){}if(!tx||tx.length>130)continue;const p=parseVisualPrice227(tx);if(!Number.isFinite(p))continue;let score=25;if(r.left>vw*.45)score+=60;if(r.left>vw*.7)score+=90;if(/\b\d{1,2}:\d{2}\b/.test(tx))score+=520;let meta='',badge=false;try{meta=[el.className,el.id,el.getAttribute?.('aria-label'),el.getAttribute?.('data-name')].filter(Boolean).join(' ');const st=getComputedStyle(el);const cs=Math.max(colorScore227(st.backgroundColor),colorScore227(st.borderColor));if(cs>=80&&r.width>=28&&r.width<=220&&r.height>=14&&r.height<=90){score+=260+cs;badge=true;}}catch(_){}if(/last|current|price|series|mark|label|value/i.test(String(meta)))score+=150;out.push({p,score,src:/\b\d{1,2}:\d{2}\b/.test(tx)?'DOM-LIVE':(badge?'DOM-BADGE':'DOM'),raw:tx.slice(0,70),x:r.left,y:r.top});}
+      const txt=String(root.innerText||'').replace(/\u00a0/g,' ');const pats=[/(?:終値|Close|現在値|Last)\s*[:：]?\s*((?:\d{1,3}(?:,\d{3})+|\d{2,7})\.\d{2,10})/ig,/(?:価格|Price)\s*[:：]?\s*((?:\d{1,3}(?:,\d{3})+|\d{2,7})\.\d{2,10})/ig];for(const re of pats){let m,n=0;while((m=re.exec(txt))&&n++<8){const p=Number(String(m[1]).replace(/,/g,''));if(Number.isFinite(p)&&p>10)out.push({p,score:240,src:'LEGEND',raw:m[0].slice(0,70)});}}
+    }catch(_){}return out;
+  }
+  function visualSnapshot227(){
+    try{pruneVisual227();const ct=Date.now(),canvas=visualText227.slice(-500).map(q=>{let boost=0;for(let i=visualTimes227.length-1;i>=0&&i>visualTimes227.length-120;i--){const z=visualTimes227[i];if(z.c!==q.c||ct-z.t>1300)continue;if(Math.abs(Number(z.y)-Number(q.y))<=28&&Math.abs(Number(z.x)-Number(q.x))<=190){boost=500;break;}}return {...q,score:Number(q.score||0)+boost};});const a=[...canvas,...domVisualCandidates227()];a.sort((x,y)=>Number(y.score||0)-Number(x.score||0)||Number(y.t||0)-Number(x.t||0));const uniq=[];for(const q of a){if(!Number.isFinite(Number(q.p)))continue;if(uniq.some(z=>Math.abs(Number(z.p)-Number(q.p))<1e-10&&z.src===q.src))continue;uniq.push({p:Number(q.p),score:Number(q.score)||0,src:String(q.src||'VIS'),raw:String(q.raw||'').slice(0,70)});if(uniq.length>=28)break;}return {candidates:uniq,frameHref:String(location.href||'').slice(0,220),canvasSamples:visualText227.length};}catch(_){return {candidates:[],frameHref:String(location.href||'').slice(0,220),canvasSamples:0}}
+  }
+
+  // v2.10.227: deep internal-series fallback. TradingView wrappers sometimes
+  // keep real OHLC arrays under model/mainSeries while omitting datafeed/export.
+  function deepBars227(chart,owner){
+    const seen=new Set();let best=[],bestLabel='';
+    const inspect=(v,label,depth)=>{try{
+      if(!v||(typeof v!=='object'&&typeof v!=='function')||seen.has(v)||depth>5)return;seen.add(v);
+      const direct=barsFromCallback226(v);if(direct.length>best.length){best=direct;bestLabel=label;}
+      const keys=[];try{for(const k of Object.getOwnPropertyNames(v).slice(0,260)){if(/bars?|rows?|data|series|model|points?|items?|ohlc|candles?|plot/i.test(k))keys.push(k);if(keys.length>=72)break;}}catch(_){}
+      for(const k of keys){let q;try{q=v[k]}catch(_){continue}if(!q)continue;const b=barsFromCallback226(q);if(b.length>best.length){best=b;bestLabel=label+'.'+k;}if(depth<5)inspect(q,label+'.'+k,depth+1);}
+      for(const k of ['data','bars','rows','items','points']){let fn;try{fn=v[k]}catch(_){continue}if(typeof fn==='function'&&fn.length===0){try{const q=fn.call(v);const b=barsFromCallback226(q);if(b.length>best.length){best=b;bestLabel=label+'.'+k+'()';}if(depth<4)inspect(q,label+'.'+k+'()',depth+1);}catch(_){}}}
+    }catch(_){}};
+    inspect(chart,'CHART',0);inspect(owner,'OWNER',0);return best.length?{ok:true,bars:best.slice(-240),label:'DEEP '+bestLabel,lane:'DEEP',resolution:'1'}:{ok:false,reason:'NO_DEEP_BARS'};
+  }
+
+  async function symbolInfo226(chart,df){
+    let ext=null,name='';
+    try{ext=chart?.symbolExt?.();if(ext&&typeof ext==='object')name=String(ext.ticker||ext.name||'')}catch(_){}
+    try{if(!name)name=String(chart?.symbol?.()||'')}catch(_){}
+    if(ext&&typeof ext==='object'&&(ext.name||ext.ticker))return {info:ext,name:name||String(ext.name||ext.ticker),how:'symbolExt'};
+    if(!name)return {info:null,name:'',how:'NO_SYMBOL'};
+    if(typeof df?.resolveSymbol!=='function')return {info:{ticker:name,name,session:'24x7',timezone:'Etc/UTC',minmov:1,pricescale:1000000,has_intraday:true,supported_resolutions:['1']},name,how:'synthetic'};
+    return await Promise.race([
+      new Promise(resolve=>{let done=false;const fin=x=>{if(done)return;done=true;resolve(x)};try{const ret=df.resolveSymbol(name,info=>fin({info,name,how:'resolveSymbol'}),err=>fin({info:null,name,how:'resolve-error:'+String(err).slice(0,60)}),{});if(ret&&typeof ret.then==='function')ret.then(info=>fin({info,name,how:'resolvePromise'})).catch(e=>fin({info:null,name,how:'resolve-reject:'+String(e).slice(0,60)}));}catch(e){fin({info:null,name,how:'resolve-throw:'+String(e).slice(0,60)})}}),
+      new Promise(r=>setTimeout(()=>r({info:null,name,how:'resolve-timeout'}),1000))
+    ]);
+  }
+  function barsFromCallback226(v){
+    const a=Array.isArray(v)?v:(Array.isArray(v?.bars)?v.bars:[]),out=[];
+    for(const q of a){const b=normalizeTvBar226(q);if(b)out.push(b)}
+    out.sort((a,b)=>a.t-b.t);const uniq=[];for(const q of out){const p=uniq[uniq.length-1];if(p&&p.t===q.t)uniq[uniq.length-1]=q;else uniq.push(q)}
+    return uniq.slice(-240);
+  }
+  let dfSub226={df:null,key:'',uid:'',bars:[],at:0,info:null,resolution:'1',label:''};
+  function mergeSubBar226(bar){
+    const b=normalizeTvBar226(bar);if(!b)return false;
+    const a=Array.isArray(dfSub226.bars)?dfSub226.bars.slice(-239):[];
+    const i=a.findIndex(q=>Number(q.t)===Number(b.t));if(i>=0)a[i]=b;else a.push(b);
+    a.sort((x,y)=>x.t-y.t);dfSub226.bars=a.slice(-240);dfSub226.at=Date.now();return true;
+  }
+  function ensureDatafeedSub226(df,info,resolution,key,label,seed){
+    try{
+      if(Array.isArray(seed)&&seed.length){dfSub226.bars=barsFromCallback226(seed);}
+      if(dfSub226.df===df&&dfSub226.key===key){return;}
+      try{if(dfSub226.df&&dfSub226.uid&&typeof dfSub226.df.unsubscribeBars==='function')dfSub226.df.unsubscribeBars(dfSub226.uid)}catch(_){}
+      dfSub226={df,key,uid:'bst226-'+Math.random().toString(36).slice(2),bars:Array.isArray(seed)?barsFromCallback226(seed):[],at:0,info,resolution,label};
+      if(typeof df.subscribeBars!=='function')return;
+      df.subscribeBars(info,resolution,bar=>{try{mergeSubBar226(bar)}catch(_){}},dfSub226.uid,()=>{try{dfSub226.bars=[];dfSub226.at=0}catch(_){}});
+    }catch(_){}
+  }
+  async function getBarsDatafeed226(chart,owner,label){
+    const dfs=findDatafeeds226(chart,owner);if(!dfs.length)return {ok:false,reason:'NO_DATAFEED',datafeeds:0};
+    let resolution='1';try{resolution=String(chart?.resolution?.()||'1')}catch(_){}
+    if(!['1','1m','1M','1min','1minute'].includes(resolution))resolution='1';
+    let lastReason='';
+    for(const f of dfs){
+      try{
+        const sy=await symbolInfo226(chart,f.df);if(!sy.info){lastReason=sy.how+' '+f.label;continue;}
+        const key=String(sy.name||sy.info?.ticker||sy.info?.name||'')+'|'+resolution;
+        // Standard TradingView realtime datafeed path. If the callback has
+        // delivered a bar recently, return it without issuing another history call.
+        if(typeof f.df.subscribeBars==='function'){
+          ensureDatafeedSub226(f.df,sy.info,resolution,key,f.label,dfSub226.df===f.df&&dfSub226.key===key?dfSub226.bars:[]);
+          if(dfSub226.df===f.df&&dfSub226.key===key&&dfSub226.at&&Date.now()-dfSub226.at<5200&&dfSub226.bars.length){
+            return {ok:true,bars:dfSub226.bars.slice(-600),label:'DATAFEED-SUB '+f.label,symbol:sy.name,resolution,count:dfSub226.bars.length,lane:'DATAFEED-SUB',symbolHow:sy.how,datafeeds:dfs.length};
+          }
+        }
+        if(typeof f.df.getBars!=='function'){
+          // Give a newly attached realtime subscription a brief chance to emit.
+          if(typeof f.df.subscribeBars==='function'){await new Promise(r=>setTimeout(r,220));if(dfSub226.at&&Date.now()-dfSub226.at<1000&&dfSub226.bars.length)return {ok:true,bars:dfSub226.bars.slice(-600),label:'DATAFEED-SUB '+f.label,symbol:sy.name,resolution,count:dfSub226.bars.length,lane:'DATAFEED-SUB',symbolHow:sy.how,datafeeds:dfs.length};}
+          lastReason='NO_GETBARS '+f.label;continue;
+        }
+        const now=Math.floor(Date.now()/1000),from=now-8*3600,to=now+120;
+        const r=await Promise.race([
+          new Promise(resolve=>{let done=false;const fin=x=>{if(done)return;done=true;resolve(x)};try{
+            const ret=f.df.getBars(sy.info,resolution,{from,to,countBack:520,firstDataRequest:false},(bars,meta)=>fin({bars,meta,via:'callback'}),err=>fin({error:String(err),via:'error'}));
+            if(ret&&typeof ret.then==='function')ret.then(v=>{if(v!==undefined)fin({bars:Array.isArray(v)?v:v?.bars,meta:v?.meta,via:'promise'})}).catch(e=>fin({error:String(e),via:'promise-error'}));
+          }catch(e){fin({error:String(e),via:'throw'})}}),
+          new Promise(r=>setTimeout(()=>r({error:'GETBARS_TIMEOUT',via:'timeout'}),1900))
+        ]);
+        const bars=barsFromCallback226(r?.bars);
+        if(bars.length){
+          ensureDatafeedSub226(f.df,sy.info,resolution,key,f.label,bars);
+          return {ok:true,bars,label:'DATAFEED '+f.label,symbol:sy.name,resolution,count:bars.length,lane:'DATAFEED',symbolHow:sy.how,datafeeds:dfs.length};
+        }
+        // Some feeds expose realtime only; allow subscription-only current bar.
+        if(typeof f.df.subscribeBars==='function'){await new Promise(q=>setTimeout(q,220));if(dfSub226.at&&Date.now()-dfSub226.at<1000&&dfSub226.bars.length)return {ok:true,bars:dfSub226.bars.slice(-600),label:'DATAFEED-SUB '+f.label,symbol:sy.name,resolution,count:dfSub226.bars.length,lane:'DATAFEED-SUB',symbolHow:sy.how,datafeeds:dfs.length};}
+        lastReason=(r?.error||'EMPTY')+' '+f.label;
+      }catch(e){lastReason='DFERR '+String(e&&e.message||e).slice(0,80)}
+    }
+    return {ok:false,reason:lastReason||'DATAFEED_FAILED',datafeeds:dfs.length};
+  }
+  let lastTvExportChart225=null,lastTvExportOwner226=null,lastTvExportLabel225='',lastTvDiscovery225=0;
+  async function exportFromChart225(chart,label){
+    try{
+      if(!chart||typeof chart.exportData!=='function')return {ok:false,reason:'NO_EXPORT',label:String(label||'TV')};
+      try{if(typeof chart.dataReady==='function'){const dr=chart.dataReady();if(dr&&typeof dr.then==='function')await Promise.race([dr,new Promise(r=>setTimeout(()=>r(false),350))]);}}catch(_){}
+      const now=Math.floor(Date.now()/1000);
+      const ed=await Promise.race([Promise.resolve(chart.exportData({includeTime:true,includeSeries:true,includedStudies:[],from:now-6*3600,to:now+120})),new Promise((_,rej)=>setTimeout(()=>rej(new Error('EXPORT_TIMEOUT')),900))]);
+      const bars=exportedBars225(ed);if(!bars.length)return {ok:false,reason:'EXPORT_EMPTY',label:String(label||'TV')};
+      let symbol='',resolution='';try{symbol=String(chart.symbol?.()||'')}catch(_){}try{resolution=String(chart.resolution?.()||'')}catch(_){}
+      return {ok:true,bars:bars.slice(-240),label:String(label||'TV'),symbol,resolution,count:bars.length,lane:'EXPORT'};
+    }catch(e){return {ok:false,reason:String(e&&e.message||e).slice(0,120),label:String(label||'TV')}}
+  }
+  async function handleTvBars225(){
+    try{
+      // Once the PAGE-WORLD canvas/DOM heartbeat is proven, use it as a cheap
+      // fast lane between periodic deep/API probes. This prevents a 2.6-second
+      // recursive TradingView object walk from burdening Kiwi on every tick.
+      const quickVisual227=visualSnapshot227();
+      const strongVisual227=quickVisual227.candidates.some(q=>/^DOM-(?:LIVE|BADGE)|^LEGEND/i.test(String(q.src||''))||Number(q.score)>=300);
+      if(strongVisual227 && Date.now()-lastHeavyProbe227<12000){sendTvBars225({ok:false,reason:'VISUAL_ONLY',diag:['VISUAL-FAST'],visual:quickVisual227});return;}
+      lastHeavyProbe227=Date.now();
+      const cands=[],seen=new Set();
+      const add=(c,owner,label)=>{try{if(!c||seen.has(c))return;seen.add(c);cands.push({c,owner:owner||null,label:String(label||'TV')})}catch(_){} };
+      add(lastVisibleChart209,lastVisibleOwner209,lastVisibleLabel209||'LAST-VISIBLE');
+      add(lastTvExportChart225,lastTvExportOwner226,lastTvExportLabel225||'LAST-DATA');
+      let discovered=false;
+      const discover=()=>{discovered=true;lastTvDiscovery225=Date.now();for(const f of findCharts())add(f.c,f.owner,'STUDY:'+f.label);for(const f of findDrawingCharts186())add(f.c,f.owner,'DRAW:'+f.label)};
+      if(!cands.length||Date.now()-lastTvDiscovery225>6500)discover();
+      const tried=new Set();let diag=[];
+      const tryCandidates=async()=>{
+        let exportFallback=null;
+        for(const f of cands){
+          if(tried.has(f.c))continue;tried.add(f.c);
+          const df=await getBarsDatafeed226(f.c,f.owner,f.label);diag.push('DF '+f.label+' '+(df.ok?'OK '+df.bars.length:df.reason));
+          if(df.ok&&df.bars?.length){lastTvExportChart225=f.c;lastTvExportOwner226=f.owner;lastTvExportLabel225=f.label;return {...df,diag:diag.slice(-6),visual:visualSnapshot227()}}
+          const ex=await exportFromChart225(f.c,f.label);diag.push('EX '+f.label+' '+(ex.ok?'OK '+ex.bars.length:ex.reason));
+          if(ex.ok&&ex.bars?.length){const rr=String(ex.resolution||'').toLowerCase();if(['1','1m','1min','1minute'].includes(rr)||!rr){lastTvExportChart225=f.c;lastTvExportOwner226=f.owner;lastTvExportLabel225=f.label;return {...ex,diag:diag.slice(-6),visual:visualSnapshot227()}}if(!exportFallback)exportFallback={r:ex,f};}
+          const dp=deepBars227(f.c,f.owner);diag.push('DEEP '+f.label+' '+(dp.ok?'OK '+dp.bars.length:dp.reason));
+          if(dp.ok&&dp.bars?.length){lastTvExportChart225=f.c;lastTvExportOwner226=f.owner;lastTvExportLabel225=f.label;return {...dp,diag:diag.slice(-6),visual:visualSnapshot227()};}
+        }
+        if(exportFallback){lastTvExportChart225=exportFallback.f.c;lastTvExportOwner226=exportFallback.f.owner;lastTvExportLabel225=exportFallback.f.label;return {...exportFallback.r,non1m:true,diag:diag.slice(-6),visual:visualSnapshot227()}}
+        return null;
+      };
+      let result=await tryCandidates();if(!result&&!discovered){discover();result=await tryCandidates();}
+      if(result){sendTvBars225(result);return;}
+      sendTvBars225({ok:false,reason:cands.length?'TV_DATA_FAILED':'NO_CHART_API',candidates:cands.length,diag:diag.slice(-8),visual:visualSnapshot227()});
+    }catch(e){sendTvBars225({ok:false,reason:'ERROR',error:String(e&&e.message||e).slice(0,160)})}
+  }
+  document.addEventListener('bst-tv-bars-request-227',handleTvBars225);
+
+  // v2.10.601 MULTI-CHART STUDIES: when Bubinga shows three TradingView charts,
+  // apply the requested preset to each distinct symbol instead of returning after
+  // the first successful chart.  The old first-success behavior is why only the
+  // lower-left chart retained EMA/BB in the 3-chart layout.
+  async function bst601ChartSymbol(c,owner=null){
+    const read=async obj=>{try{
+      if(!obj)return '';
+      for(const k of ['symbol','getSymbol','symbolExt','symbolInfo','getSymbolInfo']){
+        try{
+          const fn=obj?.[k];let v=typeof fn==='function'?fn.call(obj):fn;if(v&&typeof v.then==='function')v=await v;
+          if(v&&typeof v==='object')v=v.name||v.full_name||v.fullName||v.ticker||v.symbol||v.pro_name||v.description||v.id||v.assetId||'';
+          v=String(v||'').replace(/^[A-Z0-9_.-]+:/i,'').replace(/\s+/g,' ').trim().toUpperCase();
+          if(v)return v;
+        }catch(_){}
+      }
+    }catch(_){}return '';};
+    let v=await read(c);if(v)return v;
+    v=await read(owner);if(v)return v;
+    try{for(const k of ['model','chartModel','mainSeries','series']){const q=owner?.[k]||c?.[k];v=await read(typeof q==='function'?q.call(owner||c):q);if(v)return v;}}catch(_){}
+    return '';
+  }
+  function bst664CanonSymbol(v){
+    return String(v||'').normalize('NFKC').toUpperCase().replace(/\s*\(OTC\)\s*$/i,'').replace(/^[A-Z0-9_.-]+:/i,'').replace(/[^A-Z0-9]+/g,'');
+  }
+  function bst664SymbolMatch(actual,want){
+    let a=bst664CanonSymbol(actual),w=bst664CanonSymbol(want);if(!a||!w)return false;
+    // Canonicalized real Bubinga IDs may contain UUID/TURBO wrappers.
+    // Resolve known IDs only at the beginning of a recognized wrapper;
+    // avoid matching a coincidental digit inside an unrelated symbol.
+    const alias=x=>{
+      const m=x.match(/^(109|343|99|50)(?:UUID[A-Z0-9]+)?(?:TURBO|BINARY|OTC)?$/);
+      if(m)return m[1]==='109'?'BINIDX':m[1]==='50'?'LATAM':'ASIA';
+      return x;
+    };
+    a=alias(a);w=alias(w);
+    if(a===w||a.endsWith(w)||w.endsWith(a))return true;
+    // v669: accept only harmless resolution/prefix decorations around the exact
+    // asset token. This catches BINIDX1 / ASIA1 / LATAM1 and asset-id wrappers
+    // without allowing a different asset to match by substring.
+    const strip=x=>x.replace(/^(?:ASSET|SYMBOL|TICKER|IDX)+/,'').replace(/(?:M|MIN|MINUTE)?\d{1,3}$/,'');
+    if(strip(a)===strip(w))return true;
+    if(a.startsWith(w)&&/^\d{1,3}$/.test(a.slice(w.length)))return true;
+    if(w.startsWith(a)&&/^\d{1,3}$/.test(w.slice(a.length)))return true;
+    return false;
+  }
+  async function bst601StudyCandidates(){
+    const a=[],seen=new Set();const add=f=>{try{if(!f?.c||seen.has(f.c))return;seen.add(f.c);a.push(f);}catch(_){}};
+    try{for(const f of findChartsQuick242())add(f)}catch(_){}
+    // Always include exhaustive discovery in 3-chart mode. Quick discovery usually
+    // exposes only the active widget, which is insufficient for the other 2 panes.
+    try{for(const f of findCharts())add(f)}catch(_){}
+    const rows=[];for(const f of a){
+      const symbol=await bst601ChartSymbol(f.c,f.owner);
+      // Some Bubinga chart facades expose no symbol(), although the visible frame title is exact.
+      // Keep that local evidence so ASIA/LATAM/BIN IDX studies can target their own chart.
+      let localName='';try{localName=String(bstChartName661(f.c)||bstLocalName661()||'')}catch(_){}
+      rows.push({...f,symbol,localName});
+    }
+    // Put one facade per distinct symbol first, then unknown/alternate facades.
+    const out=[],sym=new Set();for(const f of rows){if(f.symbol&&!sym.has(f.symbol)){sym.add(f.symbol);out.push(f);}}
+    for(const f of rows)if(!out.includes(f))out.push(f);
+    return out;
+  }
+  document.addEventListener('bst-native-request-204',async()=>{
+    try{
+      // On mobile Bubinga, content scripts run in several nested documents.
+      // Only the frame that owns the chart root / large canvas should perform
+      // the broad createStudy discovery. This prevents non-chart frames from
+      // racing the real chart frame and returning misleading failures.
+      if(window.top!==window){
+        let roots=0,largeCanvases=0;
+        try{roots=[...document.querySelectorAll('.tv-lightweight-charts')].filter(e=>{const r=e.getBoundingClientRect(),cs=getComputedStyle(e);return r.width>120&&r.height>100&&cs.display!=='none'&&cs.visibility!=='hidden'&&Number(cs.opacity||1)>.05}).length}catch(_){}
+        try{largeCanvases=[...document.querySelectorAll('canvas')].filter(c=>c.width>300&&c.height>300&&c.getBoundingClientRect().width>120&&c.getBoundingClientRect().height>100).length}catch(_){}
+        if(!roots&&!largeCanvases){send({ok:false,reason:'NO_CHART_SURFACE',frameSurface:{roots,largeCanvases}});return;}
+      }
+      let charts=await bst601StudyCandidates();
+      if(!charts.length){send({ok:false,reason:'NO_CHART_API'});return;}
+      const rawAction=String(document.documentElement.getAttribute('data-bst-native-action-203')||'all');
+      const rawLower=rawAction.toLowerCase();
+      const removing=rawLower.startsWith('remove-');
+      const forced=rawLower.startsWith('force-');
+      const action0=removing?rawLower.slice(7):(forced?rawLower.slice(6):rawLower);
+      const action=['ma','bb','rsi','stoch'].includes(action0)?action0:'all';
+      const target=String(document.documentElement.getAttribute('data-bst-native-target-664')||'').trim();
+      if(target){
+        let matched=charts.filter(f=>bst664SymbolMatch(f.symbol,target));
+        let matchHow='SYMBOL';
+        if(!matched.length){
+          // Synthetic instruments often expose a chart facade with no symbol().
+          // The host frame may nevertheless prove the active tab and exactly one
+          // visible chart root. In that case, a single local study facade is safe.
+          matched=charts.filter(f=>bst664SymbolMatch(f.localName||bstChartName661(f.c)||bstLocalName661(),target));
+          matchHow='VISIBLE_FRAME_NAME';
+        }
+        if(!matched.length){
+          let hv={};try{hv=JSON.parse(document.documentElement.getAttribute('data-bst-native-host-verification-664')||'{}')}catch(_){}
+          const localRootCount=[...document.querySelectorAll('.tv-lightweight-charts')].filter(e=>{const r=e.getBoundingClientRect(),cs=getComputedStyle(e);return r.width>120&&r.height>100&&cs.display!=='none'&&cs.visibility!=='hidden'&&Number(cs.opacity||1)>.05}).length;
+          const verified=hv?.verified===true&&Number(hv.rootCount)===1&&bst664SymbolMatch(hv.activeTab||target,target)&&localRootCount===1;
+          if(verified&&charts.length===1){matched=charts.slice(0,1);matchHow='HOST_ACTIVE_TAB_SINGLE_CHART';}
+        }
+        if(!matched.length){send({ok:false,reason:'TARGET_NOT_FOUND',target,matchHow,symbols:charts.map(f=>String(f.symbol||f.localName||'')).filter(Boolean).slice(0,8)});return;}
+        charts=matched.slice(0,1);
+      }
+      if(removing){
+        let removed=0,remaining=0;const doneSymbols=new Set(),success=[];
+        for(const f of charts){
+          try{
+            if(f.symbol&&doneSymbols.has(f.symbol))continue;
+            let rem=0;
+            if(action==='all'){
+              for(const g of ['ma','bb','rsi','stoch'])removed+=await removeKinds(f.c,g);
+              rem=await countKinds666(f.c,'all');
+            }else{removed+=await removeKinds(f.c,action);rem=await countKinds666(f.c,action);}
+            // v669 lower-chart OFF is allowed to be aggressive: if a matched
+            // lower symbol still keeps EMA/BB because TradingView exposed opaque
+            // study ids, clear studies on THIS matched chart only. The top chart
+            // is protected by the target-symbol filter above.
+            if(target&&rem>0&&(action==='ma'||action==='bb')&&typeof f.c.removeAllStudies==='function'){
+              try{await Promise.resolve(f.c.removeAllStudies());await new Promise(r=>setTimeout(r,80));rem=await countKinds666(f.c,action);}catch(_){}
+            }
+            remaining+=Number(rem||0);
+            if(f.symbol)doneSymbols.add(f.symbol);
+            success.push({label:String(f.label||''),symbol:String(f.symbol||''),remaining:Number(rem||0)});
+            if(target&&success.length>=1)break;
+          }catch(_){}
+        }
+        send({ok:success.length>0&&remaining===0,removed,remaining,remove:true,action,target,chartsApplied:success.length,symbols:success.map(x=>x.symbol),success});return;
+      }
+      const failures=[],success=[],doneSymbols=new Set();
+      for(const f of charts){
+        try{
+          if(f.symbol&&doneSymbols.has(f.symbol))continue;
+          let beforePaneCount=NaN;
+          if((action==='rsi'||action==='stoch')&&typeof f.c.getPanes==='function'){
+            try{const pp=await Promise.resolve(f.c.getPanes()||[]);beforePaneCount=Array.isArray(pp)?pp.length:NaN}catch(_){}
+          }
+          const result=await preset(f.c,rawAction);
+          const expected=action==='ma'?2:action==='bb'?1:action==='rsi'?1:action==='stoch'?1:5;
+          const created=result.length===expected&&result.every(x=>x.ok);
+          if(!created){failures.push(String(f.symbol||f.label)+':CREATE');continue;}
+          const verify=await verifyCreated203(f.c,action,result,beforePaneCount,action==='rsi'?5600:4800);
+          if(!verify.ok){failures.push(String(f.symbol||f.label)+':'+verify.how);continue;}
+          if(action==='rsi'||action==='stoch'||action==='all'){
+            try{await new Promise(q=>setTimeout(q,220));await compactOscillatorPanes174(f.c)}catch(_){}
+          }
+          if(f.symbol)doneSymbols.add(f.symbol);
+          success.push({label:String(f.label||''),symbol:String(f.symbol||''),verified:verify.how,result});
+          lastVisibleChart209=f.c; lastVisibleOwner209=f.owner||null; lastVisibleLabel209=String(f.label||'VISIBLE-CHART');
+          lastStudyChart242=f.c; lastStudyOwner242=f.owner||null; lastStudyLabel242=String(f.label||'STUDY-CACHE');
+          if(target&&success.length>=1)break;
+          if(doneSymbols.size>=3)break;
+          if(!f.symbol&&success.length>=6)break;
+        }catch(e){failures.push(String(f.symbol||f.label)+':'+String(e&&e.message||e).slice(0,80));}
+      }
+      if(success.length){send({ok:true,label:success[0].label,result:success[0].result,verified:success[0].verified,fast:true,multi:!target,chartsApplied:success.length,target,symbols:[...doneSymbols],success:success.map(x=>({label:x.label,symbol:x.symbol,verified:x.verified})),failures:failures.slice(-8)});return;}
+      send({ok:false,reason:'CREATE_OR_VERIFY_FAILED',target,charts:charts.length,failures:failures.slice(-8),labels:charts.slice(0,8).map(x=>String(x.symbol||x.label))});
+    }catch(e){send({ok:false,reason:'ERROR',error:String(e&&e.message||e)});}
+  });
+
+  document.addEventListener('bst-native-study-dedupe-409',async()=>{
+    try{let charts=findChartsQuick242();if(!charts.length)charts=findCharts();let removed=0;for(const f of charts.slice(0,3))removed+=await dedupeStudies409(f.c);document.documentElement.setAttribute('data-bst-study-dedupe-409',JSON.stringify({at:Date.now(),removed,charts:charts.length}));}catch(_){}
+  });
+
+  async function handleNativeSignals209(){
+    const done=(obj)=>{try{document.documentElement.setAttribute('data-bst-native-signal-result-185',JSON.stringify(obj));document.dispatchEvent(new Event('bst-native-signal-result-185'));}catch(_){} };
+    try{
+      let signals=[];
+      try{signals=JSON.parse(document.documentElement.getAttribute('data-bst-native-signals-185')||'[]')}catch(_){}
+      // v2.10.217: use the unique-key count as the expected count. Even if a caller
+      // accidentally repeats one candle, the bridge must not create a duplicate or
+      // report a false partial failure.
+      const expectedSignals217=(()=>{const m=new Map();for(const s of (Array.isArray(signals)?signals:[])){const k=signalKey217(s);const prev=m.get(k);if(!prev||s?.current)m.set(k,s);}const u=[...m.values()];const c=[...u].reverse().find(s=>s?.current===true||String(s?.result||'').toUpperCase()==='PENDING')||null;return Math.min(10,u.filter(s=>!(s?.current===true||String(s?.result||'').toUpperCase()==='PENDING')).length)+(c?1:0);})();
+      const candidates=[],seen=new Set();
+      const add=(c,label)=>{try{if(!c||seen.has(c))return;if(typeof c.createShape!=='function'&&typeof c.createMultipointShape!=='function'&&typeof c.createExecutionShape!=='function'&&typeof c.createAnchoredShape!=='function')return;seen.add(c);candidates.push({c,label:String(label||'DRAW')});}catch(_){} };
+
+      add(activeSignalChart217,'ACTIVE-SIGNAL');
+      add(lastVisibleChart209,lastVisibleLabel209||'LAST-VISIBLE');
+      try{if(lastVisibleOwner209&&typeof lastVisibleOwner209.activeChart==='function')add(lastVisibleOwner209.activeChart(),(lastVisibleLabel209||'LAST')+'.owner.activeChart()')}catch(_){}
+      try{if(lastVisibleOwner209&&typeof lastVisibleOwner209.chart==='function')add(lastVisibleOwner209.chart(),(lastVisibleLabel209||'LAST')+'.owner.chart()')}catch(_){}
+      for(const f of findFocusedDrawingCharts282(false))add(f.c,'FOCUS:'+f.label);
+      // Global discovery is fallback-only. This keeps the successful fast path
+      // cheap after the first drawing-capable facade has been found.
+      if(!candidates.length){
+        for(const f of findDrawingCharts186())add(f.c,'DRAW:'+f.label);
+        if(!candidates.length)for(const f of findCharts())add(f.c,'STUDY:'+f.label);
+      }
+
+      if(!candidates.length){done({ok:false,reason:'NO_DRAW_API'});return;}
+      // SIGNAL OFF: clear BST primitives from all discovered facades.
+      if(!signals.length){for(const f of candidates){try{await clearSignalShapes185(f.c)}catch(_){}}done({ok:true,count:0,entities:0,expected:0,label:'CLEAR',preferred:true,currentVisible:false});return;}
+      const ranked=await rankCandidates214(candidates,signals), failures=[];
+      let currentFallback=null;
+      for(const f of ranked){
+        try{
+          const curT312=canonSec214(([...signals].reverse().find(x=>x?.current===true||String(x?.result||'').toUpperCase()==='PENDING')||{}).t);
+          await cleanupSignalOrphans312(f.c,curT312);
+          const r=await syncSignalShapes185(f.c,signals);
+          if(r.rendered===expectedSignals217){
+            if(activeSignalChart217&&activeSignalChart217!==f.c){try{await clearSignalShapes185(activeSignalChart217)}catch(_){}}
+            activeSignalChart217=f.c;
+            lastVisibleChart209=f.c;lastVisibleLabel209=String(f.label||lastVisibleLabel209||'SIGNAL-CHART');
+            try{await cleanupSignalOrphans312(f.c,curT312)}catch(_){}
+            done({ok:true,count:r.rendered,entities:r.entities,expected:expectedSignals217,label:f.label,preferred:true,currentVisible:r.currentVisible,methods:r.methods.slice(-6),shift:r.shift,range:r.range,score:f.score,symbol:f.diag?.symbol||'',resolution:f.diag?.resolution||''});
+            return;
+          }
+          if(r.currentVisible&&!currentFallback)currentFallback={f,r};
+          if(r.entities){try{await clearSignalShapes185(f.c)}catch(_){} }
+          failures.push(f.label+':PARTIAL '+r.rendered+'/'+expectedSignals217+' E'+r.entities);
+        }catch(e){failures.push(f.label+':'+String(e&&e.message||e).slice(0,100));}
+      }
+      // Last resort remains TradingView-native: if historical drawings are not
+      // supported but the current anchored forecast is supported, keep that one
+      // visible instead of falling back to a browser-fixed badge.
+      if(currentFallback){
+        try{
+          const f=currentFallback.f;const curT312=canonSec214(([...signals].reverse().find(x=>x?.current===true||String(x?.result||'').toUpperCase()==='PENDING')||{}).t);await cleanupSignalOrphans312(f.c,curT312);const r=await syncSignalShapes185(f.c,signals);
+          if(r.currentVisible){
+            if(activeSignalChart217&&activeSignalChart217!==f.c){try{await clearSignalShapes185(activeSignalChart217)}catch(_){}}
+            activeSignalChart217=f.c;
+            lastVisibleChart209=f.c;lastVisibleLabel209=String(f.label||lastVisibleLabel209||'SIGNAL-CHART');
+            try{await cleanupSignalOrphans312(f.c,curT312)}catch(_){}
+            done({ok:true,count:r.rendered,entities:r.entities,expected:expectedSignals217,label:f.label,preferred:true,currentVisible:true,currentOnly:true,methods:r.methods.slice(-6),shift:r.shift,range:r.range,score:f.score,symbol:f.diag?.symbol||'',resolution:f.diag?.resolution||'',failures:failures.slice(-5)});
+            return;
+          }
+        }catch(_){}
+      }
+      done({ok:false,reason:'NATIVE_SIGNAL_FAILED',charts:ranked.length,failures:failures.slice(-8),labels:ranked.slice(0,5).map(x=>x.label+':'+x.score)});
+    }catch(e){done({ok:false,reason:'ERROR',error:String(e&&e.message||e)});}
+  }
+  document.addEventListener('bst-native-signal-request-185',handleNativeSignals209);
+
+  async function handleNativeSr308(){
+    const done=(obj)=>{try{document.documentElement.setAttribute('data-bst-native-sr-result-308',JSON.stringify(obj));document.dispatchEvent(new Event('bst-native-sr-result-308'));}catch(_){} };
+    try{
+      let levels=[];try{levels=JSON.parse(document.documentElement.getAttribute('data-bst-native-sr-308')||'[]')}catch(_){}
+      const desired=(Array.isArray(levels)?levels:[]).filter(z=>/^[RS]$/.test(String(z?.type||'').toUpperCase())&&Number.isFinite(Number(z?.price)));
+      let candidates=[],seen=new Set();
+      const add=(c,label)=>{try{if(!c||seen.has(c))return;if(typeof c.createShape!=='function'&&typeof c.createMultipointShape!=='function')return;seen.add(c);candidates.push({c,label:String(label||'DRAW')});}catch(_){} };
+      add(activeSrChart308,'ACTIVE-SR');add(activeSignalChart217,'ACTIVE-SIGNAL');add(lastVisibleChart209,lastVisibleLabel209||'LAST-VISIBLE');
+      for(const f of findFocusedDrawingCharts282(false))add(f.c,'FOCUS:'+f.label);
+      if(!candidates.length){for(const f of findDrawingCharts186())add(f.c,'DRAW:'+f.label);if(!candidates.length)for(const f of findCharts())add(f.c,'STUDY:'+f.label);}
+      if(!candidates.length){done({ok:false,reason:'NO_DRAW_API'});return;}
+      const target664=String(document.documentElement.getAttribute('data-bst-native-sr-target-664')||'').trim();
+      if(target664){
+        const filt=[];for(const f of candidates){try{const sym=await bst601ChartSymbol(f.c);if(bst664SymbolMatch(sym,target664))filt.push({...f,symbol:sym});}catch(_){}}
+        if(!filt.length){done({ok:false,reason:'TARGET_NOT_FOUND',target:target664});return;}candidates=filt;
+      }
+      if(!desired.length){for(const f of candidates){try{await clearSrShapes308(f.c)}catch(_){}}done({ok:true,count:0,entities:0,label:'CLEAR'});return;}
+      // Prefer the same chart already proven for native arrows/studies.
+      const ranked=await rankCandidates214(candidates,[]),failures=[];
+      for(const f of ranked){
+        try{await cleanupSrOrphans312(f.c,desired);const r=await syncSrShapes308(f.c,desired);if(r.rendered>=desired.length){if(activeSrChart308&&activeSrChart308!==f.c){try{await clearSrShapes308(activeSrChart308)}catch(_){}}activeSrChart308=f.c;lastVisibleChart209=f.c;lastVisibleLabel209=String(f.label||lastVisibleLabel209||'SR-CHART');try{await cleanupSrOrphans312(f.c,desired)}catch(_){}done({ok:true,count:r.rendered,entities:r.entities,label:f.label,methods:r.methods.slice(-4),score:f.score});return;}if(r.entities){try{await clearSrShapes308(f.c)}catch(_){}}failures.push(f.label+':PARTIAL '+r.rendered+'/'+desired.length);}catch(e){failures.push(f.label+':'+String(e&&e.message||e).slice(0,100));}
+      }
+      done({ok:false,reason:'NATIVE_SR_FAILED',charts:ranked.length,failures:failures.slice(-6)});
+    }catch(e){done({ok:false,reason:'ERROR',error:String(e&&e.message||e).slice(0,160)});}
+  }
+  document.addEventListener('bst-native-sr-request-308',handleNativeSr308);
+
+  async function handleNativeTrend316(){
+    const done=(obj)=>{try{document.documentElement.setAttribute('data-bst-native-trend-result-316',JSON.stringify(obj));document.dispatchEvent(new Event('bst-native-trend-result-316'));}catch(_){} };
+    try{
+      let lines=[];try{lines=JSON.parse(document.documentElement.getAttribute('data-bst-native-trend-316')||'[]')}catch(_){}
+      const desired=(Array.isArray(lines)?lines:[]).filter(z=>/^(5m|15m)$/.test(String(z?.tf||''))&&/^(UP|DOWN)$/.test(String(z?.dir||'').toUpperCase()));
+      const candidates=[],seen=new Set();const add=(c,label)=>{try{if(!c||seen.has(c)||typeof c.createMultipointShape!=='function')return;seen.add(c);candidates.push({c,label:String(label||'DRAW')});}catch(_){}};
+      add(activeTrendChart316,'ACTIVE-TREND');add(activeSrChart308,'ACTIVE-SR');add(activeSignalChart217,'ACTIVE-SIGNAL');add(lastVisibleChart209,lastVisibleLabel209||'LAST-VISIBLE');
+      for(const f of findFocusedDrawingCharts282(false))add(f.c,'FOCUS:'+f.label);
+      if(!candidates.length){for(const f of findDrawingCharts186())add(f.c,'DRAW:'+f.label);if(!candidates.length)for(const f of findCharts())add(f.c,'STUDY:'+f.label);}
+      if(!candidates.length){done({ok:false,reason:'NO_DRAW_API'});return;}
+      if(!desired.length){for(const f of candidates){try{await clearTrendShapes316(f.c);await cleanupTrendOrphans316(f.c)}catch(_){}}done({ok:true,count:0,entities:0,label:'CLEAR'});return;}
+      const ranked=await rankCandidates214(candidates,[]),failures=[];
+      for(const f of ranked){try{await cleanupTrendOrphans316(f.c);const r=await syncTrendShapes316(f.c,desired);if(r.rendered>=desired.length){if(activeTrendChart316&&activeTrendChart316!==f.c){try{await clearTrendShapes316(activeTrendChart316)}catch(_){}}activeTrendChart316=f.c;lastVisibleChart209=f.c;lastVisibleLabel209=String(f.label||lastVisibleLabel209||'TREND-CHART');try{await cleanupTrendOrphans316(f.c)}catch(_){}done({ok:true,count:r.rendered,entities:r.entities,label:f.label,methods:r.methods.slice(-4),score:f.score});return;}if(r.entities){try{await clearTrendShapes316(f.c)}catch(_){}}failures.push(f.label+':PARTIAL '+r.rendered+'/'+desired.length);}catch(e){failures.push(f.label+':'+String(e&&e.message||e).slice(0,100));}}
+      done({ok:false,reason:'NATIVE_TREND_FAILED',charts:ranked.length,failures:failures.slice(-6)});
+    }catch(e){done({ok:false,reason:'ERROR',error:String(e&&e.message||e).slice(0,160)});}
+  }
+  document.addEventListener('bst-native-trend-request-316',handleNativeTrend316);
+
+  async function handleNativeSmc317(){
+    const done=(obj)=>{try{document.documentElement.setAttribute('data-bst-native-smc-result-317',JSON.stringify(obj));document.dispatchEvent(new Event('bst-native-smc-result-317'));}catch(_){} };
+    try{
+      let items=[];try{items=JSON.parse(document.documentElement.getAttribute('data-bst-native-smc-317')||'[]')}catch(_){}
+      const desired=(Array.isArray(items)?items:[]).filter(z=>z&&String(z.key||'')&&/^(STRUCT|FVG|OB|LIQ|SWEEP)$/.test(String(z.kind||'').toUpperCase())).slice(-14);
+      const candidates=[],seen=new Set();const add=(c,label)=>{try{if(!c||seen.has(c)||(typeof c.createShape!=='function'&&typeof c.createMultipointShape!=='function'))return;seen.add(c);candidates.push({c,label:String(label||'DRAW')});}catch(_){}};
+      add(activeSmcChart317,'ACTIVE-SMC');add(activeTrendChart316,'ACTIVE-TREND');add(activeSrChart308,'ACTIVE-SR');add(activeSignalChart217,'ACTIVE-SIGNAL');add(lastVisibleChart209,lastVisibleLabel209||'LAST-VISIBLE');
+      for(const f of findFocusedDrawingCharts282(false))add(f.c,'FOCUS:'+f.label);
+      if(!candidates.length){for(const f of findDrawingCharts186())add(f.c,'DRAW:'+f.label);if(!candidates.length)for(const f of findCharts())add(f.c,'STUDY:'+f.label);}
+      if(!candidates.length){done({ok:false,reason:'NO_DRAW_API'});return;}
+      if(!desired.length){for(const f of candidates){try{await clearSmcShapes317(f.c)}catch(_){}}done({ok:true,count:0,entities:0,label:'CLEAR'});return;}
+      const ranked=await rankCandidates214(candidates,[]),failures=[];
+      for(const f of ranked){try{await cleanupSmcOrphans335(f.c);const r=await syncSmcShapes317(f.c,desired);if(r.rendered>=desired.length){if(activeSmcChart317&&activeSmcChart317!==f.c){try{await clearSmcShapes317(activeSmcChart317);await cleanupSmcOrphans335(activeSmcChart317)}catch(_){}}activeSmcChart317=f.c;lastVisibleChart209=f.c;lastVisibleLabel209=String(f.label||lastVisibleLabel209||'SMC-CHART');try{await cleanupSmcOrphans335(f.c)}catch(_){}done({ok:true,count:r.rendered,entities:r.entities,label:f.label,methods:r.methods.slice(-6),score:f.score});return;}if(r.entities){try{await clearSmcShapes317(f.c);await cleanupSmcOrphans335(f.c)}catch(_){}}failures.push(f.label+':PARTIAL '+r.rendered+'/'+desired.length);}catch(e){failures.push(f.label+':'+String(e&&e.message||e).slice(0,100));}}
+      done({ok:false,reason:'NATIVE_SMC_FAILED',charts:ranked.length,failures:failures.slice(-6)});
+    }catch(e){done({ok:false,reason:'ERROR',error:String(e&&e.message||e).slice(0,160)});}
+  }
+  document.addEventListener('bst-native-smc-request-317',handleNativeSmc317);
+
+  // v2.10.335: atomic cleanup used on symbol switches. This prevents SMC/SR/trend
+  // drawings from the previous instrument from remaining on the next chart.
+  async function handleManagedVisualClear335(){
+    const done=(obj)=>{try{document.documentElement.setAttribute('data-bst-native-managed-clear-result-335',JSON.stringify(obj));document.dispatchEvent(new Event('bst-native-managed-clear-result-335'));}catch(_){} };
+    try{
+      const candidates=[],seen=new Set();
+      const add=(c,label)=>{try{if(!c||seen.has(c))return;seen.add(c);candidates.push({c,label:String(label||'DRAW')});}catch(_){} };
+      add(activeSmcChart317,'ACTIVE-SMC');add(activeTrendChart316,'ACTIVE-TREND');add(activeSrChart308,'ACTIVE-SR');add(activeSignalChart217,'ACTIVE-SIGNAL');add(lastVisibleChart209,lastVisibleLabel209||'LAST-VISIBLE');
+      for(const f of findFocusedDrawingCharts282(false))add(f.c,'FOCUS:'+f.label);
+      for(const f of findDrawingCharts186())add(f.c,'DRAW:'+f.label);
+      let cleared=0;
+      for(const f of candidates){
+        try{await clearSmcShapes317(f.c);cleared+=await cleanupSmcOrphans335(f.c);}catch(_){}
+        try{await clearSrShapes308(f.c);await cleanupSrOrphans312(f.c,[]);}catch(_){}
+        try{await clearTrendShapes316(f.c);await cleanupTrendOrphans316(f.c);}catch(_){}
+        try{await clearSignalShapes185(f.c);await cleanupSignalOrphans312(f.c,0);}catch(_){}
+      }
+      // v409: a symbol switch can replace TradingView's chart facade. Never keep
+      // drawing into the old facade; force fresh discovery on the next signal sync.
+      activeSignalChart217=null;activeSrChart308=null;activeTrendChart316=null;activeSmcChart317=null;
+      lastVisibleChart209=null;lastVisibleOwner209=null;lastVisibleLabel209='';focusedDrawingCache282=[];focusedDrawingAt282=0;
+      done({ok:true,charts:candidates.length,orphans:cleared});
+    }catch(e){done({ok:false,reason:'ERROR',error:String(e&&e.message||e).slice(0,160)});}
+  }
+  document.addEventListener('bst-native-managed-clear-335',handleManagedVisualClear335);
+
+
+  // v2.10.351 NO-SCROLL ASSET STORE BRIDGE.
+  // Read Bubinga/React asset data in the PAGE world and try the app's own
+  // selection callback. This never types into the search field and never
+  // scrolls the asset list.
+  const bst351Norm=s=>{
+    const t=String(s||'').normalize('NFKC').replace(/\s+/g,' ').trim().toUpperCase().replace(/\s*\/\s*/g,'/').replace(/\s*\(OTC\)\s*$/i,' OTC');
+    if(t==='LATMAN'||t==='LATAM')return 'LATAM';
+    if(t==='BIX'||t==='BINIDX'||t==='BIN IDX')return 'BIN IDX';
+    const m=t.match(/^([A-Z]{3})[ \/_-]?([A-Z]{3})( OTC)?$/);
+    return m?m[1]+'/'+m[2]+(m[3]?' OTC':''):t;
+  };
+  const bst351Id=v=>{const s=String(v??'').trim();return /^\d{1,7}$/.test(s)?s:'';};
+  function bst351AssetInfo(o){
+    try{
+      if(!o||typeof o!=='object')return null;
+      let id='';for(const k of ['assetId','asset_id','instrumentId','instrument_id','underlyingId','underlying_id','id']){try{id=bst351Id(o[k]);if(id)break;}catch(_){}}
+      let name='';for(const k of ['name','symbol','title','label','assetName','asset_name','ticker','displayName','display_name']){try{const v=o[k];if(typeof v==='string'&&/[A-Za-z]/.test(v)){name=bst351Norm(v);if(name.length>=2&&name.length<=80)break;name='';}}catch(_){}}
+      if(!id||!name)return null;
+      if(/^(?:BUY|SELL|WAIT|DEMO|AUTO|PRO|BUBINGA|SIGNAL TOOL|SCANNER)$/i.test(name))return null;
+      return {assetId:id,name,obj:o};
+    }catch(_){return null;}
+  }
+  function bst351ReactRoots(){
+    const roots=[],seen=new Set();
+    const add=(v,label)=>{try{if(!v||(typeof v!=='object'&&typeof v!=='function')||seen.has(v))return;seen.add(v);roots.push({v,label});}catch(_){}};
+    try{
+      let n=0;for(const el of document.querySelectorAll('body *')){if(++n>4200)break;let ks=[];try{ks=Object.keys(el)}catch(_){};for(const k of ks){if(/^__react(?:Props|Fiber|Container)/.test(k))add(el[k],'DOM:'+k);}}
+    }catch(_){}
+    try{
+      const hot=/store|redux|asset|instrument|terminal|trading|market|app|root|state/i;let n=0;
+      for(const k of Object.getOwnPropertyNames(window)){if(++n>2200)break;if(!hot.test(k))continue;let v;try{v=window[k]}catch(_){continue}add(v,'WIN:'+k);}
+    }catch(_){}
+    return roots;
+  }
+  function bst351Scan(targetId='',targetName=''){
+    const wantId=bst351Id(targetId),wantName=bst351Norm(targetName);const catalog=new Map(),callbacks=[];let targetObj=null;
+    const visited=new Set(),queue=bst351ReactRoots().map(x=>({v:x.v,parent:null,key:x.label,d:0}));let scanned=0;
+    const cbRx=/^(?:(?:on|handle)?(?:select|change|choose|set)(?:Asset|Instrument|Symbol)|(?:asset|instrument|symbol)(?:Select|Change|Changed|Selected))$/i;
+    while(queue.length&&scanned<12000){
+      const q=queue.shift(),v=q.v;if(!v||(typeof v!=='object'&&typeof v!=='function')||visited.has(v)||q.d>6)continue;visited.add(v);scanned++;
+      const ai=bst351AssetInfo(v);const isTargetObj=!!(ai&&(wantId?ai.assetId===wantId&&(!wantName||ai.name===wantName):wantName&&ai.name===wantName));if(ai){catalog.set(ai.assetId,{assetId:ai.assetId,name:ai.name});if(isTargetObj&&!targetObj)targetObj=v;}
+      let keys=[];try{keys=Object.keys(v).slice(0,140)}catch(_){}
+      for(const k of keys){let z;try{z=v[k]}catch(_){continue}
+        if(typeof z==='function'&&cbRx.test(k))callbacks.push({fn:z,ctx:v,key:k,parent:q.parent,near:isTargetObj});
+        if(z&&(typeof z==='object'||typeof z==='function')){
+          if(Array.isArray(z)){
+            let hasTarget=false;for(const item of z.slice(0,500)){const inf=bst351AssetInfo(item);if(inf){catalog.set(inf.assetId,{assetId:inf.assetId,name:inf.name});if(wantId?inf.assetId===wantId&&(!wantName||inf.name===wantName):wantName&&inf.name===wantName){targetObj=item;hasTarget=true;}}}
+            if(hasTarget){for(const kk of keys){let f;try{f=v[kk]}catch(_){continue}if(typeof f==='function'&&cbRx.test(kk))callbacks.unshift({fn:f,ctx:v,key:kk,parent:q.parent,near:true});}}
+          }
+          if(!['return','child','sibling','stateNode','ownerDocument','parentNode'].includes(k))queue.push({v:z,parent:v,key:k,d:q.d+1});
+        }
+      }
+    }
+    return {catalog:[...catalog.values()].slice(0,500),targetObj,callbacks,scanned};
+  }
+  function bst351VisibleRowDirect(id,name){
+    try{
+      const want=bst351Norm(name),aid=bst351Id(id);let bestLeaf=null,n=0;
+      for(const el of document.querySelectorAll('span,div,p,strong,b,label,button,li,a,[role="button"],[role="option"]')){
+        if(++n>30000)break;const r=el.getBoundingClientRect?.();if(!r||r.width<12||r.height<7||r.bottom<0||r.top>innerHeight)continue;
+        let text='';try{text=bst351Norm(el.innerText||el.textContent||'')}catch(_){};if(text!==want)continue;
+        const area=Math.max(1,r.width*r.height);if(!bestLeaf||area<bestLeaf.area)bestLeaf={el,area};
+      }
+      const leaf=bestLeaf?.el;if(!leaf)return {ok:false,reason:'VISIBLE_NAME_NOT_FOUND'};
+      const hs=[],seen=new Set();let x=leaf,depth=0;
+      while(x&&depth++<10){let keys=[];try{keys=Object.keys(x)}catch(_){}
+        for(const k of keys){let v;try{v=x[k]}catch(_){continue;}
+          if(/^__reactProps/.test(k)&&v&&typeof v==='object')for(const hn of ['onClick','onPointerUp','onMouseUp','onPointerDown','onMouseDown']){const fn=v[hn];if(typeof fn==='function'&&!seen.has(fn)){seen.add(fn);hs.push({fn,ctx:v,kind:hn,el:x,depth});}}
+          if(/^__reactFiber/.test(k)&&v&&typeof v==='object'){let f=v,fd=0;while(f&&fd++<10){const pr=f.memoizedProps||f.pendingProps;if(pr&&typeof pr==='object')for(const hn of ['onClick','onPointerUp','onMouseUp','onPointerDown','onMouseDown']){const fn=pr[hn];if(typeof fn==='function'&&!seen.has(fn)){seen.add(fn);hs.push({fn,ctx:pr,kind:hn,el:x,depth:depth+fd/10});}}f=f.return;}}
+        }x=x.parentElement;
+      }
+      if(!hs.length)return {ok:false,reason:'VISIBLE_REACT_HANDLER_NOT_FOUND'};
+      const score=h=>(h.kind==='onClick'?1000:/Up$/.test(h.kind)?700:350)-Number(h.depth||0)*10;
+      hs.sort((a,b)=>score(b)-score(a));
+      const fake=h=>({type:'click',target:leaf,currentTarget:h.el,nativeEvent:{type:'click',target:leaf},preventDefault(){},stopPropagation(){},stopImmediatePropagation(){},persist(){}});
+      for(const h of hs.slice(0,8)){try{h.fn.call(h.ctx,fake(h));return {ok:true,method:'VISIBLE_REACT_'+h.kind.toUpperCase()+'_389',handlers:hs.length};}catch(_){try{h.fn.call(h.ctx);return {ok:true,method:'VISIBLE_REACT_'+h.kind.toUpperCase()+'_NOARG_389',handlers:hs.length};}catch(__){}}}
+    }catch(_){}
+    return {ok:false,reason:'VISIBLE_REACT_CALL_FAILED'};
+  }
+  // v4.2.2: DOM fallback when the broker React asset selector is not exposed.
+  // It clicks *only* a matching symbol row inside a visible asset menu, never
+  // the chart, trade controls, order controls or an arbitrary currency label.
+  const bst422Visible=el=>{try{const r=el.getBoundingClientRect();return r.width>=8&&r.height>=8&&r.bottom>0&&r.top<(window.innerHeight||800)&&r.right>0;}catch(_){return false;}};
+  function bst422MenuSwitch(id,name){
+    const aid=bst351Id(id),want=bst351Norm(name);
+    if(!/^(?:GBP\/JPY|USD\/JPY|EUR\/USD|EUR\/JPY|AUD\/JPY|LATAM|BIN IDX|ASIA)$/.test(want))return {ok:false,reason:'SYMBOL_NOT_ALLOWED'};
+    const contexts=[];
+    try{for(const el of document.querySelectorAll('[role="listbox"],[role="menu"],[role="dialog"],[data-testid*="asset-menu"],[data-testid*="instrument-menu"],[class*="asset-list"],[class*="instrument-list"],[class*="asset-menu"],[class*="asset-dropdown"],[class*="pair-list"]')){
+      if(bst422Visible(el)&&!contexts.includes(el))contexts.push(el);
+      if(contexts.length>=35)break;
+    }}catch(_){}
+    let matches=0;const matchedRows=new Set();let candidate=null;
+    for(const menu of contexts){
+      let nodes=[];try{nodes=menu.querySelectorAll('button,[role="option"],[role="menuitem"],li,[data-asset-id],[data-instrument-id],span,strong,b,label')||[];}catch(_){}
+      for(const leaf of Array.from(nodes).slice(0,1000)){
+        if(!bst422Visible(leaf))continue;
+        let txt='';try{txt=bst351Norm(leaf.getAttribute?.('data-symbol')||leaf.getAttribute?.('aria-label')||leaf.innerText||leaf.textContent||'');}catch(_){}
+        if(txt!==want)continue;
+        const row=leaf.closest?.('button,[role="option"],[role="menuitem"],li,[data-asset-id],[data-instrument-id]')||leaf;
+        if(!bst422Visible(row)||!menu.contains(row))continue;
+        let rowId='';for(const node of [row,leaf])for(const k of ['data-asset-id','data-assetid','data-instrument-id','data-symbol-id']){
+          const n=bst351Id(node.getAttribute?.(k));if(n){rowId=n;break;}
+        }
+        if(aid&&rowId&&rowId!==aid)continue;
+        if(matchedRows.has(row))continue;matchedRows.add(row);
+        const rowLabel=bst351Norm(row.getAttribute?.('data-symbol')||row.getAttribute?.('aria-label')||'');
+        if(rowLabel&&rowLabel!==want)continue;
+        matches++;
+        // A broker menu may render the same leaf twice. Only click when the
+        // match is unique; a second same-named OTC row is unsafe.
+        if(matches>1)return {ok:false,reason:'AMBIGUOUS_MENU_ROWS'};
+        // Save the candidate and complete the scan before clicking.
+        candidate=row;
+      }
+    }
+    const hit=candidate;
+    if(matches!==1||!hit)return {ok:false,reason:contexts.length?'MENU_TARGET_NOT_FOUND':'ASSET_MENU_NOT_VISIBLE'};
+    try{hit.click();return {ok:true,method:'VISIBLE_ASSET_MENU_422',requestedName:want};}
+    catch(e){return {ok:false,reason:'MENU_CLICK_FAILED',detail:String(e?.message||e).slice(0,80)}}
+  }
+  async function bst422TryMenu(id,name){
+    let attempt=bst422MenuSwitch(id,name);if(attempt.ok||attempt.reason==='AMBIGUOUS_MENU_ROWS')return attempt;
+    // Find only a *known asset-selector control* in the upper broker toolbar.
+    // Generic buttons, chart cells and green/red trading buttons are excluded.
+    let opener=null;
+    if(attempt.reason==='ASSET_MENU_NOT_VISIBLE')try{for(const el of document.querySelectorAll('[data-testid*="asset-select"],[data-testid*="asset-switch"],[data-testid*="instrument-select"],[aria-label*="銘柄"],[aria-label*="通貨"],[aria-label*="Select asset"],[aria-label*="Select instrument"],[class*="asset-selector"],[class*="asset-switcher"],[class*="instrument-selector"]')){
+      if(!bst422Visible(el))continue;const r=el.getBoundingClientRect();if(r.top>Math.min(230,(window.innerHeight||800)*.28))continue;
+      const role=String(el.getAttribute?.('role')||'');
+      if(el.tagName==='BUTTON'||role==='button'||typeof el.click==='function'){opener=el;break;}
+    }}catch(_){}
+    if(attempt.reason==='ASSET_MENU_NOT_VISIBLE'){
+      if(!opener)return attempt;
+      try{opener.click();}catch(_){return attempt;}
+      await new Promise(resolve=>setTimeout(resolve,250));
+    }
+    attempt=bst422MenuSwitch(id,name);if(attempt.ok||attempt.reason==='AMBIGUOUS_MENU_ROWS')return attempt;
+    // Asset menus with long lists often require typing the exact currency.
+    // Search ONLY inside a visible broker asset list/dialog; never a generic
+    // page-wide textbox or a numeric trade-amount input.
+    let search=null;
+    try{for(const menu of document.querySelectorAll('[role="listbox"],[role="dialog"],[class*="asset-list"],[class*="asset-menu"],[class*="instrument-list"],[class*="asset-dropdown"]')){
+      if(!bst422Visible(menu))continue;
+      for(const input of menu.querySelectorAll('input[type="search"],input[type="text"]')){
+        if(!bst422Visible(input))continue;
+        const ph=String(input.placeholder||input.getAttribute?.('aria-label')||'');
+        if(/search|find|asset|symbol|instrument|currency|検索|銘柄|通貨/i.test(ph)) {search=input;break;}
+      }if(search)break;
+    }}catch(_){}
+    if(!search)return attempt;
+    try{
+      const proto=Object.getPrototypeOf(search),setter=Object.getOwnPropertyDescriptor(proto,'value')?.set;
+      if(setter)setter.call(search,name);else search.value=name;
+      search.dispatchEvent(new Event('input',{bubbles:true}));
+      await new Promise(resolve=>setTimeout(resolve,300));
+      attempt=bst422MenuSwitch(id,name);
+    }catch(_){return {ok:false,reason:'ASSET_SEARCH_UNAVAILABLE'}}
+    return attempt;
+  }
+  const bst351DirectCache566=new Map();
+  async function bst351DirectSwitch(id,name){
+    try{
+      const aid=bst351Id(id),nm=bst351Norm(name),ck=aid||nm;
+      // v566: once Bubinga's real internal selector has been found for an asset,
+      // reuse that exact callback/object. This avoids rescanning the whole React
+      // tree on every 1-minute cross-currency switch.
+      const cached=ck?bst351DirectCache566.get(ck):null;
+      if(cached&&cached.fn&&cached.targetObj){
+        try{
+          cached.fn.call(cached.ctx,cached.targetObj);
+          cached.at=Date.now();
+          return {ok:true,method:'REACT_CACHE_566:'+String(cached.key||'SELECT'),cached:true,count:Number(cached.count||0),scanned:0};
+        }catch(_){try{bst351DirectCache566.delete(ck);}catch(__){}}
+      }
+      const menuVisible=bst422MenuSwitch(aid,nm);if(menuVisible.ok)return menuVisible;
+      const scan=bst351Scan(id,name);
+      if(!scan.targetObj){const menu=await bst422TryMenu(aid,nm);if(menu.ok)return {...menu,count:scan.catalog.length,scanned:scan.scanned};return {...menu,count:scan.catalog.length,scanned:scan.scanned,catalog:scan.catalog.slice(0,80),reason:menu.reason||'TARGET_OBJECT_NOT_FOUND'};}
+      const ordered=[...scan.callbacks].filter(c=>c.near).sort((a,b)=>(b.near?1:0)-(a.near?1:0));
+      for(const c of ordered.slice(0,16)){
+        try{
+          c.fn.call(c.ctx,scan.targetObj);
+          if(ck)bst351DirectCache566.set(ck,{fn:c.fn,ctx:c.ctx,targetObj:scan.targetObj,key:c.key,at:Date.now(),count:scan.catalog.length});
+          return {ok:true,method:'REACT:'+c.key,count:scan.catalog.length,scanned:scan.scanned,catalog:scan.catalog.slice(0,80)};
+        }catch(_){}
+      }
+      const row=bst351VisibleRowDirect(aid,nm);if(row.ok)return {...row,count:scan.catalog.length,scanned:scan.scanned,catalog:scan.catalog.slice(0,80)};
+      return {ok:false,reason:'NO_INTERNAL_SELECT_CALLBACK',count:scan.catalog.length,scanned:scan.scanned,catalog:scan.catalog.slice(0,80)};
+    }catch(e){return {ok:false,reason:'ERROR',error:String(e&&e.message||e).slice(0,180)};}
+  }
+  // Lightweight DOM fallback for non-React asset menus. Only accepts explicit
+  // numeric data attributes / option values paired with an actual ticker label.
+  function bst417VisibleCatalog(){
+    const result=new Map();let seen=0;
+    try{
+      const els=document.querySelectorAll('[data-asset-id],[data-assetid],[data-instrument-id],[data-symbol-id],select option[value]');
+      for(const el of els){if(++seen>1800)break;
+        let num='';for(const k of ['data-asset-id','data-assetid','data-instrument-id','data-symbol-id']){
+          num=bst351Id(el.getAttribute?.(k));if(num)break;
+        }
+        if(!num&&el.tagName==='OPTION')num=bst351Id(el.value);
+        if(!num)continue;
+        const text=bst351Norm(el.getAttribute?.('data-symbol')||el.getAttribute?.('aria-label')||el.textContent||'');
+        if(!/^(?:[A-Z]{3}\/?[A-Z]{3}(?:\s+OTC)?|BIN IDX|ASIA|LATAM|CRYPTO IDX)$/.test(text))continue;
+        result.set(num,{assetId:num,name:text});
+      }
+    }catch(_){}
+    return [...result.values()];
+  }
+  async function handleAssetDirect351(){
+    let requestId='';
+    const done=obj=>{try{document.documentElement.setAttribute('data-bst-native-asset-direct-result-351',JSON.stringify({...obj,requestId}));document.dispatchEvent(new Event('bst-native-asset-direct-result-351'));}catch(_){}};
+    try{let req={};try{req=JSON.parse(document.documentElement.getAttribute('data-bst-native-asset-direct-351')||'{}')}catch(_){};
+      requestId=String(req.requestId||'').slice(0,90);if(req.action==='CATALOG'){const x=bst351Scan(),rows=new Map(x.catalog.map(v=>[v.assetId,v]));for(const v of bst417VisibleCatalog())if(!rows.has(v.assetId))rows.set(v.assetId,v);done({ok:true,count:rows.size,scanned:x.scanned,catalog:[...rows.values()].slice(0,180),method:rows.size>x.catalog.length?'REACT_AND_DOM':'REACT'});return;}
+      // v4.3.2: selection belongs only to the isolated-world currency service.
+      // Preserve CATALOG and every chart feature; never invoke old guessed React
+      // callbacks or menu fallbacks through this legacy action endpoint.
+      if(req.action==='SWITCH'){done({ok:false,reason:'CURRENCY_SERVICE_REQUIRED',method:'NATIVE_ASSET_SWITCH_DISABLED'});return;}
+      done({ok:false,reason:'BAD_ACTION'});
+    }catch(e){done({ok:false,reason:'ERROR',error:String(e&&e.message||e).slice(0,180)});}
+  }
+  document.addEventListener('bst-native-asset-direct-request-351',handleAssetDirect351);
+
+
+  // v2.10.661 DISPLAY-ONLY FOLLOW.  This deliberately lives outside the
+  // v650 CH/order detector: no trade coordinates, frame reports or asset mapping
+  // are changed.  It only repositions ASIA/LATAM to the current 1-minute window.
+  let bstFollowBusy661=false,bstFollowAt661=0,bstFollowBroadAt661=0;
+  const bstCanon661=v=>{try{
+    if(v&&typeof v==='object'){for(const k of ['name','ticker','short_name','full_name','pro_name','description','symbol','id','assetId']){const n=bstCanon661(v[k]);if(n)return n;}return '';}
+    const t=String(v||'').toUpperCase().replace(/\s+/g,' ').trim();
+    const m=t.match(/\b(LATAM|ASIA|BIN\s*IDX)\b/);if(m)return m[1].replace(/\s+/g,' ');
+    // Recognize standard FX pairs printed in Bubinga's parent-frame ticker label.
+    const currencies='USD|EUR|GBP|JPY|AUD|NZD|CAD|CHF|SGD|HKD|CNH|SEK|NOK|MXN|ZAR';
+    const pair=t.match(new RegExp('(?:^|[^A-Z])('+currencies+')\\s*[/_-]\\s*('+currencies+')(?:\\s*\\(OTC\\))?(?=$|[\\s|:])'));
+    if(pair)return pair[1]+'/'+pair[2]+(/\(OTC\)/.test(t)?' (OTC)':'');
+    const compact=t.match(new RegExp('^('+currencies+')('+currencies+')$'));
+    if(compact)return compact[1]+'/'+compact[2];
+    const ids={'50':'LATAM','109':'BIN IDX','343':'ASIA'};if(ids[t])return ids[t];
+    const im=t.match(/(?:^|[^0-9])(50|109|343)(?:[^0-9]|$)/);return im?ids[im[1]]:'';
+  }catch(_){return '';}};
+  function bstLocalNameInDoc661(doc,scopeRect=null){try{
+    if(!doc?.querySelectorAll)return '';
+    const names=['LATAM','ASIA','BIN IDX'],best=new Map();let c=0;
+    const view=doc.defaultView||window,vw=Number(view.innerWidth)||1200,vh=Number(view.innerHeight)||900;
+    for(const el of doc.querySelectorAll('div,span,text,tspan,strong,b')){
+      if(++c>3400)break;
+      let t='';try{t=String(el.textContent||'').replace(/\s+/g,' ').trim().toUpperCase()}catch(_){}
+      if(!t||t.length>72)continue;
+      const lowerName=names.find(n=>n==='BIN IDX'?/\bBIN\s*IDX\b/.test(t):new RegExp('\\b'+n+'\\b').test(t));
+      const pairName=bstCanon661(t);
+      const name=lowerName||((pairName.includes('/')&&pairName.length<=15)?pairName:'');
+      if(!name)continue;
+      try{
+        const r=el.getBoundingClientRect(),st=view.getComputedStyle?.(el);
+        if(r.width<=3||r.height<=3||r.bottom<=0||r.right<=0||r.top>=vh||r.left>=vw||st?.display==='none'||st?.visibility==='hidden'||el.closest?.('[hidden],[aria-hidden="true"]'))continue;
+        let score=0;
+        if(scopeRect){
+          const dx=r.right<scopeRect.left?scopeRect.left-r.right:r.left>scopeRect.right?r.left-scopeRect.right:0;
+          const dy=r.bottom<scopeRect.top?scopeRect.top-r.bottom:r.top>scopeRect.bottom?r.top-scopeRect.bottom:0;
+          const maxDx=Math.max(130,Math.min(360,scopeRect.width*.55));
+          if(dx>maxDx||dy>(r.bottom<=scopeRect.top?260:120))continue;
+          // A chart title normally sits immediately above, or inside, its own iframe.
+          // Prefer horizontal overlap and the closest title to avoid sibling charts.
+          score=dx+dy*2+(r.bottom<=scopeRect.top?0:12);
+        }
+        const prior=best.get(name);if(!prior||score<prior.score)best.set(name,{score,name});
+      }catch(_){}
+    }
+    if(!best.size)return '';
+    const rows=[...best.values()].sort((a,b)=>a.score-b.score);
+    if(!scopeRect)return rows.length===1?rows[0].name:'';
+    if(rows[0].score>560)return '';
+    if(rows.length>1&&rows[1].score-rows[0].score<45)return '';
+    return rows[0].name;
+  }catch(_){return '';}}
+  function bstLocalName661(){try{
+    const local=bstLocalNameInDoc661(document,null);if(local)return local;
+    // Bubinga often paints the instrument header in the parent document while
+    // TradingView's canvas/API lives in a child iframe. Resolve the nearest
+    // visible ASIA/LATAM/BIN IDX title relative to that iframe rectangle.
+    let w=window;
+    for(let depth=0;depth<6;depth++){
+      let frame=null,parent=null;
+      try{frame=w.frameElement;parent=w.parent;if(!frame||!parent||parent===w)break;}catch(_){break;}
+      try{
+        const rect=frame.getBoundingClientRect(),near=bstLocalNameInDoc661(frame.ownerDocument,rect);
+        if(near)return near;
+        w=parent;
+      }catch(_){break;}
+    }
+  }catch(_){}return '';}
+  const bstChartName661=c=>{try{
+    for(const v of [c.symbol?.(),c.symbolExt?.(),c.symbolExt?.()?.name,c.symbolExt?.()?.ticker,c.symbolExt?.()?.description]){const n=bstCanon661(v);if(n)return n;}
+  }catch(_){}return bstLocalName661();};
+  function bstFindLocalCharts661(forceBroad=false){
+    const out=[],seen=new Set();
+    const add=(c,label)=>{try{if(!c||seen.has(c))return;if(typeof c.setVisibleRange!=='function'&&typeof c.scrollToRealTime!=='function')return;seen.add(c);out.push({c,label});}catch(_){}};
+    const probe=v=>{if(!v)return;try{if(typeof v.activeChart==='function')add(v.activeChart(),'activeChart()')}catch(_){}try{if(typeof v.chart==='function')add(v.chart(),'chart()')}catch(_){}add(v,'direct');
+      for(const sub of ['widget','chartWidget','api','chartApi']){let q;try{q=v[sub]}catch(_){q=null}if(!q)continue;try{if(typeof q.activeChart==='function')add(q.activeChart(),sub+'.activeChart()')}catch(_){}try{if(typeof q.chart==='function')add(q.chart(),sub+'.chart()')}catch(_){}add(q,sub);}};
+    for(const k of ['tradingViewApi','tvWidget','widget','chartWidget','tradingViewWidget','TradingViewWidget','TradingView','tv','chart']){try{probe(window[k])}catch(_){}}
+    if(!out.length&&forceBroad){let keys=[];try{keys=Object.getOwnPropertyNames(window).slice(0,1000)}catch(_){}for(const k of keys){let v;try{v=window[k]}catch(_){continue}if(!v)continue;probe(v);if(out.length>=5)break;}}
+    return out;
+  }
+  async function bstCompressPriceScale669(c,name){
+    const out={ok:false,method:'',before:null,after:null,reason:''};
+    try{
+      if(!(name==='ASIA'||name==='LATAM')){out.reason='NOT_LOWER';return out;}
+      if(typeof c.getPanes!=='function'){out.reason='NO_PANES';return out;}
+      let panes=await Promise.resolve(c.getPanes()||[]);panes=Array.isArray(panes)?panes:[];
+      const pane=panes[0];if(!pane){out.reason='NO_MAIN_PANE';return out;}
+      let ps=null;
+      try{ps=pane.getMainSourcePriceScale?.()||null;}catch(_){}
+      if(!ps){try{const a=await Promise.resolve(pane.getRightPriceScales?.()||[]);ps=(Array.isArray(a)?a:[]).find(x=>{try{return x?.hasMainSeries?.()===true}catch(_){return false}})||(Array.isArray(a)?a[0]:null);}catch(_){}}
+      if(!ps||typeof ps.getVisiblePriceRange!=='function'||typeof ps.setVisiblePriceRange!=='function'){out.reason='NO_PRICE_SCALE_API';return out;}
+      // Rebuild a fresh autoscale baseline first. This prevents repeated 18-second
+      // passes from expanding an already-expanded manual range indefinitely.
+      try{ps.setLocked?.(false);}catch(_){}
+      try{ps.setAutoScale?.(true);out.method+='AUTO>'; }catch(_){}
+      await new Promise(r=>setTimeout(r,180));
+      let vr=null;try{vr=await Promise.resolve(ps.getVisiblePriceRange())}catch(_){}
+      let lo=Number(vr?.from),hi=Number(vr?.to);if(!Number.isFinite(lo)||!Number.isFinite(hi)||hi<=lo){out.reason='NO_BASE_RANGE';return out;}
+      out.before={from:lo,to:hi};
+      const mid=(lo+hi)/2,span=hi-lo;
+      // v686: 3.20x visible price range keeps candles readable (~31% of natural
+      // autoscale height) instead of shrinking them to tiny bars at the bottom.
+      const target=span*3.20;const from=mid-target/2,to=mid+target/2;
+      try{ps.setAutoScale?.(false);}catch(_){}
+      ps.setVisiblePriceRange({from,to});out.method+='RANGE320';
+      await new Promise(r=>setTimeout(r,70));
+      let chk=null;try{chk=await Promise.resolve(ps.getVisiblePriceRange())}catch(_){}
+      let clo=Number(chk?.from),chi=Number(chk?.to);out.after=Number.isFinite(clo)&&Number.isFinite(chi)?{from:clo,to:chi}:{from,to};
+      // Some mobile TradingView builds auto-scale once more after a time-range move.
+      // Recheck after the repaint and reapply the manual range if it was lost.
+      await new Promise(r=>setTimeout(r,820));
+      let late=null;try{late=await Promise.resolve(ps.getVisiblePriceRange())}catch(_){}
+      const llo=Number(late?.from),lhi=Number(late?.to);
+      if(Number.isFinite(llo)&&Number.isFinite(lhi)&&(lhi-llo)<span*2.70){
+        try{ps.setAutoScale?.(false);ps.setVisiblePriceRange({from,to});out.method+='>REAPPLY320';await new Promise(r=>setTimeout(r,100));}catch(_){}
+        try{late=await Promise.resolve(ps.getVisiblePriceRange())}catch(_){}
+      }
+      clo=Number(late?.from),chi=Number(late?.to);if(Number.isFinite(clo)&&Number.isFinite(chi))out.after={from:clo,to:chi};
+      out.ok=Number.isFinite(out.after.from)&&Number.isFinite(out.after.to)&&(out.after.to-out.after.from)>=span*2.70;
+      if(!out.ok)out.reason='PRICE_RANGE_NOT_CONFIRMED';
+      return out;
+    }catch(e){out.reason=String(e&&e.message||e).slice(0,90);return out;}
+  }
+
+
+  function bstLiveClockSec682(){
+    try{
+      let n=0,best=null;
+      for(const el of document.querySelectorAll('div,span,time')){
+        if(++n>3200)break;
+        let t='';try{t=String(el.textContent||'').replace(/\s+/g,' ').trim();}catch(_){}
+        const m=t.match(/(?:^|\s)(\d{1,2}):(\d{2}):(\d{2})\s*\(UTC\s*([+-]\d{1,2})(?::?(\d{2}))?\)/i);
+        if(!m)continue;
+        let r=null;try{r=el.getBoundingClientRect();}catch(_){}
+        if(r&&(r.width<2||r.height<2||r.bottom<0||r.right<0||r.top>innerHeight||r.left>innerWidth))continue;
+        best={h:+m[1],mi:+m[2],se:+m[3],offH:+m[4],offM:+(m[5]||0)};break;
+      }
+      if(!best)return 0;
+      const now=new Date(),d=new Date(now);d.setHours(best.h,best.mi,best.se,0);
+      let sec=Math.floor(d.getTime()/1000),nsec=Math.floor(Date.now()/1000);
+      if(sec-nsec>43200)sec-=86400;else if(nsec-sec>43200)sec+=86400;
+      const browserOff=-now.getTimezoneOffset(),shown=best.offH*60+(best.offH<0?-best.offM:best.offM);
+      if(Math.abs(browserOff-shown)>=30)sec+=(browserOff-shown)*60;
+      return sec;
+    }catch(_){return 0;}
+  }
+  async function bstFollow661(){
+    if(bstFollowBusy661||Date.now()-bstFollowAt661<9000)return;bstFollowBusy661=true;bstFollowAt661=Date.now();
+    const results=[];let targets={};try{targets=JSON.parse(document.documentElement.getAttribute('data-bst-chart-follow-target-671')||'{}')}catch(_){ }
+    const assigned=bstCanon661(document.documentElement.getAttribute('data-bst-chart-follow-role-672')||'');
+    const nowSec=()=>Math.floor(Date.now()/1000);
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    const readRange=async c=>{try{let r=null;if(typeof c.getVisibleBarsRange==='function')r=await Promise.resolve(c.getVisibleBarsRange());if(r&&Number.isFinite(Number(r.from))&&Number.isFinite(Number(r.to)))return r;if(typeof c.getVisibleRange==='function')r=await Promise.resolve(c.getVisibleRange());return r||null;}catch(_){return null}};
+    const domRealtime=()=>{try{let hit=0;for(const el of document.querySelectorAll('button,[role="button"],[aria-label],[title],[data-name]')){if(hit>=2)break;let t='';try{t=[el.getAttribute?.('aria-label'),el.getAttribute?.('title'),el.getAttribute?.('data-name'),el.textContent].filter(Boolean).join(' ')}catch(_){}if(!/(go\s*to\s*real.?time|jump\s*to\s*real.?time|real.?time|リアルタイムへ|最新(?:バー|足)|現在足)/i.test(t))continue;let r;try{r=el.getBoundingClientRect()}catch(_){continue}if(!r||r.width<8||r.height<8||r.bottom<0||r.right<0||r.top>innerHeight||r.left>innerWidth)continue;try{el.click?.();hit++;}catch(_){} }return hit;}catch(_){return 0;}};
+    try{
+      const phase=((Date.now()%60000)+60000)%60000;if(phase>=50000||phase<=7000)return;
+      let rows=[];try{rows=await bst601StudyCandidates();}catch(_){ }
+      // v676: some Kiwi/Bubinga lower-chart frames expose no study facade even
+      // though the chart API itself exists.  Add a broad, local-only API probe.
+      const broad=bstFindLocalCharts661(true).map(x=>({c:x.c,label:'BROAD:'+x.label,symbol:bstChartName661(x.c)}));
+      const seen=new Set(),facades=[];for(const f of [...(rows||[]),...broad]){if(!f?.c||seen.has(f.c))continue;seen.add(f.c);facades.push(f);}
+      const targetNames=(assigned==='ASIA'||assigned==='LATAM')?[assigned]:['ASIA','LATAM'];
+      for(const targetName of targetNames){
+        const targetRaw=Number(targets?.[targetName]||0),targetSec=targetRaw>1e12?Math.floor(targetRaw/1000):Math.floor(targetRaw);
+        let matches=facades.filter(f=>bst664SymbolMatch(f?.symbol,targetName));
+        // The v650 frame token already proves which physical lower chart this is.
+        // If symbol lookup is blank, use every local chart facade in that proven frame.
+        if(!matches.length&&assigned===targetName)matches=facades.slice(0,10);
+        if(!matches.length){domRealtime();await wait(180);matches=bstFindLocalCharts661(true).map(x=>({c:x.c,label:'DOM+BROAD:'+x.label,symbol:bstChartName661(x.c)}));}
+        if(!matches.length){results.push({name:targetName,ok:false,reason:'NO_LOCAL_CHART_API',targetSec,assigned});continue;}
+        let final=null;
+        for(const f of matches.slice(0,10)){
+          const c=f.c,out={name:targetName,ok:false,method:(assigned===targetName?'FRAME676>':'SYMBOL676>'),reason:'',symbol:String(f.symbol||''),label:String(f.label||''),targetSec};
+          try{
+            const res=String(c.resolution?.()||'');if(res&&res!=='1'&&typeof c.setResolution==='function'){try{await Promise.race([Promise.resolve(c.setResolution('1')),wait(850)]);out.method+='1M>'; }catch(_){} }
+            const liveClock=bstLiveClockSec682();
+            // v682: prefer the visible Bubinga server/chart clock. The scanner feed
+            // can be stale for tens of minutes even while the chart clock continues.
+            const anchor=(Number.isFinite(liveClock)&&liveClock>1000000000)?liveClock:((Number.isFinite(targetSec)&&targetSec>1000000000)?targetSec:nowSec());
+            let vr=await readRange(c),edge0=Number(vr?.to),lag0=Number.isFinite(edge0)?anchor-edge0:null;out.beforeLag=lag0;out.anchorSec=anchor;out.liveClockSec=liveClock||0;out.requestTargetSec=targetSec||0;
+            // v681: judge recency against the scanner's newest 1-minute candle when
+            // available, not the device clock. OTC charts can legitimately differ
+            // from local time, while the scanner timestamp identifies the bar that
+            // must actually be visible.
+            if(!Number.isFinite(edge0)||lag0>120){
+              try{c.resetCache?.();out.method+='CACHE>'; }catch(_){}
+              try{c.resetData?.();out.method+='RESET>';await wait(1350);}catch(_){}
+              try{const sym=String(c.symbol?.()||'');if(sym&&lag0>300&&typeof c.setSymbol==='function'){await Promise.race([Promise.resolve(c.setSymbol(sym,{doNotActivateChart:true})),wait(1600)]);out.method+='RESUB>';await wait(700);}}catch(_){}
+            }
+            if(typeof c.scrollToRealTime==='function'){try{await Promise.race([Promise.resolve(c.scrollToRealTime()),new Promise((_,rej)=>setTimeout(()=>rej(new Error('RT_TIMEOUT')),2300))]);out.method+='REALTIME>';await wait(420);}catch(_){out.reason='REALTIME_FAIL';}}
+            // On the narrow lower charts the newest candle was still effectively
+            // pinned to the far-right edge. Use a 16% right margin (matching the
+            // user's manually adjusted reference) and do not overwrite it with a
+            // tiny bar-based rightOffset afterwards.
+            try{const ts=c.getTimeScale?.();if(ts){try{ts.setBarSpacing?.(4.2);out.method+='B4.2>'; }catch(_){}try{ts.usePercentageRightOffset?.().setValue?.(false)}catch(_){}try{ts.setRightOffset?.(6.0);out.method+='RO6>'; }catch(_){}}}catch(_){}
+            let rangeApplied=false;
+            if(typeof c.setVisibleRange==='function'){
+              try{await Promise.race([Promise.resolve(c.setVisibleRange({from:anchor-20*60,to:anchor},{rejectByTimeout:3400})),new Promise((_,rej)=>setTimeout(()=>rej(new Error('RANGE_TIMEOUT')),3350))]);rangeApplied=true;out.method+='LATEST20>';await wait(320);try{c.getTimeScale?.()?.setRightOffset?.(6.0);out.method+='>RO6'}catch(_){};}catch(_){out.reason=out.reason||'RANGE_FAIL';}
+            }
+            if(!rangeApplied){try{const ts=c.getTimeScale?.();if(ts&&typeof ts.setRightOffset==='function'){ts.setRightOffset(6);out.method+='R6_FALLBACK>';await wait(150);}}catch(_){}}
+            vr=await readRange(c);let edge=Number(vr?.to),lag=Number.isFinite(edge)?anchor-edge:null;
+            // If still stale against the scanner's latest 1m candle, refresh once
+            // more and anchor the visible range directly to that candle.
+            if(Number.isFinite(lag)&&lag>120&&Number.isFinite(targetSec)&&targetSec>1000000000){
+              try{c.resetCache?.();c.resetData?.();out.method+='RETRY_DATA>';await wait(1500);}catch(_){}
+              try{if(typeof c.scrollToRealTime==='function'){await Promise.race([Promise.resolve(c.scrollToRealTime()),wait(1900)]);out.method+='RETRY_RT>';await wait(360);}}catch(_){}
+              try{const ts=c.getTimeScale?.();ts?.setBarSpacing?.(4.2);}catch(_){}
+              try{if(typeof c.setVisibleRange==='function'){await Promise.race([Promise.resolve(c.setVisibleRange({from:anchor-20*60,to:anchor},{rejectByTimeout:3200})),wait(3500)]);out.method+='CLOCK20>';await wait(320);try{c.getTimeScale?.()?.setRightOffset?.(6.0);out.method+='>RO6'}catch(_){};}}catch(_){}
+              vr=await readRange(c);edge=Number(vr?.to);lag=Number.isFinite(edge)?targetSec-edge:null;
+            }
+            if(vr){const a=Number(vr?.from),b=Number(vr?.to);if(Number.isFinite(a)&&Number.isFinite(b))out.range={from:a,to:b};}
+            // v677: API calls can resolve while the visible mobile chart stays parked in the past.
+            // When still >2 minutes behind, click TradingView's own visible real-time control once,
+            // then re-read the actual visible range before declaring success.
+            if(Number.isFinite(lag)&&lag>120){try{const hits=domRealtime();if(hits){out.method+='DOM_RT>';await wait(420);vr=await readRange(c);edge=Number(vr?.to);lag=Number.isFinite(edge)?anchor-edge:null;}}catch(_){}}
+            out.afterLag=lag;
+            let right=null,spacing=null;try{const ts=c.getTimeScale?.();if(ts){right=Number(ts.rightOffset?.());spacing=Number(ts.barSpacing?.());}}catch(_){}out.timeScale={right:Number.isFinite(right)?right:null,barSpacing:Number.isFinite(spacing)?spacing:null,rightMarginPct:null};
+            const price=await bstCompressPriceScale669(c,targetName);out.price=price;
+            // Confirm visually useful recency, not merely that an API call resolved.
+            // Allow up to 7 minutes because OTC feeds can be a few bars behind.
+            out.ok=Number.isFinite(lag)?lag<=120:rangeApplied;
+            out.reason=out.ok?'':(out.reason||`STALE_EDGE_${Number.isFinite(lag)?Math.round(lag):'NA'}s`);
+          }catch(e){out.reason=String(e&&e.message||e).slice(0,100);}
+          final=out;if(out.ok)break;
+        }
+        results.push(final||{name:targetName,ok:false,reason:'NO_USABLE_FACADE',targetSec,assigned});
+      }
+    }catch(e){results.push({name:assigned||'?',ok:false,reason:String(e&&e.message||e).slice(0,100)});}
+    finally{bstFollowBusy661=false;try{document.documentElement.setAttribute('data-bst-chart-follow-661',JSON.stringify({at:Date.now(),version:'688',assigned,results}));document.dispatchEvent(new Event('bst-chart-follow-result-661'));}catch(_){} }
+  }
+
+  document.addEventListener('bst-chart-follow-request-661',()=>{void bstFollow661();});
+
+
+  // BST 3.1 passive multi-chart adapter. It reuses TradingView's own chart API
+  // instead of placing browser-fixed SVG lines over the chart.
+  const bst31OwnedLines=new WeakMap(),bst31OwnedSignals=new WeakMap(),bst31OwnedResults=new WeakMap();
+  const bst31BarsCache=new WeakMap(),bst31BarsPending=new WeakMap();
+  const bst31Norm=s=>String(s||'').normalize('NFKC').replace(/\s+/g,' ').trim().toUpperCase().replace(/\s*\(OTC\)\s*$/i,'');
+  function bst31Map(store,chart){let m=store.get(chart);if(!(m instanceof Map)){m=new Map();store.set(chart,m)}return m;}
+  async function bst31Candidates(){
+    const rows=[];try{for(const f of await bst601StudyCandidates())rows.push(f)}catch(_){}
+    // Study and drawing facades can be separate in mobile TradingView. Include
+    // drawing-only APIs so historical marks and signal arrows reach the real pane.
+    try{for(const f of findDrawingCharts186())rows.push({...f,label:'DRAW:'+String(f.label||'CHART')})}catch(_){}
+    // Some frames expose the chart API but no usable TradingView symbol string.
+    try{for(const q of bstFindLocalCharts661(true))rows.push({c:q.c,label:'LOCAL:'+q.label,symbol:bstChartName661(q.c),localName:bstLocalName661()})}catch(_){}
+    const seen=new Set(),out=[];
+    for(const f of rows){try{if(!f?.c||seen.has(f.c))continue;seen.add(f.c);const symbol=String(f.symbol||await bst601ChartSymbol(f.c,f.owner)||bstChartName661(f.c)||''),localName=String(f.localName||bstLocalName661()||'');out.push({...f,symbol,localName});}catch(_){} }
+    return out;
+  }
+  async function bst31TargetCharts(target){
+    const all=await bst31Candidates(),t=bst31Norm(target);if(!t)return all;
+    // Drawing-only facades must win over study-only wrappers for signal/journal
+    // overlays. They may represent the same visible TradingView chart but expose
+    // different APIs in Bubinga's mobile frame tree.
+    const drawingRank=f=>(typeof f?.c?.createShape==='function'?100:0)+(typeof f?.c?.createMultipointShape==='function'?25:0)+(typeof f?.c?.getTimeScale==='function'?8:0)+(typeof f?.c?.resolution==='function'?4:0);
+    const preferDrawing=(a,b)=>drawingRank(b)-drawingRank(a);
+    const exact=[];for(const f of all){try{if(bst664SymbolMatch(f.symbol,t)||bst31Norm(f.symbol)===t)exact.push(f)}catch(_){} }
+    if(exact.length)return exact.sort(preferDrawing);
+    // Resolve anonymous TradingView symbols using the nearest visible title in
+    // this chart's parent frame (including major FX pairs such as GBP/JPY).
+    const local=[];for(const f of all){try{const n=bst31Norm(f.localName||bstChartName661(f.c)||'');if(n===t||bst664SymbolMatch(n,t))local.push(f)}catch(_){} }
+    if(local.length)return local.sort(preferDrawing);
+    const frameName=bst31Norm(bstLocalName661());
+    if(frameName===t||bst664SymbolMatch(frameName,t))return all.slice().sort(preferDrawing).slice(0,2);
+    return [];
+  }
+  async function bst31BarsForRaw(f){
+    try{
+      // Keep a valid short export while probing alternate datafeeds. Previously
+      // 12-19 real mobile OHLC bars were discarded when the fallback failed.
+      let r=await exportFromChart225(f.c,'BST31:'+String(f.label||''));
+      let best=r?.ok&&Array.isArray(r.bars)&&r.bars.length>=12?r:null;
+      if(!best||best.bars.length<50){
+        const df=best?await Promise.race([getBarsDatafeed226(f.c,f.owner,'BST31:'+String(f.label||'')),new Promise(resolve=>setTimeout(()=>resolve({ok:false,reason:'SHORT_EXPORT_FALLBACK_BUDGET'}),900))]):await getBarsDatafeed226(f.c,f.owner,'BST31:'+String(f.label||''));
+        if(df?.ok&&Array.isArray(df.bars)&&df.bars.length>=12&&(!best||df.bars.length>best.bars.length))best=df;
+        if(!best||best.bars.length<50){
+          const deep=typeof deepBars227==='function'?deepBars227(f.c,f.owner):null;
+          if(deep?.ok&&Array.isArray(deep.bars)&&deep.bars.length>=12&&(!best||deep.bars.length>best.bars.length))best=deep;
+        }
+        if(!best)r=df;
+      }
+      r=best||r;
+      if(r?.ok&&Array.isArray(r.bars)&&r.bars.length>=12){
+        let resolution='';try{resolution=String(f.c.resolution?.()||r.resolution||'')}catch(_){resolution=String(r.resolution||'')}
+        return {ok:true,symbol:String(f.symbol||f.localName||r.symbol||''),resolution,lane:String(r.lane||'TV'),bars:r.bars.slice(-600)};
+      }
+      return {ok:false,symbol:String(f.symbol||f.localName||''),reason:String(r?.reason||'NO_BARS'),count:Number(r?.bars?.length)||0};
+    }catch(e){return {ok:false,symbol:String(f.symbol||''),reason:String(e&&e.message||e).slice(0,120)};
+    }
+  }
+  // TV_CANDLES and LINES can arrive together. Share the same native OHLC read
+  // for a short window so mobile devices do not export the chart twice per cycle.
+  async function bst31BarsFor(f){
+    const chart=f?.c;
+    if(!chart||typeof chart!=='object')return bst31BarsForRaw(f);
+    const old=bst31BarsCache.get(chart);if(old&&Date.now()-old.at<30000)return old.result;
+    const pending=bst31BarsPending.get(chart);if(pending)return pending;
+    const job=bst31BarsForRaw(f);bst31BarsPending.set(chart,job);
+    try{const result=await job;if(result?.ok)bst31BarsCache.set(chart,{at:Date.now(),result});return result;}
+    finally{if(bst31BarsPending.get(chart)===job)bst31BarsPending.delete(chart);}
+  }
+
+  // v4.2.0: no fuzzy substring matching for USD/JPY or OTC instruments.
+  // A broker-provided numerical ID is accepted only when exactly equal to the
+  // ID of the verified history, and price/time anchors must still match.
+  function bst420SameJournalAsset(actual,mark){
+    const s=String(actual||'').normalize('NFKC').toUpperCase().trim();
+    const id=String(mark?.assetId||'').trim();
+    const numeric=s.match(/^(\d{1,7})(?:@UUID-[A-Z0-9_-]+)?(?:@(TURBO|BINARY|OTC))?$/i);
+    if(numeric&&id&&numeric[1]===id)return true;
+    const pair=x=>{
+      let a=String(x||'').normalize('NFKC').toUpperCase().trim().replace(/^[A-Z0-9_.-]+:(?=[A-Z]{3})/,'');
+      a=a.replace(/\s*[·•|:]\s*(?:1|3|5)\s*(?:M|MIN)?$/,'').replace(/\s+/g,' ');
+      const m=a.match(/^([A-Z]{3})\s*[\/_-]?\s*([A-Z]{3})(?:\s*\(OTC\)|\s+OTC)?$/);
+      return m&&['USD','JPY','EUR','GBP','AUD','NZD','CAD','CHF','SGD','HKD','CNH','SEK','NOK','MXN','ZAR'].includes(m[1])&&['USD','JPY','EUR','GBP','AUD','NZD','CAD','CHF','SGD','HKD','CNH','SEK','NOK','MXN','ZAR'].includes(m[2])?m[1]+'/'+m[2]+(/OTC\s*\)?$/.test(a)?' (OTC)':''):'';
+    };
+    const requested=pair(mark?.symbol),shown=pair(s);
+    if(requested)return requested===shown; // also protects OTC/non-OTC
+    if(shown)return false;
+    return bst664SymbolMatch(s,String(mark?.symbol||''));
+  }
+  const journalShapes=new WeakMap();
+  async function drawJournal(chart,row,items){
+    const owned=bst31Map(journalShapes,chart), wanted=new Set();
+    if(typeof chart.createShape!=='function'){for(const key of [...owned.keys()])await bst31RemoveOwned(chart,journalShapes,key);return;}
+    const symbol=bst31Norm(row.symbol);
+    const bars=(row.bars||[]).map(bst3317NormBar).filter(b=>b&&[b.t,b.o,b.h,b.l,b.c].every(Number.isFinite));
+    const byTime=new Map(bars.map(b=>[b.t,b]));
+    const resolution=String(row.resolution||'');
+    const barSeconds=bst3335ResolutionSeconds(resolution,bars);
+    const oneMinute=barSeconds===60;
+    const streamFor=(m)=>{
+      const raw=[...(Array.isArray(m.verify)?m.verify:[]),m.proofOhlc,m.entryOhlc,m.endOhlc].filter(Boolean);
+      const seen=new Set(),sample=raw.map(bst3317NormBar).filter(b=>b&&[b.t,b.o,b.h,b.l,b.c].every(Number.isFinite)&&!seen.has(b.t)&&seen.add(b.t)).sort((a,b)=>a.t-b.t).slice(-80);
+      if(sample.length<5||bars.length<5)return {ok:false,offset:0,quality:Infinity,matches:0};
+      const cal=bst3317CalibrateOffset(sample,bars);
+      return {ok:!!cal?.ok&&Number(cal.matches)>=4&&Number(cal.quality)<=1.55,offset:Number(cal?.offset)||0,quality:Number(cal?.quality),matches:Number(cal?.matches)||0};
+    };
+    const nearVerifiedBar=(time,reference,offset)=>{
+      if(!reference)return null;
+      const mapped=Number(time)+Number(offset||0);
+      const candidates=bars.filter(b=>Math.abs(b.t-mapped)<=8);
+      const good=candidates.map(b=>({bar:b,score:bst3310OhlcScore({resultOpen:reference.o,resultHigh:reference.h,resultLow:reference.l,resultClose:reference.c},b)}))
+        .filter(x=>Number.isFinite(x.score)&&x.score<=1.25).sort((a,b)=>a.score-b.score);
+      if(good.length===1)return good[0].bar;
+      if(good.length>1&&good[1].score-good[0].score>=0.30)return good[0].bar;
+      return null;
+    };
+    for(const m of items){
+      if(!bst420SameJournalAsset(row.symbol,m))continue;
+      // Use OHLC calibration on 1m charts. On 10s/5m (etc.), map the event
+      // timestamp into the native candle interval instead of comparing unlike OHLC aggregates.
+      if(!Number.isFinite(barSeconds)||barSeconds<5||barSeconds>3600||!['HIGH','LOW'].includes(m.dir))continue;
+      const proof=byTime.get(m.entry-60);
+      const proofGap=proof&&Number.isFinite(m.proof)?Math.abs(proof.c-m.proof):Infinity;
+      const proofTolerance=proof?Math.max(Math.abs(Number(m.proof)||0)*1e-7,Math.abs(proof.h-proof.l)*.035,1e-9):0;
+      const proofAligned=!!proof&&Number.isFinite(m.proof)&&proofGap<=proofTolerance;
+      const stream=oneMinute?streamFor(m):{ok:false,offset:0,quality:Infinity,matches:0},aligned=stream.ok;
+      // 1m needs price/sequence proof; other supported intraday intervals are
+      // located by candle time after the selected chart's symbol is verified.
+      if(oneMinute&&!proofAligned&&!aligned)continue;
+      const arrow=m.kind==='reference'?(m.dir==='HIGH'?'△':'▽'):(m.dir==='HIGH'?'▲':'▼');
+      for(const [time,glyph,reference] of [[m.entry,arrow,m.entryOhlc]]){
+        if(!['△','▽','▲','▼'].includes(glyph))continue;
+        const label=glyph;
+        const key=[String(m.assetId||symbol),symbol,m.kind||'signal',time,label,m.entry,m.end].join('|');
+        wanted.add(key);
+        // Use native OHLC at the mapped candle. If the native timestamp is shifted,
+        // map only when a unique candle matches the stored source OHLC sequence.
+        let b=byTime.get(Number(time))||null;
+        if(oneMinute){
+          if(!b&&aligned)b=nearVerifiedBar(time,reference,stream.offset);
+          if(b&&reference){
+            const score=bst3310OhlcScore({resultOpen:reference.o,resultHigh:reference.h,resultLow:reference.l,resultClose:reference.c},b);
+            if(Number.isFinite(score)&&score>1.65)b=null;
+          }
+          if(!b&&proofAligned&&reference)b=nearVerifiedBar(time,reference,0);
+        }else{
+          const eventTime=Number(time);
+          const intervalHits=bars.filter(q=>q.t<=eventTime+1&&eventTime<q.t+barSeconds+1);
+          b=intervalHits.length===1?intervalHits[0]:null;
+        }
+        if(!b)continue;
+        if(owned.has(key)&&await bst3324OwnedSignalExists(chart,owned.get(key).id))continue;
+        const above=m.dir==='LOW'?glyph==='▲'||glyph==='▼'||glyph==='△'||glyph==='▽':false;
+        const pad=Math.max((b.h-b.l)*.25,Math.abs(b.c)*.00001);
+        const color=m.kind==='past'?'#be9aff':glyph==='▲'||glyph==='△'?'#63e9ae':'#ff8493';
+        try{
+          const id=await chart.createShape({time:b.t,price:above?b.h+pad:b.l-pad},{shape:'text',text:label,lock:true,disableSelection:true,disableSave:true,disableUndo:true,showInObjectsTree:false,zOrder:'top',overrides:{color,textcolor:color,fontsize:16,bold:true}});
+          if(id!=null)owned.set(key,{id});
+        }catch(_){ }
+      }
+    }
+    for(const key of [...owned.keys()])if(!wanted.has(key))await bst31RemoveOwned(chart,journalShapes,key);
+    return {shapes:owned.size,matched:[...wanted].length,received:items.length,resolution,oneMinute,barSeconds,mappingMode:oneMinute?'OHLC_SEQUENCE':'TIME_INTERVAL'};
+  }
+
+  // v4.5.28: Bubinga's current mobile terminal uses TradingView Lightweight
+  // Charts (the visible DOM root is .tv-lightweight-charts with stacked canvas
+  // layers), not the Advanced Charts createStudy/createShape facade. Discover
+  // the real Lightweight Charts API through Vue component instances and render
+  // EMA/BB plus journal markers as owned native series.
+  const bstLwOwned=new WeakMap();
+  let bstLwDiscoveryCache=null,bstLwDiscoveryAt=0;
+  function bstLwPush(queue,seen,value,label,depth=0){
+    try{if(!value||(typeof value!=='object'&&typeof value!=='function')||seen.has(value)||depth>7)return;seen.add(value);queue.push({value,label,depth})}catch(_){}
+  }
+  function bstLwDiscover(force=false){
+    if(!force&&bstLwDiscoveryCache&&Date.now()-bstLwDiscoveryAt<20000&&bstLwDiscoveryCache.charts.every(x=>x.root?.isConnected!==false))return bstLwDiscoveryCache;
+    const out=[],seen=new Set(),queue=[];
+    const seeds=[];
+    try{for(const el of document.querySelectorAll('.tv-lightweight-charts,.mwc-chart-wrapper,.mwc-chart-plot,.chart-plot,.chart-plot-main,canvas')){
+      let n=el,depth=0;while(n&&depth++<4){try{if(n.__vueParentComponent)seeds.push({v:n.__vueParentComponent,label:'VUE:'+String(n.className?.baseVal||n.className||n.tagName)})}catch(_){}try{if(n.__vue__?.$)seeds.push({v:n.__vue__.$,label:'VUE2'})}catch(_){}n=n.parentElement}
+    }}catch(_){}
+    try{const w=window;for(const k of ['LightweightCharts','tvWidget','widget','chartWidget','tradingViewWidget']){try{bstLwPush(queue,seen,w[k],'WIN:'+k,0)}catch(_){}}}catch(_){}
+    for(const x of seeds)bstLwPush(queue,seen,x.v,x.label,0);
+    const hot=['setupState','ctx','proxy','exposed','refs','data','subTree','vnode','component','parent','root','chart','chartApi','api','widget','chartWidget','model','chartModel','mainSeries','candleSeries','series','value','_value','current'];
+    let scanned=0;
+    while(queue.length&&scanned++<2400){
+      const {value:v,label,depth}=queue.shift();
+      try{
+        const ts=typeof v.timeScale==='function'?v.timeScale():null;
+        if(ts&&typeof ts.timeToCoordinate==='function'&&(typeof v.addLineSeries==='function'||typeof v.addSeries==='function')&&typeof v.removeSeries==='function'){
+          if(!out.some(x=>x.chart===v))out.push({chart:v,root:null,label,version:typeof v.addLineSeries==='function'?'v4-api':'v5-api'});
+        }
+      }catch(_){}
+      if(depth>=7)continue;
+      const keys=[];for(const k of hot)keys.push(k);
+      try{for(const k of Reflect.ownKeys(v).slice(0,100))if(typeof k==='string'&&!keys.includes(k))keys.push(k)}catch(_){}
+      for(const k of keys.slice(0,115)){let q;try{q=v[k]}catch(_){continue}if(!q||(typeof q!=='object'&&typeof q!=='function'))continue;bstLwPush(queue,seen,q,label+'.'+String(k),depth+1)}
+    }
+    // Associate each API with the one visible chart root in this iframe. Never
+    // spray a chart overlay across sibling instruments.
+    let roots=[];try{roots=[...document.querySelectorAll('.tv-lightweight-charts')].filter(e=>{const r=e.getBoundingClientRect();return r.width>120&&r.height>100})}catch(_){}
+    for(const q of out){q.root=roots.length===1?roots[0]:null;}
+    bstLwDiscoveryCache={charts:out,roots:roots.length,scanned};bstLwDiscoveryAt=Date.now();return bstLwDiscoveryCache;
+  }
+  async function bstLwClearOwned(chart){
+    try{const state=bstLwOwned.get(chart);if(!state)return 0;let removed=0;
+      for(const series of Object.values(state.series||{})){try{series?.setMarkers?.([])}catch(_){}try{if(series&&typeof chart.removeSeries==='function'){chart.removeSeries(series);removed++}}catch(_){}}
+      try{state.markerPlugin?.setMarkers?.([])}catch(_){}bstLwOwned.delete(chart);return removed;
+    }catch(_){return 0}
+  }
+  function bstLwLineSeries(chart,options){
+    try{if(typeof chart.addLineSeries==='function')return chart.addLineSeries(options)}catch(_){}
+    try{const lib=window.LightweightCharts;if(typeof chart.addSeries==='function'&&lib?.LineSeries)return chart.addSeries(lib.LineSeries,options)}catch(_){}
+    return null;
+  }
+  function bstLwNormalizeBars(rows){
+    const out=[],seen=new Set();for(const row of (Array.isArray(rows)?rows:[])){
+      const b=bst3317NormBar(row);if(!b||![b.t,b.o,b.h,b.l,b.c].every(Number.isFinite)||b.h<b.l||seen.has(b.t))continue;seen.add(b.t);out.push(b);
+    }
+    return out.sort((a,b)=>a.t-b.t).slice(-900);
+  }
+  function bstLwAggregate(bars,seconds){
+    if(!Number.isFinite(seconds)||seconds<5)return bars;
+    const map=new Map();for(const b of bars){const t=Math.floor(b.t/seconds)*seconds;let x=map.get(t);if(!x){x={t,o:b.o,h:b.h,l:b.l,c:b.c,v:Number.isFinite(Number(b.v))?Number(b.v):0};map.set(t,x)}else{x.h=Math.max(x.h,b.h);x.l=Math.min(x.l,b.l);x.c=b.c;x.v+=Number.isFinite(Number(b.v))?Number(b.v):0}}
+    return [...map.values()].sort((a,b)=>a.t-b.t);
+  }
+  function bstLwResampleVideo(video,interval,sourceInterval){
+    if(!video||!Number.isFinite(interval)||!Number.isFinite(sourceInterval)||interval<=sourceInterval*1.05)return video||{};
+    const out={...video};
+    for(const key of ['stBull','stBear','zoneTop','zoneBottom','zoneMid']){
+      const rows=Array.isArray(video[key])?video[key]:[],groups=new Map();
+      for(const q of rows){const t=Number(q?.time),v=Number(q?.value);if(!Number.isFinite(t))continue;const bucket=Math.floor(t/interval)*interval;let g=groups.get(bucket);if(!g){g={time:bucket,value:NaN};groups.set(bucket,g);}if(!Number.isFinite(v))continue;
+        if(key==='zoneTop')g.value=Number.isFinite(g.value)?Math.max(g.value,v):v;
+        else if(key==='zoneBottom')g.value=Number.isFinite(g.value)?Math.min(g.value,v):v;
+        else g.value=v;
+      }
+      out[key]=[...groups.values()].sort((a,b)=>a.time-b.time).map(q=>Number.isFinite(q.value)?q:{time:q.time});
+    }
+    out.signals=(Array.isArray(video.signals)?video.signals:[]).map(q=>({...q,entry:Math.floor(Number(q.entry)/interval)*interval})).filter(q=>Number.isFinite(q.entry));
+    return out;
+  }
+  function bstLwIndicators(bars,videoSeries){
+    const out={ema9:[],ema20:[],bbUpper:[],bbMid:[],bbLower:[],stBull:[],stBear:[],zoneTop:[],zoneBottom:[],zoneMid:[],videoSignals:[],latest:{}};
+    const ema=(period)=>{const a=[];if(!bars.length)return a;const k=2/(period+1);let v=bars[0].c;for(let i=0;i<bars.length;i++){v=i?v+(bars[i].c-v)*k:bars[i].c;if(i>=period-1)a.push({time:bars[i].t,value:v})}return a};
+    out.ema9=ema(9);out.ema20=ema(20);
+    // Rolling mean/variance use a sliding sum to keep the mobile workload O(n).
+    let sum=0,sumSq=0;const win=[];
+    for(let i=0;i<bars.length;i++){
+      const c=bars[i].c;win.push(c);sum+=c;sumSq+=c*c;
+      if(win.length>20){const old=win.shift();sum-=old;sumSq-=old*old;}
+      if(win.length===20){const mean=sum/20,variance=Math.max(0,sumSq/20-mean*mean),sd=Math.sqrt(variance),time=bars[i].t;out.bbUpper.push({time,value:mean+2*sd});out.bbMid.push({time,value:mean});out.bbLower.push({time,value:mean-2*sd});}
+    }
+    // Video-derived lines are prepared once by ai_core.js from verified OHLC.
+    // Reuse those exact timestamps and values instead of recalculating them in
+    // every injected chart frame.
+    const clean=(items)=>Array.isArray(items)?items.map(q=>{
+      const time=bstLwTime(q?.time),value=Number(q?.value);
+      return Number.isFinite(time)&&time>0&&Number.isFinite(value)?{time,value}:(Number.isFinite(time)&&time>0?{time}:null);
+    }).filter(Boolean).sort((a,b)=>a.time-b.time):[];
+    for(const key of ['stBull','stBear','zoneTop','zoneBottom','zoneMid'])out[key]=clean(videoSeries?.[key]);
+    out.videoSignals=Array.isArray(videoSeries?.signals)?videoSeries.signals.filter(q=>Number.isFinite(Number(q?.entry))&&['HIGH','LOW'].includes(String(q?.dir||'').toUpperCase())).slice(-80):[];
+    out.latest=videoSeries?.latest&&typeof videoSeries.latest==='object'?videoSeries.latest:{};
+    return out;
+  }
+  function bstLwTime(value){let n=Number(value);if(!Number.isFinite(n))return NaN;if(n>1e12)n/=1000;return Math.floor(n)}
+  function bstLwInterval(root,bars,fallback){
+    try{let e=root;for(let i=0;e&&i<8;i++,e=e.parentElement){const t=String(e.innerText||e.textContent||'');const m=t.match(/(?:^|\s)(\d{1,3})\s*(秒|s|分|min|m)(?:\s|$)/i);if(m){const n=Number(m[1]);return /秒|s/i.test(m[2])?n:n*60;}}}catch(_){}
+    const gaps=[];for(let i=1;i<bars.length;i++){const d=bars[i].t-bars[i-1].t;if(d>=5&&d<=3600)gaps.push(d)}if(gaps.length){gaps.sort((a,b)=>a-b);return gaps[Math.floor(gaps.length/2)]}return Number(fallback)||60;
+  }
+  function bstLwAddOrUpdate(chart,state,key,options,data){
+    let series=state.series[key],created=false;if(!series){series=bstLwLineSeries(chart,options);if(series){state.series[key]=series;created=true;}}
+    if(!series||typeof series.setData!=='function')return false;
+    try{
+      const previous=created?null:state.dataCache?.[key];
+      if(Array.isArray(previous)&&previous.length&&Array.isArray(data)&&data.length){
+        let firstDiff=-1;
+        const common=Math.min(previous.length,data.length);
+        for(let i=0;i<common;i++){
+          const a=previous[i],b=data[i];
+          if(a.time!==b.time||a.value!==b.value){firstDiff=i;break;}
+        }
+        if(firstDiff<0&&previous.length===data.length)return true;
+        if(firstDiff<0&&data.length===previous.length+1)firstDiff=previous.length;
+        const tailOnly=(firstDiff===data.length-1&&previous.length===data.length)||
+          (firstDiff===previous.length&&data.length===previous.length+1);
+        if(tailOnly&&typeof series.update==='function'){
+          series.update(data[data.length-1]);
+          if(!state.dataCache)state.dataCache={};state.dataCache[key]=data;
+          return true;
+        }
+      }
+      series.setData(data);
+      if(!state.dataCache)state.dataCache={};state.dataCache[key]=data;
+      return true;
+    }catch(_){return false}
+  }
+  function bstLwPriceTimeIndex(bars,start,end,time,priceHint,priceField,interval){
+    const t=bstLwTime(time);if(!Number.isFinite(t)||!Array.isArray(bars)||!bars.length)return -1;
+    start=Math.max(0,Number(start)||0);end=Math.min(bars.length-1,Number.isFinite(Number(end))?Number(end):bars.length-1);if(start>end)return -1;
+    let lo=start,hi=end+1;while(lo<hi){const mid=(lo+hi)>>1;if(bars[mid].t<t)lo=mid+1;else hi=mid;}
+    const nearLive=t>=bars[end].t-interval*3,hasPrice=Number.isFinite(Number(priceHint));let best=-1,score=Infinity;
+    for(let j=Math.max(start,lo-2);j<Math.min(end+1,lo+3);j++){
+      const b=bars[j],dt=Math.abs(b.t-t);if(dt>interval*(nearLive?1.05:.56))continue;
+      let priceGap=0,priceTol=Infinity;
+      if(hasPrice){priceGap=Math.abs(Number(priceHint)-Number(b[priceField||'c']));priceTol=Math.max(Math.abs(b.h-b.l)*1.35,Math.abs(Number(priceHint))*.000003,1e-8);}
+      if(dt>interval*.55&&(!nearLive||!hasPrice||priceGap>priceTol*1.6))continue;
+      const value=dt/Math.max(1,interval)+(hasPrice?Math.min(5,priceGap/Math.max(priceTol,1e-12))*.16:0);
+      if(value<score){score=value;best=j;}
+    }
+    return best;
+  }
+  function bstLwMakeMarkers(items,bars,interval){
+    const ordered=Array.isArray(bars)?bars:[];
+    const groups=new Map();
+    const nearestTime=(t,priceHint,priceField)=>{
+      const sec=bstLwTime(t);if(!Number.isFinite(sec)||!ordered.length)return NaN;
+      const last=ordered[ordered.length-1].t,nearLive=sec>=last-interval*3;
+      let lo=0,hi=ordered.length;
+      while(lo<hi){const mid=(lo+hi)>>1;if(ordered[mid].t<sec)lo=mid+1;else hi=mid;}
+      const candidates=[];for(let i=Math.max(0,lo-3);i<Math.min(ordered.length,lo+3);i++){
+        const b=ordered[i],dt=Math.abs(b.t-sec),timeTol=nearLive?interval*1.05:interval*.55;
+        if(dt>timeTol)continue;
+        let priceGap=0,priceTol=Infinity,hasPrice=Number.isFinite(Number(priceHint));
+        if(hasPrice){const expected=Number(priceHint),actual=Number(b[priceField||'c']);
+          if(Number.isFinite(actual)){priceGap=Math.abs(expected-actual);priceTol=Math.max(Math.abs(b.h-b.l)*1.35,Math.abs(expected)*.000003,1e-8);}
+          else hasPrice=false;
+        }
+        // Only stretch the time tolerance for the live edge when the event's
+        // recorded entry/exit price corroborates the candidate candle.
+        if(dt>interval*.55&&(!hasPrice||priceGap>priceTol*1.6))continue;
+        const score=dt/Math.max(1,interval)+(hasPrice?Math.min(5,priceGap/Math.max(priceTol,1e-12))*.16:0);
+        candidates.push({time:b.t,score,dt,priceGap});
+      }
+      candidates.sort((a,b)=>a.score-b.score);
+      return candidates.length?candidates[0].time:NaN;
+    };
+    const add=(time,item)=>{
+      if(!Number.isFinite(time))return;
+      const old=groups.get(time);
+      // A settled outcome replaces the entry arrow on the same candle.
+      if(old&&old.kind==='result'&&item.kind!=='result')return;
+      if(old&&item.kind==='result'){groups.set(time,{time,...item});return}
+      if(!old)groups.set(time,{time,...item});
+    };
+    for(const m of (Array.isArray(items)?items:[])){
+      const dir=String(m?.dir||'').toUpperCase();if(!['HIGH','LOW'].includes(dir))continue;
+      // Result circles are deliberately disabled: keep only direction arrows.
+      if(['○','×','△'].includes(String(m.result||'')))continue;
+      const price=m.entryPrice??m.entryOhlc?.o??m.entryOhlc?.open??m.price;
+      const t=nearestTime(m.entry,price,'o');
+      const video=m.kind==='STLR'||m.kind==='ZONE',score=Number(m.prob),scoreText=video&&Number.isFinite(score)?Math.round(score)+'%':'';
+      const glyph=dir==='HIGH'?'▲':'▼',prefix=m.kind==='ZONE'?'CZ':'ST';
+      add(t,{kind:'signal',position:dir==='HIGH'?'belowBar':'aboveBar',
+        color:dir==='HIGH'?'#18F0A3':'#FF7189',shape:dir==='HIGH'?'arrowUp':'arrowDown',text:video?(prefix+glyph+(scoreText?' '+scoreText:'')):glyph});
+    }
+    return [...groups.values()].sort((a,b)=>a.time-b.time)
+      .map(g=>({time:g.time,position:g.position,color:g.color,shape:g.shape,text:g.text})).slice(-60);
+  }
+  // v4.5.28 fallback: some Bubinga mobile builds do not expose the
+  // Lightweight Charts API through Vue. In that case draw an extension-owned
+  // SVG overlay over the real candle canvas, calibrated from its rendered
+  // candle pixels and the matching OHLC stream. Never guess a price scale.
+  const bstLwRasterSvgByRoot=new WeakMap(),bstLwRasterCanvasByRoot=new WeakMap(),bstLwRasterPixelCache=new WeakMap(),bstLwRasterRenderCache=new WeakMap();
+  function bstLwRasterColumnsFromPixels(w,h,data){
+    const cols=[];
+    for(let x=0;x<w;x++){
+      let n=0,y0=h,y1=0,bull=0,bear=0;const ys=[],upYs=[],downYs=[];
+      for(let y=0;y<h;y+=2){
+        const i=(y*w+x)*4,r=data[i],g=data[i+1],b=data[i+2],a=data[i+3];if(a<90)continue;
+        const up=g>65&&g-r>22&&g>r*1.16&&g>b*.78;
+        const dn=r>70&&r-g>22&&r>g*1.16&&r>b*1.04;
+        if(!up&&!dn)continue;
+        n++;ys.push(y);if(y<y0)y0=y;if(y>y1)y1=y;
+        if(up){bull++;upYs.push(y)}else{bear++;downYs.push(y)}
+      }
+      if(n>=3&&y1-y0>=5)cols.push({x,y0,y1,n,bull,bear,ys,upYs,downYs});
+    }
+    const groups=[];let cur=null;
+    const flush=()=>{
+      if(!cur)return;
+      const width=cur.x1-cur.x0+1;
+      // A mobile candle normally occupies one narrow horizontal band. Wider
+      // colour blocks are often two adjacent candles merged through their wicks;
+      // reject them instead of inventing a single close price for both.
+      if(width<=20&&cur.n>=6&&cur.y1-cur.y0>=5){
+        const hist=new Map(),upHist=new Map(),downHist=new Map();
+        for(const c of cur.columns){
+          for(const y of c.ys)hist.set(y,(hist.get(y)||0)+1);
+          for(const y of c.upYs)upHist.set(y,(upHist.get(y)||0)+1);
+          for(const y of c.downYs)downHist.set(y,(downHist.get(y)||0)+1);
+        }
+        const threshold=Math.max(2,Math.ceil(width*.55));
+        const rows=[...hist.entries()].filter(([,count])=>count>=threshold).map(([y])=>y).sort((a,b)=>a-b);
+        // Keep the strongest continuous body band. Two similarly strong bands
+        // indicate merged candle bodies and are not safe close-price anchors.
+        const runs=[];let run=null;
+        for(const y of rows){
+          if(!run||y-run.last>2){if(run)runs.push(run);run={first:y,last:y,mass:hist.get(y)||0,count:1}}
+          else{run.last=y;run.mass+=hist.get(y)||0;run.count++}
+        }
+        if(run)runs.push(run);
+        runs.sort((a,b)=>b.mass-a.mass);
+        const best=runs[0],second=runs[1];
+        const ambiguous=!!(best&&second&&second.mass>=best.mass*.42&&second.count>=2);
+        if(best&&best.count>=2&&!ambiguous){
+          cur.bodyY0=best.first;cur.bodyY1=best.last;cur.bodyMode='BODY';
+          const bodyUp=[...upHist.entries()].reduce((a,[y,n])=>a+(y>=best.first&&y<=best.last?n:0),0);
+          const bodyDown=[...downHist.entries()].reduce((a,[y,n])=>a+(y>=best.first&&y<=best.last?n:0),0);
+          cur.bodyDir=bodyUp>=bodyDown?'HIGH':'LOW';
+          cur.bodyStrength=Math.min(1,best.mass/(Math.max(1,cur.columns.length*best.count)));
+        }else{
+          cur.bodyY0=cur.y0;cur.bodyY1=cur.y1;cur.bodyMode=ambiguous?'AMBIGUOUS':'WICK';cur.bodyDir=cur.bull>=cur.bear?'HIGH':'LOW';cur.bodyStrength=0;
+        }
+        cur.cx=cur.wx/Math.max(1,cur.n);cur.dir=cur.bodyMode==='BODY'?cur.bodyDir:(cur.bull>=cur.bear?'HIGH':'LOW');
+        cur.width=width;groups.push(cur);
+      }
+      cur=null;
+    };
+    for(const q of cols){
+      // Permit at most one missing antialias column inside one candle. A wider
+      // gap is much more likely to be the space between neighbouring candles.
+      if(!cur||q.x-cur.x1>2){flush();cur={x0:q.x,x1:q.x,y0:q.y0,y1:q.y1,n:q.n,wx:q.x*q.n,bull:q.bull,bear:q.bear,columns:[q]}}
+      else{cur.x1=q.x;cur.y0=Math.min(cur.y0,q.y0);cur.y1=Math.max(cur.y1,q.y1);cur.n+=q.n;cur.wx+=q.x*q.n;cur.bull+=q.bull;cur.bear+=q.bear;cur.columns.push(q)}
+    }
+    flush();
+    return groups.filter((g,i,a)=>g.y1-g.y0>=5&&(!i||g.cx-a[i-1].cx>=3)).slice(-180);
+  }
+  function bstLwRasterFitWindow(bars,groups){
+    if(!Array.isArray(bars)||!Array.isArray(groups)||groups.length<5||bars.length<groups.length)return null;
+    // Search the full retained OHLC history, not only the last 24 candles.
+    // This is essential when the user scrolls the native chart back to an older
+    // signal. The previous tail-only search could never align those pixels.
+    let best=null;const n=groups.length;
+    for(let start=0;start<=bars.length-n;start++){
+      const end=start+n-1,pairs=[];let directionMatches=0,directionKnown=0;
+      for(let i=0;i<n;i++){
+        const b=bars[start+i],g=groups[i];if(!b||![b.h,b.l,b.o,b.c].every(Number.isFinite)||g.y1<=g.y0)continue;
+        // Use body prices only when the pixel row-occupancy detector could
+        // distinguish the filled body from thin same-color wicks. Otherwise
+        // compare the full colored extent against high/low. Higher prices map
+        // to smaller screen Y in both cases.
+        const bodyDetected=g.bodyMode==='BODY'&&Number.isFinite(g.bodyY0)&&Number.isFinite(g.bodyY1);
+        const topPrice=bodyDetected?Math.max(b.o,b.c):b.h;
+        const bottomPrice=bodyDetected?Math.min(b.o,b.c):b.l;
+        const topPixel=bodyDetected?g.bodyY0:g.y0;
+        const bottomPixel=bodyDetected?g.bodyY1:g.y1;
+        pairs.push([topPrice,topPixel],[bottomPrice,bottomPixel]);
+        if(g.dir==='HIGH'||g.dir==='LOW'){
+          directionKnown++;
+          if((b.c>=b.o?'HIGH':'LOW')===g.dir)directionMatches++;
+        }
+      }
+      if(pairs.length<10)continue;
+      const mx=pairs.reduce((a,p)=>a+p[0],0)/pairs.length,my=pairs.reduce((a,p)=>a+p[1],0)/pairs.length;
+      let cov=0,vx=0,vy=0;for(const [x,y] of pairs){cov+=(x-mx)*(y-my);vx+=(x-mx)**2;vy+=(y-my)**2}
+      if(vx<=0||vy<=0)continue;const slope=cov/vx,intercept=my-slope*mx;if(!(slope<0))continue;
+      const errs=pairs.map(([x,y])=>Math.abs(y-(intercept+slope*x))).sort((a,b)=>a-b),median=errs[Math.floor(errs.length/2)],mean=errs.reduce((a,b)=>a+b,0)/errs.length,r2=(cov*cov)/(vx*vy);
+      const directionMatch=directionKnown?directionMatches/directionKnown:0.5;
+      // Candle direction helps reject visually similar but temporally incorrect windows.
+      const score=median+mean*.18+(1-r2)*35+(1-directionMatch)*12;
+      if(!best||score<best.score)best={start,end,slope,intercept,median,mean,r2,directionMatch,score};
+    }
+    if(!best||best.median>34||best.mean>58||best.r2<.86||best.directionMatch<.35)return null;
+    return best;
+  }
+  // v4.5.43: retain the existing candle BODY calibration against open/close values; wicks are not part of the coloured body.
+  // v4.5.43: when candle-pixel OHLC regression is rejected because Bubinga's
+  // canvas merges adjacent candle pixels, calibrate the vertical price scale
+  // from the chart's own rendered axis labels. The selected symbol and live
+  // quote are still verified before this fallback is allowed.
+  function bstLwRasterFitFromAxis(root,canvas,bars,groups){
+    try{
+      if(!root||!canvas||!Array.isArray(bars)||!Array.isArray(groups)||groups.length<5||bars.length<groups.length)return null;
+      const cr=canvas.getBoundingClientRect(),rr=root.getBoundingClientRect();
+      if(cr.width<120||cr.height<120)return null;
+      const candidates=[],seen=new Set();
+      let scope=root;for(let n=0;scope&&n<5;n++,scope=scope.parentElement){
+        for(const el of scope.querySelectorAll('*')){
+          if(seen.has(el))continue;seen.add(el);
+          const r=el.getBoundingClientRect();if(r.width<=0||r.height<=0||r.width>100||r.height>28)continue;
+          if(r.bottom<cr.top||r.top>cr.bottom||r.left<cr.right-125||r.left>rr.right+10)continue;
+          const raw=String(el.childElementCount?el.innerText:el.textContent||'').trim().replace(/,/g,'');
+          if(!/^[-+]?\d{1,7}(?:\.\d{2,10})?$/.test(raw))continue;
+          const value=Number(raw),y=(r.top+r.bottom)/2;
+          if(!Number.isFinite(value)||!Number.isFinite(y))continue;
+          if(candidates.some(q=>Math.abs(q.value-value)<1e-10&&Math.abs(q.y-y)<2))continue;
+          candidates.push({value,y:(y-cr.top)*canvas.height/cr.height});
+        }
+      }
+      if(candidates.length<3)return null;
+      candidates.sort((a,b)=>a.y-b.y);
+      const pts=candidates.slice(0,30),mx=pts.reduce((a,p)=>a+p.value,0)/pts.length,my=pts.reduce((a,p)=>a+p.y,0)/pts.length;
+      let cov=0,vx=0,vy=0;for(const p of pts){cov+=(p.value-mx)*(p.y-my);vx+=(p.value-mx)**2;vy+=(p.y-my)**2}
+      if(vx<=0||vy<=0)return null;const slope=cov/vx,intercept=my-slope*mx,r2=cov*cov/(vx*vy);
+      if(!(slope<0)||r2<.82)return null;
+      // This fallback is only for the live right edge: source OHLC has already
+      // been checked against the chart's live close. Never project historical
+      // records onto an unknown scrolled viewport using an assumed time map.
+      const start=bars.length-groups.length,end=bars.length-1;
+      let directionMatches=0,directionKnown=0;
+      for(let i=0;i<groups.length;i++){const b=bars[start+i],g=groups[i];if(g?.dir==='HIGH'||g?.dir==='LOW'){directionKnown++;if((b.c>=b.o?'HIGH':'LOW')===g.dir)directionMatches++}}
+      const directionMatch=directionKnown?directionMatches/directionKnown:0;
+      if(directionKnown>=8&&directionMatch<.28)return null;
+      const errors=pts.map(p=>Math.abs(p.y-(intercept+slope*p.value))).sort((a,b)=>a-b),median=errors[Math.floor(errors.length/2)],mean=errors.reduce((a,b)=>a+b,0)/errors.length;
+      if(median>5||mean>8)return null;
+      return {start,end,slope,intercept,median,mean,r2,directionMatch,score:median+mean,source:'PRICE_AXIS_LABELS'};
+    }catch(_){return null}
+  }
+  function bstLwRasterSvgEl(tag,attrs,parent){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs||{}))e.setAttribute(k,String(v));parent.appendChild(e);return e}
+  function bstLwRasterSymbolMatches(root,target,hostVerification){
+    try{const a=bst31Norm(target);if(!a)return false;
+      // First choice: an instrument name printed next to the live OHLC header.
+      // If the site no longer exposes that header as DOM text (it is painted
+      // into canvas on some mobile releases), use the host-page proof only when
+      // it confirmed one active tab and exactly one visible chart root.
+      for(let e=root,n=0;e&&n<10;e=e.parentElement,n++){
+        const raw=String(e.innerText||e.textContent||'').trim();
+        if(!/\bO\s*[-+]?\d[\d,]*(?:\.\d+)?\s+H\s*[-+]?\d/i.test(raw))continue;
+        const ix=raw.search(/\sO\s*[-+]?\d/i);if(ix<1)continue;
+        const shown=bst31Norm(raw.slice(0,ix));return shown===a;
+      }
+      const local=bst31Norm(bstLocalName661());if(local)return local===a;
+      return hostVerification?.verified===true&&String(hostVerification.source||'').includes('SINGLE_CHART')&&Number(hostVerification.rootCount)===1&&bst31Norm(hostVerification.activeTab||target)===a;
+    }catch(_){return false}
+  }
+  function bstLwRasterClear(root){try{const svg=root&&bstLwRasterSvgByRoot.get(root);svg?.remove();if(root){bstLwRasterSvgByRoot.delete(root);bstLwRasterCanvasByRoot.delete(root);bstLwRasterRenderCache.delete(root)}}catch(_){}}
+  // v4.5.43: preserve and restore overlays after chart resize/pan. Bubinga may
+  // rebuild the Lightweight Charts root when its plot height or candle spacing
+  // changes; a one-shot clear left the chart permanently without indicators.
+  let bstLwLastRequest540=null,bstLwResizeTimer540=0,bstLwApplyBusy540=false,bstLwPendingRequest540=null;
+  const bstLwResizeObservers540=new WeakMap(),bstLwParentMutationObservers540=new WeakMap(),bstLwLastSizes540=new WeakMap(),bstLwElementOwners540=new WeakMap();
+  function bstLwPublishResult540(result){try{document.documentElement.setAttribute('data-bst31-lightweight-overlay-result',JSON.stringify(result||{}));document.dispatchEvent(new Event('bst31-lightweight-overlay-result'));}catch(_){}}
+  async function bstLwDrainRequests540(req){
+    if(!req)return;
+    if(bstLwApplyBusy540){bstLwPendingRequest540=req;return;}
+    bstLwApplyBusy540=true;let current=req;
+    try{while(current){bstLwPendingRequest540=null;let result;try{result=await bstLwApply(current)}catch(e){result={ok:false,reason:'LIGHTWEIGHT_OVERLAY_ERROR',error:String(e?.message||e).slice(0,160)}}bstLwPublishResult540(result);current=bstLwPendingRequest540;}}
+    finally{bstLwApplyBusy540=false;if(bstLwPendingRequest540){const next=bstLwPendingRequest540;bstLwPendingRequest540=null;void bstLwDrainRequests540(next)}}
+  }
+  function bstLwRepositionExisting540(root){
+    try{const svg=bstLwRasterSvgByRoot.get(root),known=bstLwRasterCanvasByRoot.get(root),canvas=known?.isConnected?known:[...root.querySelectorAll('canvas')].filter(c=>c.width>300&&c.height>300&&c.getBoundingClientRect().width>150&&c.getBoundingClientRect().height>200).sort((a,b)=>b.width*b.height-a.width*a.height)[0];
+      if(!svg?.isConnected||!canvas)return;const r=canvas.getBoundingClientRect();if(r.width<80||r.height<100)return;
+      Object.assign(svg.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',display:'block'});
+    }catch(_){}
+  }
+  function bstLwCleanupOrphanOverlays540(){
+    try{for(const svg of document.querySelectorAll('svg[data-bst539-pixel-indicators],svg[data-bst528-raster-overlay]')){const owner=svg.__bstLwOwner540;if(owner&&!owner.isConnected)svg.remove();}}catch(_){}
+  }
+  function bstLwScheduleRestore540(root,reason='layout-change'){
+    if(!bstLwLastRequest540||document.hidden)return;
+    try{if(root){bstLwRepositionExisting540(root);for(const c of root.querySelectorAll('canvas'))bstLwRasterPixelCache.delete(c);bstLwRasterRenderCache.delete(root);}}
+    catch(_){}
+    if(bstLwResizeTimer540)clearTimeout(bstLwResizeTimer540);
+    bstLwResizeTimer540=setTimeout(()=>{
+      bstLwResizeTimer540=0;if(!bstLwLastRequest540||document.hidden)return;
+      const req={...bstLwLastRequest540,__layoutRefresh:Date.now(),__layoutReason:reason};
+      void bstLwDrainRequests540(req);
+    },650);
+  }
+  function bstLwObserveRoots540(){
+    try{
+      if(typeof ResizeObserver==='function'){
+        for(const root of document.querySelectorAll('.tv-lightweight-charts')){
+          let state=bstLwResizeObservers540.get(root);
+          if(!state){const observed=new WeakSet();const ro=new ResizeObserver(entries=>{for(const entry of entries){const el=entry.target,box=entry.contentRect||{},prev=bstLwLastSizes540.get(el)||{w:0,h:0},w=Number(box.width||0),h=Number(box.height||0),owner=bstLwElementOwners540.get(el)||root;if(Math.abs(w-prev.w)>2||Math.abs(h-prev.h)>2){bstLwLastSizes540.set(el,{w,h});bstLwScheduleRestore540(owner,'resize-observer')}}});state={ro,observed};bstLwResizeObservers540.set(root,state);}
+          const elements=[root,root.parentElement,...root.querySelectorAll('canvas')].filter(Boolean);
+          for(const el of elements){if(state.observed.has(el))continue;state.observed.add(el);bstLwElementOwners540.set(el,root);const r=el.getBoundingClientRect();bstLwLastSizes540.set(el,{w:r.width,h:r.height});try{state.ro.observe(el)}catch(_){}}
+          const container=root.parentElement||document.body;
+          if(container&&!bstLwParentMutationObservers540.has(container)&&typeof MutationObserver==='function'){
+            const mo=new MutationObserver(records=>{
+              let chartTreeChanged=false;
+              for(const rec of records){
+                for(const node of [...(rec.addedNodes||[]),...(rec.removedNodes||[])]){
+                  if(node?.nodeType!==1)continue;
+                  try{if(node.matches?.('.tv-lightweight-charts')||node.querySelector?.('.tv-lightweight-charts')){chartTreeChanged=true;break;}}catch(_){}
+                }
+                if(chartTreeChanged)break;
+              }
+              if(bstLwResizeTimer540)clearTimeout(bstLwResizeTimer540);
+              bstLwResizeTimer540=setTimeout(()=>{
+                bstLwResizeTimer540=0;bstLwObserveRoots540();
+                // Bubinga replaces the chart root during instrument changes.
+                // Re-apply the last verified request only after the new root has
+                // had time to mount; do not touch currency-selection controls.
+                if(chartTreeChanged&&bstLwLastRequest540&&!document.hidden){
+                  const req={...bstLwLastRequest540,__layoutRefresh:Date.now(),__layoutReason:'chart-root-replaced'};
+                  void bstLwDrainRequests540(req);
+                }
+              },chartTreeChanged?900:180);
+            });
+            try{mo.observe(container,{childList:true,subtree:true});bstLwParentMutationObservers540.set(container,mo)}catch(_){}
+          }
+        }
+      }
+      bstLwCleanupOrphanOverlays540();
+    }catch(_){}
+  }
+  function bstLwRasterInvalidateFromEvent540(ev){
+    try{const root=ev?.target?.closest?.('.tv-lightweight-charts');if(!root)return;bstLwScheduleRestore540(root,ev.type||'chart-gesture')}catch(_){}
+  }
+  document.addEventListener('wheel',bstLwRasterInvalidateFromEvent540,{capture:true,passive:true});
+  document.addEventListener('pointerup',bstLwRasterInvalidateFromEvent540,true);
+  document.addEventListener('touchend',bstLwRasterInvalidateFromEvent540,{capture:true,passive:true});
+  window.addEventListener('resize',()=>{try{for(const root of document.querySelectorAll('.tv-lightweight-charts'))bstLwScheduleRestore540(root,'window-resize');bstLwObserveRoots540()}catch(_){}},{passive:true});
+  try{bstLwObserveRoots540()}catch(_){}
+  function bstLwRasterSignature(req,canvas,groups,rect,extra=''){
+    const tail=Array.isArray(req?.sourceBars)?req.sourceBars.slice(-3).map(b=>[b?.t,b?.o,b?.h,b?.l,b?.c].join(':')).join('|'):'';
+    const marks=Array.isArray(req?.marks)?req.marks.slice(-48).map(m=>[m?.entry,m?.end,m?.dir,m?.result,m?.kind].join(':')).join('|'):'';
+    const pixels=groups.slice(0,groups.length).map(g=>[Math.round(g.cx),g.y0,g.y1,g.bodyY0,g.bodyY1,g.dir].join(',')).join(';');
+    return [req?.target,canvas.width,canvas.height,Math.round(rect.left),Math.round(rect.top),Math.round(rect.width),Math.round(rect.height),req?.indicatorsEnabled,req?.nativeStudiesPresent?.ma,req?.nativeStudiesPresent?.bb,tail,marks,pixels,extra].join('~');
+  }
+  function bstLwRasterReadGroups(canvas){
+    const old=bstLwRasterPixelCache.get(canvas);if(old&&Date.now()-old.at<10000&&canvas.width===old.width&&canvas.height===old.height)return old.groups;
+    try{const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return null;const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;const groups=bstLwRasterColumnsFromPixels(canvas.width,canvas.height,data);bstLwRasterPixelCache.set(canvas,{at:Date.now(),width:canvas.width,height:canvas.height,groups});return groups}catch(e){return null}
+  }
+  // v4.5.43: if OHLC-to-pixel matching cannot be proven, indicators are still
+  // drawn from the visible candle bodies themselves. On a linear price axis,
+  // EMA/BB are affine-invariant: smoothing close-Y pixels produces the same
+  // screen geometry as smoothing close prices. This avoids inventing a price
+  // scale or refusing all indicators because the feed history has gaps.
+  function bstLwSmoothPath539(points,maxGapPx=Infinity){
+    if(!Array.isArray(points)||points.length<2)return '';
+    const p=points.filter(q=>Number.isFinite(q?.x)&&Number.isFinite(q?.y));if(p.length<2)return '';
+    const chunks=[];let chunk=[];for(const q of p){if(chunk.length&&q.x-chunk[chunk.length-1].x>maxGapPx){if(chunk.length>1)chunks.push(chunk);chunk=[];}chunk.push(q)}if(chunk.length>1)chunks.push(chunk);
+    const path=[];for(const part of chunks){
+      path.push(`M ${part[0].x.toFixed(2)} ${part[0].y.toFixed(2)}`);
+      for(let i=0;i<part.length-1;i++){
+        const a=part[i],b=part[i+1],prev=part[i-1]||a,next=part[i+2]||b,dx=b.x-a.x;
+        let c1x=a.x+(b.x-prev.x)/6,c2x=b.x-(next.x-a.x)/6;
+        let c1y=a.y+(b.y-prev.y)/6,c2y=b.y-(next.y-a.y)/6;
+        c1x=Math.max(a.x+dx*.18,Math.min(a.x+dx*.48,c1x));
+        c2x=Math.max(a.x+dx*.52,Math.min(b.x-dx*.18,c2x));
+        // No overshoot: rounded corners stay within neighbouring price samples.
+        const lo=Math.min(a.y,b.y),hi=Math.max(a.y,b.y),pad=Math.min(2.5,Math.abs(b.y-a.y)*.08);
+        c1y=Math.max(lo-pad,Math.min(hi+pad,c1y));c2y=Math.max(lo-pad,Math.min(hi+pad,c2y));
+        path.push(`C ${c1x.toFixed(2)} ${c1y.toFixed(2)} ${c2x.toFixed(2)} ${c2y.toFixed(2)} ${b.x.toFixed(2)} ${b.y.toFixed(2)}`);
+      }
+    }
+    return path.join(' ');
+  }
+  function bstLwVisibleMarkerIndex(rows,visibleStart,anchorIndex,time,priceHint,priceField,interval){
+    const t=bstLwTime(time);if(!Number.isFinite(t)||!Array.isArray(rows)||visibleStart<0||anchorIndex>=rows.length||visibleStart>anchorIndex)return -1;
+    let lo=visibleStart,hi=anchorIndex+1;while(lo<hi){const mid=(lo+hi)>>1;if(rows[mid].t<t)lo=mid+1;else hi=mid;}
+    let best=-1,score=Infinity;
+    for(let j=Math.max(visibleStart,lo-2);j<Math.min(anchorIndex+1,lo+3);j++){
+      const b=rows[j],dt=Math.abs(b.t-t);if(dt>interval*1.05)continue;
+      const nearLive=t>=rows[anchorIndex].t-interval*3,hasPrice=Number.isFinite(Number(priceHint));
+      let priceGap=0,priceTol=Infinity;
+      if(hasPrice){priceGap=Math.abs(Number(priceHint)-Number(b[priceField||'c']));priceTol=Math.max(Math.abs(b.h-b.l)*1.45,Math.abs(Number(priceHint))*.000003,1e-8);}
+      if(dt>interval*.55&&(!nearLive||!hasPrice||priceGap>priceTol*1.6))continue;
+      const v=dt/Math.max(1,interval)+(hasPrice?Math.min(5,priceGap/Math.max(priceTol,1e-12))*.16:0);
+      if(v<score){score=v;best=j;}
+    }
+    return best;
+  }
+  function bstLwRasterDrawPixelIndicators(req,root,canvas,groups,interval,sourceInterval,bars=[]){
+    try{
+      const native=req?.nativeStudiesPresent||{},drawMa=req?.indicatorsEnabled!==false&&native.ma!==true,drawBb=req?.indicatorsEnabled!==false&&native.bb!==true&&!req?.hideBb;
+      if(!drawMa&&!drawBb){bstLwRasterClear(root);return {ok:true,indicatorsOk:true,marksOk:false,mode:native.ma||native.bb?'TRADINGVIEW_NATIVE_STUDIES':'INDICATORS_DISABLED',api:'native-study-or-disabled',target:String(req?.target||''),bars:0,candlesDetected:groups.length,bodyCandles:0,indicatorLines:0,indicatorPoints:0,markerCount:0,requestedMarks:Array.isArray(req?.marks)?req.marks.length:0,nativeStudiesPresent:{ma:native.ma===true,bb:native.bb===true},reason:native.ma||native.bb?'NATIVE_STUDIES_OWN_INDICATORS':'INDICATORS_DISABLED'};}
+      const rect=canvas.getBoundingClientRect();if(rect.width<80||rect.height<100)return {ok:false,reason:'CANDLE_CANVAS_RECT_INVALID'};
+      const signature=bstLwRasterSignature({...req,sourceBars:[]},canvas,groups,rect,'PIXEL_SPACE_SMOOTH543');
+      const cached=bstLwRasterRenderCache.get(root);if(cached&&cached.signature===signature&&cached.svg?.isConnected)return {...cached.result,cached:true};
+      const ordered=groups.filter(g=>g&&Number.isFinite(g.cx)).slice().sort((a,b)=>a.cx-b.cx);
+      const gaps=[];for(let i=1;i<ordered.length;i++){const dx=ordered[i].cx-ordered[i-1].cx;if(dx>=3&&dx<canvas.width*.25)gaps.push(dx)}
+      gaps.sort((a,b)=>a-b);const medianSpacing=gaps.length?gaps[Math.floor(gaps.length/2)]:Math.max(8,canvas.width/Math.max(20,ordered.length));
+      const anchors=ordered.filter(g=>g.bodyMode==='BODY'&&Number.isFinite(g.bodyY0)&&Number.isFinite(g.bodyY1)&&g.bodyY1>=g.bodyY0&&g.bodyStrength>=.48)
+        .map(g=>({x:g.cx,y:g.bodyDir==='HIGH'?g.bodyY0:g.bodyY1,dir:g.bodyDir,confidence:g.bodyStrength,interpolated:false}));
+      const samples=[];let interpolated=0;
+      for(const g of ordered){
+        const direct=anchors.find(a=>Math.abs(a.x-g.cx)<.01);
+        if(direct){samples.push(direct);continue;}
+        let left=null,right=null;for(const a of anchors){if(a.x<g.cx)left=a;else if(a.x>g.cx){right=a;break;}}
+        const span=left&&right?right.x-left.x:Infinity;
+        if(left&&right&&span<=medianSpacing*2.25){
+          const ratio=(g.cx-left.x)/span;samples.push({x:g.cx,y:left.y+(right.y-left.y)*ratio,dir:g.dir,confidence:.25,interpolated:true});interpolated++;
+        }
+      }
+      samples.sort((a,b)=>a.x-b.x);
+      const required=drawMa||drawBb?20:9,anchorRatio=ordered.length?anchors.length/ordered.length:0;
+      if(samples.length<required||anchors.length<Math.max(9,Math.ceil(Math.min(ordered.length,required)*.7))||anchorRatio<.50){
+        return {ok:false,reason:'INSUFFICIENT_RELIABLE_BODY_ANCHORS',candlesDetected:groups.length,bodyCandles:anchors.length,usableCandles:samples.length,bodyAnchorRatio:Number(anchorRatio.toFixed(3)),interpolatedCandles:interpolated,requiredForEMA9:9,requiredForEMA20AndBB:20,medianCandleSpacingPx:Number(medianSpacing.toFixed(2))};
+      }
+      const closeY=samples.map((s,i)=>{
+        if(!s.interpolated&&s.confidence>=.78)return s.y;
+        const window=samples.slice(Math.max(0,i-2),Math.min(samples.length,i+3)).map(q=>q.y).sort((a,b)=>a-b);
+        const med=window[Math.floor(window.length/2)];const dev=window.map(v=>Math.abs(v-med)).sort((a,b)=>a-b),mad=dev[Math.floor(dev.length/2)]||0;
+        const limit=Math.max(5,3*1.4826*mad);return Math.abs(s.y-med)>limit?med:s.y;
+      });
+      const ema=period=>{const out=[],k=2/(period+1);let value=closeY[0];for(let i=0;i<closeY.length;i++){value=i?value+(closeY[i]-value)*k:closeY[i];if(i>=period-1)out.push({i,value})}return out};
+      const ema9=ema(9),ema20=ema(20),bbUpper=[],bbMid=[],bbLower=[];
+      for(let i=19;i<closeY.length;i++){const window=closeY.slice(i-19,i+1),mean=window.reduce((a,b)=>a+b,0)/20,variance=window.reduce((a,b)=>a+(b-mean)**2,0)/20,sd=Math.sqrt(variance);bbUpper.push({i,value:mean-2*sd});bbMid.push({i,value:mean});bbLower.push({i,value:mean+2*sd})}
+      const parent=document.body||document.documentElement;if(!parent)return {ok:false,reason:'FRAME_BODY_NOT_READY'};
+      let svg=bstLwRasterSvgByRoot.get(root);if(!svg||!svg.isConnected){svg=bstLwRasterSvgEl('svg',{},parent);svg.setAttribute('data-bst539-pixel-indicators','1');svg.__bstLwOwner540=root;bstLwRasterSvgByRoot.set(root,svg)}bstLwRasterCanvasByRoot.set(root,canvas);
+      svg.replaceChildren();svg.setAttribute('viewBox',`0 0 ${rect.width} ${rect.height}`);svg.setAttribute('preserveAspectRatio','none');
+      Object.assign(svg.style,{position:'fixed',left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px',overflow:'visible',pointerEvents:'none',zIndex:'2147483000',display:'block'});
+      const xOf=i=>samples[i].x*rect.width/canvas.width,yOf=y=>y*rect.height/canvas.height;
+      const defs=[...(drawMa?[['EMA9',ema9,'#FFE04A',3.2,''],['EMA20',ema20,'#16E0D0',2.9,'']]:[]),...(drawBb?[['BB上限',bbUpper,'#AFA0FF',1.8,''],['BB中央',bbMid,'#E3DCFF',1.55,'6 4'],['BB下限',bbLower,'#AFA0FF',1.8,'']]:[])];
+      let indicatorPoints=0,indicatorLines=0;const lineCounts={},paths={};
+      for(const [key,data,color,width,dash] of defs){
+        const pts=data.map(p=>({x:xOf(p.i),y:yOf(p.value)})).filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.y>-60&&p.y<rect.height+60);
+        lineCounts[key]=pts.length;if(pts.length>=2){const d=bstLwSmoothPath539(pts,medianSpacing*1.8*rect.width/canvas.width);if(d){paths[key]=pts;bstLwRasterSvgEl('path',{d,fill:'none',stroke:'#061522','stroke-width':width+1.45,'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':dash,'vector-effect':'non-scaling-stroke',opacity:.78},svg);bstLwRasterSvgEl('path',{d,fill:'none',stroke:color,'stroke-width':width,'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':dash,'vector-effect':'non-scaling-stroke',opacity:key.startsWith('bb')?.88:1},svg);indicatorLines++;indicatorPoints+=pts.length}}
+      }
+      // A very light BB fill improves readability without hiding the candles.
+      if(drawBb&&paths.BB上限?.length>=2&&paths.BB下限?.length>=2){
+        const top=paths.BB上限,bottom=paths.BB下限,band=`M ${top.map(p=>`${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(' L ')} L ${bottom.slice().reverse().map(p=>`${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(' L ')} Z`;
+        bstLwRasterSvgEl('path',{d:band,fill:'#A99AFF','fill-opacity':'.075',stroke:'none'},svg);
+        // Keep the band behind indicator strokes by moving it to the first child.
+        const bandEl=svg.lastElementChild;if(bandEl&&svg.firstChild!==bandEl)svg.insertBefore(bandEl,svg.firstChild);
+      }
+      // Recent journal markers can still be projected when the global OHLC-to-pixel
+      // regression is unavailable. Anchor the visible candle sequence to the live
+      // quote and only place events close to the newest visible bars.
+      let markerCount=0,entryCount=0,resultCount=0,markerAlignment='NO_LIVE_TAIL_ANCHOR';
+      const rows=Array.isArray(bars)?bars:[];
+      let quoteClose=NaN;for(let e=root,n=0;e&&n<10;e=e.parentElement,n++){const tx=String(e.innerText||e.textContent||'');const m=tx.match(/\bC\s*([-+]?\d[\d,]*(?:\.\d+)?)/i);if(m){quoteClose=Number(m[1].replace(/,/g,''));break}}
+      let anchorIndex=-1,anchorGap=Infinity;
+      if(rows.length&&Number.isFinite(quoteClose)){
+        const recent=rows.slice(-4),range=Math.max(1e-9,...recent.map(b=>b.h-b.l)),tol=Math.max(Math.abs(quoteClose)*.00003,range*1.5,1e-8);
+        for(let j=Math.max(0,rows.length-4);j<rows.length;j++){const gap=Math.abs(rows[j].c-quoteClose);if(gap<anchorGap){anchorGap=gap;anchorIndex=j}}
+        if(anchorGap>tol)anchorIndex=-1;
+      }
+      if(anchorIndex>=0&&ordered.length>=5){
+        const visibleStart=Math.max(0,anchorIndex-(ordered.length-1));
+        const available=anchorIndex-visibleStart+1,groupOffset=Math.max(0,ordered.length-available),byBar=new Map();
+        const nearestIndex=(time,priceHint,priceField)=>bstLwVisibleMarkerIndex(rows,visibleStart,anchorIndex,time,priceHint,priceField,interval);
+        for(const m of (Array.isArray(req?.marks)?req.marks:[]).slice(-48)){
+          const result=String(m?.result||''),resolved=result==='○'||result==='×'||result==='△';
+          const t=resolved?(m.end??m.entry):m.entry,price=resolved?(m.exitPrice??m.endOhlc?.c??m.exit):(m.entryPrice??m.entryOhlc?.o??m.entryOhlc?.open),field=resolved?'c':'o';
+          const idx=nearestIndex(t,price,field),vi=idx-visibleStart+groupOffset;
+          if(idx<0||vi<0||vi>=ordered.length)continue;
+          const existing=byBar.get(vi);if(existing?.resolved&&!resolved)continue;
+          if(!existing||resolved||!existing.resolved)byBar.set(vi,{m,result,resolved});
+        }
+        const drawMark=(x,y,label,color)=>{
+          if(!Number.isFinite(x)||!Number.isFinite(y)||y<-22||y>rect.height+22)return false;
+          const g=bstLwRasterSvgEl('g',{},svg);
+          bstLwRasterSvgEl('circle',{cx:x,cy:y,r:7.2,fill:'#071A2B','fill-opacity':'.98',stroke:color,'stroke-width':2.0},g);
+          bstLwRasterSvgEl('text',{x,y:y+.35,'text-anchor':'middle','dominant-baseline':'central',fill:color,'font-size':label.length>1?9:11,'font-weight':'800','font-family':'Arial,sans-serif'},g).textContent=label;return true;
+        };
+        for(const [vi,item] of byBar){
+          const g=ordered[vi];if(!g)continue;
+          if(item.resolved){
+            const result=item.result,priceY=result==='○'?(Number.isFinite(g.bodyY0)?g.bodyY0:g.y0)-10:(Number.isFinite(g.bodyY1)?g.bodyY1:g.y1)+10;
+            if(drawMark(g.cx*rect.width/canvas.width,priceY*rect.height/canvas.height,result,result==='○'?'#42ECA0':result==='×'?'#FF5975':'#D5DEEB')){markerCount++;resultCount++}
+          }else{
+            const dir=String(item.m?.dir||'').toUpperCase();if(!['HIGH','LOW'].includes(dir))continue;
+            const py=dir==='HIGH'?(Number.isFinite(g.bodyY1)?g.bodyY1:g.y1)+10:(Number.isFinite(g.bodyY0)?g.bodyY0:g.y0)-10;
+            if(drawMark(g.cx*rect.width/canvas.width,py*rect.height/canvas.height,dir==='HIGH'?'▲':'▼',dir==='HIGH'?'#35E6A1':'#FF8192')){markerCount++;entryCount++}
+          }
+        }
+        markerAlignment='LIVE_RIGHT_EDGE_OHLC';
+      }
+      const legend=bstLwRasterSvgEl('g',{},svg);bstLwRasterSvgEl('rect',{x:5,y:5,width:150,height:24,rx:6,fill:'#061522','fill-opacity':'.91',stroke:'#8DA4BA','stroke-opacity':'.55'},legend);
+      bstLwRasterSvgEl('text',{x:11,y:21,fill:'#FFE04A','font-size':10,'font-weight':800,'font-family':'Arial,sans-serif'},legend).textContent='EMA9';
+      bstLwRasterSvgEl('text',{x:53,y:21,fill:'#16E0D0','font-size':10,'font-weight':800,'font-family':'Arial,sans-serif'},legend).textContent='EMA20';
+      bstLwRasterSvgEl('text',{x:111,y:21,fill:'#E3DCFF','font-size':10,'font-weight':800,'font-family':'Arial,sans-serif'},legend).textContent='BB';
+      const requiredLines=(drawMa?2:0)+(drawBb?3:0),ok=indicatorLines===requiredLines;
+      const result={ok,indicatorsOk:ok,marksOk:markerCount>0||!Array.isArray(req?.marks)||req.marks.length===0,mode:'PIXEL_SPACE_INDICATORS_SMOOTH',api:'visible-candle-body-pixels',target:String(req?.target||''),root:{width:Math.round(rect.width),height:Math.round(rect.height)},bars:0,totalBars:rows.length,interval,sourceInterval,candlesDetected:groups.length,bodyCandles:anchors.length,usableCandles:samples.length,bodyAnchorRatio:Number(anchorRatio.toFixed(3)),interpolatedCandles:interpolated,medianCandleSpacingPx:Number(medianSpacing.toFixed(2)),projection:{method:'CANDLE_BODY_CLOSE_PIXEL_SPACE',scale:'chart-native-screen-linear',priceTimeAlignmentRequired:false,visualSmoothing:'CATMULL_ROM_NO_OVERSHOOT',outlierCorrection:'LOW_CONFIDENCE_HAMPEL'},indicatorLines,indicatorPoints,indicatorCounts:lineCounts,nativeStudiesPresent:{ma:native.ma===true,bb:native.bb===true},markerCount,entryCount,resultCount,requestedMarks:Array.isArray(req?.marks)?req.marks.length:0,markerAlignment,reason:!ok?'PIXEL_INDICATOR_LINES_INCOMPLETE':markerCount===0&&Array.isArray(req?.marks)&&req.marks.length?'RECENT_MARKERS_NOT_IN_VISIBLE_TAIL':''};
+      bstLwRasterRenderCache.set(root,{signature,svg,result});return result;
+    }catch(e){return {ok:false,reason:'PIXEL_INDICATOR_OVERLAY_ERROR',error:String(e?.message||e).slice(0,140)}}
+  }
+  function bstLwRasterDraw(req,root,bars,items,interval,sourceInterval){
+    try{
+      // Cross-check the feed's latest prices against the live chart OHLC label
+      // before using pixel geometry. A different instrument or stale feed must
+      // never receive projected indicator/signal coordinates.
+      let quoteClose=NaN;for(let e=root,n=0;e&&n<10;e=e.parentElement,n++){const tx=String(e.innerText||e.textContent||'');const m=tx.match(/\bC\s*([-+]?\d[\d,]*(?:\.\d+)?)/i);if(m){quoteClose=Number(m[1].replace(/,/g,''));break}}
+      if(Number.isFinite(quoteClose)){const recent=bars.slice(-4),diff=Math.min(...recent.map(b=>Math.abs(b.c-quoteClose))),range=Math.max(1e-9,...recent.map(b=>b.h-b.l)),tol=Math.max(Math.abs(quoteClose)*.00003,range*1.5,1e-8);if(diff>tol)return {ok:false,reason:'SOURCE_PRICE_NOT_MATCHING_CHART',quoteClose,sourceClose:bars.at(-1)?.c,priceGap:Number(diff.toPrecision(6)),tolerance:Number(tol.toPrecision(6)),bars:bars.length}}
+      const canvases=[...root.querySelectorAll('canvas')].filter(c=>c.width>300&&c.height>300&&c.getBoundingClientRect().width>150&&c.getBoundingClientRect().height>200);
+      if(!canvases.length)return {ok:false,reason:'RASTER_CANDLE_CANVAS_NOT_FOUND',bars:bars.length};
+      let selected=null;const canvasCandidates=[];
+      const recentBars=bars.slice(-4),recentRange=Math.max(1e-9,...recentBars.map(b=>b.h-b.l));
+      const liveTolerance=Math.max(Math.abs(quoteClose||0)*.00003,recentRange*1.5,1e-8);
+      const liveQuoteMatches=Number.isFinite(quoteClose)&&recentBars.some(b=>Math.abs(b.c-quoteClose)<=liveTolerance);
+      for(const canvas of canvases.slice(0,2)){
+        const groups=bstLwRasterReadGroups(canvas);if(!groups)continue;
+        let fit=null;
+        // Try a verified newest-OHLC tail fit before the global historical search.
+        // It still works when zoom/pan leaves only a short visible candle window.
+        if(liveQuoteMatches&&groups.length>=5&&bars.length>=groups.length){
+          const tailStart=bars.length-groups.length,tail=bars.slice(tailStart),tailFit=bstLwRasterFitWindow(tail,groups);
+          if(tailFit){
+            const last=groups[groups.length-1];
+            const anchorY=last.bodyMode==='BODY'&&Number.isFinite(last.bodyY0)&&Number.isFinite(last.bodyY1)?(last.bodyY0+last.bodyY1)/2:(last.y0+last.y1)/2;
+            const quoteY=tailFit.intercept+tailFit.slope*quoteClose;
+            const liveEdgeTolerance=Math.max(24,canvas.height*.055);
+            if(Number.isFinite(quoteY)&&Math.abs(quoteY-anchorY)<=liveEdgeTolerance){
+              fit={...tailFit,start:tailStart+tailFit.start,end:tailStart+tailFit.end,source:'LIVE_RIGHT_EDGE_OHLC',score:tailFit.score};
+            }
+          }
+        }
+        if(!fit)fit=groups.length>=5?bstLwRasterFitWindow(bars,groups):null;
+        canvasCandidates.push({canvas,groups,fit});
+        if(fit&&(!selected||fit.score<selected.fit.score))selected={canvas,groups,fit};
+      }
+      if(!selected){
+        selected=canvasCandidates.filter(x=>x.groups.length>=5).sort((a,b)=>b.groups.length-a.groups.length)[0]||null;
+      }
+      if(!selected||selected.groups.length<5)return {ok:false,reason:'CANDLE_PIXELS_NOT_FOUND',bars:bars.length,candidates:Math.max(0,...canvasCandidates.map(x=>x.groups.length)),canvasCandidates:canvasCandidates.map(x=>({width:x.canvas.width,height:x.canvas.height,groups:x.groups.length,fit:!!x.fit}))};
+      const {canvas,groups}=selected;let fit=selected.fit||bstLwRasterFitWindow(bars,groups);const bodyFit=fit?{matchedStart:fit.start,matchedEnd:fit.end,median:fit.median,mean:fit.mean,r2:fit.r2,directionMatch:fit.directionMatch}:null;let axisFit=null;if(!fit){axisFit=bstLwRasterFitFromAxis(root,canvas,bars,groups);fit=axisFit;}if(!fit){const pixelResult=bstLwRasterDrawPixelIndicators(req,root,canvas,groups,interval,sourceInterval,bars);if(pixelResult.ok)return {...pixelResult,apiCandidates:0,roots:1,scanned:0,alignmentFallback:'PRICE_TIME_ALIGNMENT_FAILED',alignmentDetails:{bars:bars.length,candles:groups.length,bodyFit,axisFit:!!axisFit},marksNotDrawnReason:pixelResult.markerCount>0?'':'MARKER_TIME_ALIGNMENT_UNAVAILABLE'};return {ok:false,reason:'PRICE_TIME_ALIGNMENT_FAILED',bars:bars.length,candles:groups.length,bodyCandles:pixelResult.bodyCandles||0,canvas:{width:canvas.width,height:canvas.height,cssWidth:Math.round(canvas.getBoundingClientRect().width),cssHeight:Math.round(canvas.getBoundingClientRect().height)},bodyFit,axisFit:!!axisFit,axisFallback:'NO_VERIFIED_PRICE_AXIS_OR_BODY_FIT',pixelFallbackReason:pixelResult.reason||'',pixelFallbackDetails:pixelResult};}
+      const rect=canvas.getBoundingClientRect();if(rect.width<80||rect.height<100)return {ok:false,reason:'CANDLE_CANVAS_RECT_INVALID'};
+      const signature=bstLwRasterSignature({...req,sourceBars:bars,marks:items},canvas,groups,rect,'OHLC:'+fit.start+':'+fit.end+':'+Number(fit.slope).toPrecision(8)+':'+Number(fit.intercept).toPrecision(8));
+      const cached=bstLwRasterRenderCache.get(root);if(cached&&cached.signature===signature&&cached.svg?.isConnected)return {...cached.result,cached:true};
+      const parent=document.body||document.documentElement;if(!parent)return {ok:false,reason:'FRAME_BODY_NOT_READY'};
+      let svg=bstLwRasterSvgByRoot.get(root);if(!svg||!svg.isConnected){svg=bstLwRasterSvgEl('svg',{},parent);svg.setAttribute('data-bst528-raster-overlay','1');svg.__bstLwOwner540=root;bstLwRasterSvgByRoot.set(root,svg)}bstLwRasterCanvasByRoot.set(root,canvas);
+      svg.replaceChildren();svg.setAttribute('viewBox',`0 0 ${rect.width} ${rect.height}`);svg.setAttribute('preserveAspectRatio','none');
+      Object.assign(svg.style,{position:'fixed',left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px',overflow:'visible',pointerEvents:'none',zIndex:'2147483000',display:'block'});
+      const xOf=i=>groups[i-fit.start].cx*rect.width/canvas.width;
+      const yOf=price=>(fit.intercept+fit.slope*price)*rect.height/canvas.height;
+      const barsWindow=bars.slice(fit.start,fit.end+1),alignedVideo=bstLwResampleVideo(req?.videoSeries,interval,sourceInterval),features=bstLwIndicators(bars,alignedVideo),featureMaps={};
+      for(const [key,arr] of Object.entries(features))if(Array.isArray(arr))featureMaps[key]=new Map(arr.filter(q=>Number.isFinite(Number(q.value))).map(q=>[q.time,q.value]));
+      const native=req?.nativeStudiesPresent||{},defs=[...(req?.indicatorsEnabled!==false&&native.ma!==true?[['ema9','#FFD84D',2.8,''],['ema20','#24D8D0',2.6,'']]:[]),...(req?.indicatorsEnabled!==false&&native.bb!==true&&!req?.hideBb?[['bbUpper','#AFA0FF',1.45,''],['bbMid','#E3DCFF',1.25,'6 4'],['bbLower','#AFA0FF',1.45,'']]:[]),...(req?.indicatorsEnabled!==false?[['stBull','#36DDA0',1.9,''],['stBear','#FF7189',1.9,''],['zoneTop','#E4B85F',1.1,'5 4'],['zoneBottom','#E4B85F',1.1,'5 4'],['zoneMid','#F3D799',.95,'2 4']]:[])];
+      let indicatorPoints=0,indicatorLines=0;
+      if(req?.indicatorsEnabled!==false){for(const [key,color,width,dash] of defs){const pts=[];for(let i=fit.start;i<=fit.end;i++){const b=bars[i],v=featureMaps[key].get(b.t);if(!Number.isFinite(v))continue;const x=xOf(i),y=yOf(v);if(Number.isFinite(x)&&Number.isFinite(y)&&y>-80&&y<rect.height+80)pts.push(`${x.toFixed(2)},${y.toFixed(2)}`)}if(pts.length>=2){const points=pts.join(' ');bstLwRasterSvgEl('polyline',{points,fill:'none',stroke:'#061522','stroke-width':width+1.35,'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':dash||'','vector-effect':'non-scaling-stroke',opacity:.78},svg);bstLwRasterSvgEl('polyline',{points,fill:'none',stroke:color,'stroke-width':width,'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':dash||'','vector-effect':'non-scaling-stroke',opacity:key.startsWith('bb')?.9:1},svg);indicatorLines++;indicatorPoints+=pts.length}}}
+      const barIndexFor=(time,priceHint,field)=>bstLwPriceTimeIndex(bars,fit.start,fit.end,time,priceHint,field,interval);
+      const addBadge=(x,y,label,color,fill)=>{if(!Number.isFinite(x)||!Number.isFinite(y)||y<-30||y>rect.height+30)return false;const g=bstLwRasterSvgEl('g',{},svg);bstLwRasterSvgEl('circle',{cx:x,cy:y,r:7.1,fill:fill||'#102235',stroke:color,'stroke-width':1.7},g);bstLwRasterSvgEl('text',{x,y:y+.35,'text-anchor':'middle','dominant-baseline':'central',fill:color,'font-size':label.length>1?7.6:10.5,'font-weight':'800','font-family':'Arial,sans-serif'},g).textContent=label;return true};
+      let markerCount=0,entryCount=0,resultCount=0,offscreenEntryCount=0,offscreenResultCount=0;
+      const sourceIndexFor=(time,priceHint,field)=>bstLwPriceTimeIndex(bars,0,bars.length-1,time,priceHint,field,interval);
+      for(const m of (Array.isArray(items)?items:[]).slice(-80)){
+        if(!['HIGH','LOW'].includes(String(m?.dir||'').toUpperCase()))continue;
+        const result=String(m.result||'');
+        if(result==='○'||result==='×'||result==='△'){
+          const resultPrice=m.exitPrice??m.endOhlc?.c??m.exit,ri=barIndexFor(m.end??m.entry,resultPrice,'c');if(ri>=fit.start&&ri<=fit.end){const b=bars[ri],pad=Math.max((b.h-b.l)*.35,Math.abs(b.c)*.000012),price=result==='○'?b.h+pad:b.l-pad,color=result==='○'?'#42eca0':result==='×'?'#ff5975':'#c8d2df';if(addBadge(xOf(ri),yOf(price),result,color,'#102235')){resultCount++;markerCount++}}else if(sourceIndexFor(m.end??m.entry,resultPrice,'c')>=0)offscreenResultCount++;
+        }else{
+          const entryPrice=m.entryPrice??m.entryOhlc?.o??m.entryOhlc?.open,ei=barIndexFor(m.entry,entryPrice,'o');if(ei>=fit.start&&ei<=fit.end){const b=bars[ei],pad=Math.max((b.h-b.l)*.22,Math.abs(b.c)*.000008),dir=String(m.dir).toUpperCase(),price=dir==='HIGH'?b.l-pad:b.h+pad,x=xOf(ei),y=yOf(price),glyph=dir==='HIGH'?'▲':'▼',color=dir==='HIGH'?'#35e6a1':'#ff8192';if(addBadge(x,y,glyph,color,'#102235')){entryCount++;markerCount++}}else if(sourceIndexFor(m.entry,entryPrice,'o')>=0)offscreenEntryCount++;
+        }
+      }
+      const offscreenMarkerCount=offscreenEntryCount+offscreenResultCount;
+      const indicatorsOk=req?.indicatorsEnabled===false||indicatorLines>=1,marksOk=items.length===0||markerCount>0;
+      const mode=req?.indicatorsEnabled===false?'RASTER_MARKERS_ONLY':'DOM_RASTER_OVERLAY';
+      const result={ok:indicatorsOk,indicatorsOk,marksOk,mode,api:'canvas-pixel-calibrated-svg',target:String(req?.target||''),root:{width:Math.round(rect.width),height:Math.round(rect.height)},bars:barsWindow.length,totalBars:bars.length,interval,sourceInterval,candlesDetected:groups.length,matchedStart:fit.start,matchedEnd:fit.end,projection:{method:fit.source||'OHLC_PIXEL_REGRESSION',medianErrorPx:Number(fit.median.toFixed(2)),meanErrorPx:Number(fit.mean.toFixed(2)),r2:Number(fit.r2.toFixed(4)),directionMatch:Number(fit.directionMatch.toFixed(4))},indicatorLines,indicatorPoints,indicatorCounts:{ema9:featureMaps.ema9.size,ema20:featureMaps.ema20.size,bbUpper:featureMaps.bbUpper.size,bbMid:featureMaps.bbMid.size,bbLower:featureMaps.bbLower.size},markerCount,entryCount,resultCount,requestedMarks:items.length,offscreenMarkerCount,offscreenEntryCount,offscreenResultCount,reason:!indicatorsOk?'EMA9_LINE_NOT_RENDERED':!marksOk?'NO_VISIBLE_MARKERS_IN_VIEW':'',indicatorAvailability:{ema9:featureMaps.ema9.size>=1,ema20:featureMaps.ema20.size>=1,bb:featureMaps.bbUpper.size>=1&&featureMaps.bbMid.size>=1&&featureMaps.bbLower.size>=1},indicatorMinimums:{ema9:9,ema20:20,bb:20}};
+      bstLwRasterRenderCache.set(root,{signature,svg,result});return result;
+    }catch(e){return {ok:false,reason:'DOM_RASTER_OVERLAY_ERROR',error:String(e?.message||e).slice(0,140)}}
+  }
+  function bstLwRasterFallback(req,found,bars0,items,target){
+    const roots=[...document.querySelectorAll('.tv-lightweight-charts')].filter(e=>{const r=e.getBoundingClientRect();return r.width>120&&r.height>100});
+    if(roots.length!==1){for(const e of document.querySelectorAll('.tv-lightweight-charts'))bstLwRasterClear(e);return {ok:false,reason:'RASTER_ROOT_NOT_UNIQUE',target,roots:roots.length,apiCandidates:found.charts.length,bars:bars0.length};}
+    const root=roots[0];if(!bstLwRasterSymbolMatches(root,target,req?.hostVerification)){bstLwRasterClear(root);return {ok:false,reason:'RASTER_SYMBOL_NOT_VERIFIED',target,roots:roots.length,bars:bars0.length,hostVerification:req?.hostVerification||null};}
+    if(!bars0.length){bstLwRasterClear(root);return {ok:false,reason:'SOURCE_BARS_EMPTY',target,roots:roots.length};}
+    const interval=bstLwInterval(root,bars0,Number(req?.sourceInterval)||60),sourceInterval=Number(req?.sourceInterval)||60;
+    if(interval+0.5<sourceInterval){bstLwRasterClear(root);return {ok:false,reason:'SOURCE_INTERVAL_TOO_COARSE',target,interval,sourceInterval,bars:bars0.length};}
+    const bars=interval>sourceInterval?bstLwAggregate(bars0,interval):bars0;
+    if(bars.length<9){bstLwRasterClear(root);return {ok:false,reason:'INSUFFICIENT_BARS_FOR_EMA9',target,bars:bars.length,requiredForEMA9:9,requiredForEMA20AndBB:20,interval};}
+    const result=bstLwRasterDraw(req,root,bars,items,interval,sourceInterval);
+    if(!result.ok){
+      const transient=new Set(['PRICE_TIME_ALIGNMENT_FAILED','CANDLE_PIXELS_NOT_FOUND','INSUFFICIENT_RELIABLE_BODY_ANCHORS','RASTER_CANDLE_CANVAS_NOT_FOUND','CANDLE_CANVAS_RECT_INVALID']);
+      const existing=bstLwRasterSvgByRoot.get(root);
+      if(transient.has(String(result.reason||''))&&existing?.isConnected){bstLwRepositionExisting540(root);return {...result,overlayPreserved:true,overlayRecovery:'WAITING_FOR_STABLE_RESIZE_FRAME'};}
+      bstLwRasterClear(root);
+    }
+    return result;
+  }
+  async function bstLwApply(req){
+    const target=bst31Norm(req?.target||''),bars0=bstLwNormalizeBars(req?.sourceBars),baseItems=Array.isArray(req?.marks)?req.marks:[],interval0=Number(req?.sourceInterval)||60,videoSignals=Array.isArray(req?.videoSeries?.signals)?req.videoSeries.signals:[],videoItems=videoSignals.map(q=>({entry:Number(q.entry),entryPrice:Number(q.entryPrice),dir:q.dir,kind:q.kind,prob:q.prob})),items=[...baseItems.filter(m=>!['○','×','△'].includes(String(m?.result||''))),...videoItems];
+    const found=bstLwDiscover(),hostVerified=req?.hostVerification?.verified===true&&Number(req?.hostVerification?.rootCount)===1&&bst31Norm(req?.hostVerification?.activeTab||target)===target,matched=found.charts.filter(q=>q.root&&(!target||bst31Norm(bstLocalName661())===target||bst31Norm(bstChartName661(q.chart))===target||bst31Norm(q.label).includes(target)||(hostVerified&&found.roots===1)));
+    if(!found.roots){
+      const fallback=bstLwRasterFallback(req,found,bars0,items,target);
+      if(fallback.ok||fallback.overlayPreserved)return {...fallback,apiCandidates:found.charts.length,roots:found.roots,scanned:found.scanned,apiReason:'LIGHTWEIGHT_API_DISCOVERY_TEMPORARILY_UNAVAILABLE'};
+      return {...fallback,reason:fallback.reason||'LIGHTWEIGHT_ROOT_NOT_FOUND',apiCandidates:found.charts.length,roots:found.roots,scanned:found.scanned,bars:bars0.length};
+    }
+    if(!matched.length){let cleared=0;for(const q of found.charts)if(q.root)cleared+=await bstLwClearOwned(q.chart);const fallback=bstLwRasterFallback(req,found,bars0,items,target);return {...fallback,apiCandidates:found.charts.length,roots:found.roots,scanned:found.scanned,cleared,apiReason:'LIGHTWEIGHT_API_NOT_EXPOSED'}};
+    const f=matched[0],chart=f.chart,root=f.root;if(!bars0.length){await bstLwClearOwned(chart);return {ok:false,reason:'SOURCE_BARS_EMPTY',target,api:f.label}};
+    const interval=bstLwInterval(root,bars0,interval0),sourceInterval=interval0;
+    if(interval+0.5<sourceInterval){await bstLwClearOwned(chart);return {ok:false,reason:'SOURCE_INTERVAL_TOO_COARSE',target,interval,sourceInterval,api:f.label}};
+    const bars=interval>sourceInterval?bstLwAggregate(bars0,interval):bars0;
+    if(bars.length<9){await bstLwClearOwned(chart);return {ok:false,reason:'INSUFFICIENT_BARS_FOR_EMA9',target,bars:bars.length,interval,api:f.label}};
+    let state=bstLwOwned.get(chart);if(!state){state={series:{},lastMarks:[],root,interval,api:f.label};bstLwOwned.set(chart,state)}state.root=root;state.interval=interval;
+    const alignedVideo=bstLwResampleVideo(req?.videoSeries,interval,sourceInterval),features=bstLwIndicators(bars,alignedVideo),closeData=bars.map(b=>({time:b.t,value:b.c})),indicatorsEnabled=req?.indicatorsEnabled!==false,native=req?.nativeStudiesPresent||{};
+    const styles={ema9:{color:'#FFE04A',lineWidth:3.4,priceLineVisible:false,lastValueVisible:false,title:'EMA9'},ema20:{color:'#16E0D0',lineWidth:3.0,priceLineVisible:false,lastValueVisible:false,title:'EMA20'},bbUpper:{color:'#AFA0FF',lineWidth:1.9,priceLineVisible:false,lastValueVisible:false,title:'BB Upper'},bbMid:{color:'#E3DCFF',lineWidth:1.6,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'BB Middle'},bbLower:{color:'#AFA0FF',lineWidth:1.9,priceLineVisible:false,lastValueVisible:false,title:'BB Lower'},stBull:{color:'#43E0A0',lineWidth:2.3,priceLineVisible:false,lastValueVisible:false,title:'SuperTrend LR Bull'},stBear:{color:'#FF7A91',lineWidth:2.3,priceLineVisible:false,lastValueVisible:false,title:'SuperTrend LR Bear'},zoneTop:{color:'#D5B46A',lineWidth:1.35,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'Consolidation High'},zoneBottom:{color:'#D5B46A',lineWidth:1.35,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'Consolidation Low'},zoneMid:{color:'#D5B46A',lineWidth:1,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'Consolidation Mid'},markers:{color:'rgba(0,0,0,0)',lineVisible:false,lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'Bubinga markers'}};
+    const counts={};for(const k of ['ema9','ema20','bbUpper','bbMid','bbLower']){
+      const group=k==='ema9'||k==='ema20'?'ma':'bb';
+      if(!indicatorsEnabled||native[group]===true||(group==='bb'&&req?.hideBb)){try{const old=state.series[k];if(old)chart.removeSeries?.(old)}catch(_){}delete state.series[k];if(state.dataCache)delete state.dataCache[k];counts[k]=true;}
+      else counts[k]=bstLwAddOrUpdate(chart,state,k,styles[k],features[k]);
+    }
+    const videoData=features;
+    const videoCounts={};
+    for(const k of ['stBull','stBear','zoneTop','zoneBottom','zoneMid']){const d=videoData[k]||[];videoCounts[k]=d.some(q=>Number.isFinite(Number(q.value)))?bstLwAddOrUpdate(chart,state,k,styles[k],d):true;if(!d.some(q=>Number.isFinite(Number(q.value)))&&state.series[k]){try{chart.removeSeries?.(state.series[k])}catch(_){}delete state.series[k];delete state.dataCache?.[k];}}
+    const arrowItems=items;
+    let markerSeries=state.series.markers;if(!markerSeries)markerSeries=state.series.markers=bstLwLineSeries(chart,styles.markers);
+    let markers=bstLwMakeMarkers(arrowItems,bars,interval),markerCount=0,markerMode='none';
+    if(markerSeries){
+      try{
+        // Reuse the marker base series and update only its changed tail; the old
+        // implementation re-sent all 900 close points every 4.5 seconds.
+        const baseReady=bstLwAddOrUpdate(chart,state,'markers',styles.markers,closeData);
+        const markerSignature=markers.map(m=>[m.time,m.position,m.color,m.shape,m.text].join(':')).join('|');
+        let applied=state.lastMarkerSignature===markerSignature&&state.markerApplied===true;
+        if(baseReady&&!applied){
+          if(typeof markerSeries.setMarkers==='function'){
+            markerSeries.setMarkers(markers);applied=true;markerMode='series.setMarkers';
+          }else{
+            const plugin=window.LightweightCharts?.createSeriesMarkers;
+            if(typeof plugin==='function'){
+              state.markerPlugin=state.markerPlugin||plugin(markerSeries,markers);
+              if(state.markerPlugin&&typeof state.markerPlugin.setMarkers==='function'){
+                state.markerPlugin.setMarkers(markers);applied=true;markerMode='createSeriesMarkers';
+              }
+            }
+          }
+          if(applied){state.lastMarkerSignature=markerSignature;state.markerApplied=true;}
+        }else if(baseReady&&applied)markerMode='cached-markers';
+        if(applied)markerCount=markers.length;
+        else if(!markerMode||markerMode==='none')markerMode='MARKER_API_UNAVAILABLE';
+      }catch(e){markerMode='MARKER_API_ERROR:'+String(e?.message||e).slice(0,80)}
+    }
+    // Lightweight Charts v5 exposes series marker plugins rather than the v4
+    // setMarkers method. Both paths use a dedicated extension-owned series.
+    const indicatorsOk=indicatorsEnabled?Object.entries(counts).every(([,v])=>v===true)&&videoCounts.stBull!==false&&videoCounts.stBear!==false&&videoCounts.zoneTop!==false&&videoCounts.zoneBottom!==false&&videoCounts.zoneMid!==false:true;
+    const marksOk=markers.length===0||markerCount===markers.length;
+    let offscreenMarkerCount=0;try{const vr=chart.timeScale?.().getVisibleRange?.();if(vr){const from=bstLwTime(vr.from),to=bstLwTime(vr.to);if(Number.isFinite(from)&&Number.isFinite(to))offscreenMarkerCount=markers.filter(m=>m.time<from||m.time>to).length}}catch(_){}
+    const ok=indicatorsOk&&marksOk;
+    if(!indicatorsOk){
+      const nativeFallback=bstLwRasterFallback({...req,nativeStudiesPresent:{ma:counts.ema9===true&&counts.ema20===true,bb:counts.bbUpper===true&&counts.bbMid===true&&counts.bbLower===true}},found,bars0,items,target);
+      if(nativeFallback.ok)return {...nativeFallback,nativeAttempt:{ok:false,reason:'LINE_SERIES_CREATE_FAILED',indicators:counts},nativeFallback:true};
+    }
+    return {ok,indicatorsOk,marksOk,mode:f.version,api:f.label,target,indicatorsEnabled,root:{width:Math.round(root.getBoundingClientRect().width),height:Math.round(root.getBoundingClientRect().height)},bars:bars.length,interval,sourceInterval,indicators:counts,videoIndicators:videoCounts,videoScore:videoData.latest||{},markerCount,markerMode,requestedMarks:arrowItems.length,visibleCandidateMarks:markers.length,offscreenMarkerCount,reason:!indicatorsOk?'LINE_SERIES_CREATE_FAILED':!marksOk?'MARKER_API_UNAVAILABLE':''};
+  }
+  document.addEventListener('bst31-lightweight-overlay-request',()=>{
+    try{let req={};try{req=JSON.parse(document.documentElement.getAttribute('data-bst31-lightweight-overlay')||'{}')}catch(_){}
+      bstLwLastRequest540=req;bstLwObserveRoots540();void bstLwDrainRequests540(req);
+    }catch(e){bstLwPublishResult540({ok:false,reason:'LIGHTWEIGHT_OVERLAY_ERROR',error:String(e?.message||e).slice(0,160)})}
+  });
+
+  document.addEventListener('bst31-tv-multibars-request',async()=>{
+    const done=x=>{try{document.documentElement.setAttribute('data-bst31-tv-multibars-result',JSON.stringify(x));document.dispatchEvent(new Event('bst31-tv-multibars-result'));}catch(_){}};
+    try{
+      const all=await bst31Candidates(),target=String(document.documentElement.getAttribute('data-bai-chart-target')||'').trim();
+      const items=JSON.parse(document.documentElement.getAttribute("data-bai-chart-marks")||"[]");
+      let picked=[];
+      if(target){
+        // Prefer the exact asset requested by the analysis panel. The previous
+        // release inspected only the first six chart facades, which could omit
+        // the active Bubinga pane when several TradingView frames were mounted.
+        const matched=await bst31TargetCharts(target);
+        if(matched.length)picked=matched.slice(0,1);
+      }else{
+        const sym=new Set();
+        for(const f of all){const k=bst31Norm(f.symbol)||String(f.label||'');if(k&&sym.has(k))continue;if(k)sym.add(k);picked.push(f);if(picked.length>=6)break;}
+      }
+      const rows=[];
+      if(!picked.length&&target){
+        // Target not found: clear only this extension's owned journal markers
+        // instead of painting them on a different asset's chart.
+        for(const f of all)await drawJournal(f.c,{symbol:'',resolution:'',bars:[]},[]);
+        done({ok:false,at:Date.now(),rows:[],reason:'TARGET_NOT_FOUND',target});
+        return;
+      }
+      for(const f of picked){const r=await bst31BarsFor(f);
+        // Always clear stale owned drawings on a failed fetch or symbol switch.
+        if(Array.isArray(items))r.markStatus=await drawJournal(f.c,r.ok?r:{symbol:r.symbol,resolution:'',bars:[]},items);
+        if(r.ok||r.symbol)rows.push(r);
+      }
+      done({ok:rows.some(x=>x.ok),at:Date.now(),rows,target});
+    }catch(e){done({ok:false,at:Date.now(),rows:[],error:String(e&&e.message||e).slice(0,160)})}
+  });
+
+  async function bst31RemoveOwned(chart,store,key){
+    const m=bst31Map(store,chart),it=m.get(key);if(!it)return; m.delete(key);
+    const ids=Array.isArray(it.ids)?it.ids:(it.id!=null?[it.id]:[]);
+    for(const id of ids){try{if(id!=null&&typeof chart.removeEntity==='function')await Promise.resolve(chart.removeEntity(id));}catch(_){}}
+  }
+  async function bst31CreateLine(chart,z){
+    const key=String(z.key||z.label||'LINE'),pts=Array.isArray(z.points)?z.points:[],color=String(z.color||'#f4d03f'),text=String(z.label||key);
+    if(!pts.length)return null;
+    const ov={linecolor:color,lineColor:color,color,linewidth:Number(z.width||2),lineWidth:Number(z.width||2),linestyle:z.dashed?2:0,lineStyle:z.dashed?2:0,showPrice:!!z.showPrice,showLabel:z.showLabel!==false,textcolor:color,textColor:color,fontsize:10,fontSize:10,extendLeft:!!z.extendLeft,extendRight:!!z.extendRight};
+    if(pts.length===1&&['arrow_up','arrow_down','circle'].includes(String(z.marker||''))&&typeof chart.createShape==='function'){
+      try{let id=chart.createShape({time:Number(pts[0].time),price:Number(pts[0].price)},{shape:String(z.marker),text,lock:true,disableSelection:true,disableSave:true,disableUndo:true,showInObjectsTree:false,zOrder:'top',overrides:{...ov,showPrice:false,showLabel:z.showLabel!==false}});if(id&&typeof id.then==='function')id=await id;if(id!=null)return{id,kind:'VIDEO-MARKER'}}catch(_){}
+      // A failed marker must never become an unrelated horizontal line.
+      return null;
+    }
+    if(pts.length===1&&typeof chart.createShape==='function'){
+      try{let id=chart.createShape({time:Number(pts[0].time),price:Number(pts[0].price)},{shape:'horizontal_line',text,lock:true,disableSelection:true,disableSave:true,disableUndo:true,showInObjectsTree:false,zOrder:'top',overrides:ov});if(id&&typeof id.then==='function')id=await id;if(id!=null)return{id,kind:'HLINE'}}catch(_){}
+    }
+    if(String(z.shape||'')==='polyline'&&pts.length>=3&&typeof chart.createMultipointShape==='function'){
+      // TradingView's multipoint polyline keeps every plotted indicator point;
+      // reducing it to the first two points would create a misleading straight
+      // trendline instead of mirroring the auxiliary chart.
+      try{let id=chart.createMultipointShape(pts.map(q=>({time:Number(q.time),price:Number(q.price)})),{shape:'polyline',text,lock:true,disableSelection:true,disableSave:true,disableUndo:true,showInObjectsTree:false,zOrder:'top',overrides:ov});if(id&&typeof id.then==='function')id=await id;if(id!=null)return{id,kind:'POLYLINE'}}catch(_){}
+      return null;
+    }
+    if(pts.length>=2&&typeof chart.createMultipointShape==='function'){
+      try{let id=chart.createMultipointShape(pts.slice(0,2).map(q=>({time:Number(q.time),price:Number(q.price)})),{shape:'trend_line',text,lock:true,disableSelection:true,disableSave:true,disableUndo:true,showInObjectsTree:false,zOrder:'top',overrides:ov});if(id&&typeof id.then==='function')id=await id;if(id!=null)return{id,kind:'TREND'}}catch(_){}
+    }
+    return null;
+  }
+  document.addEventListener('bst31-tv-lines-request',async()=>{
+    const done=x=>{try{document.documentElement.setAttribute('data-bst31-tv-lines-result',JSON.stringify(x));document.dispatchEvent(new Event('bst31-tv-lines-result'));}catch(_){}};
+    try{
+      let req={};try{req=JSON.parse(document.documentElement.getAttribute('data-bst31-tv-lines')||'{}')}catch(_){}
+      const target=String(req.target||''),lines=Array.isArray(req.lines)?req.lines:[],sourceRaw=Array.isArray(req.bars)?req.bars:[],all=await bst31Candidates(),charts=await bst31TargetCharts(target);let rendered=0,reason='',alignment=null,lastResolution='';
+      const primary=charts[0]||null;
+      // Remove only drawings owned by this extension from panes that no longer
+      // match the requested instrument. User drawings are never enumerated or removed.
+      for(const f of all){if(primary&&f.c===primary.c)continue;const stale=bst31Map(bst31OwnedLines,f.c);for(const k of [...stale.keys()])await bst31RemoveOwned(f.c,bst31OwnedLines,k);}
+      if(!primary)reason='TARGET_NOT_FOUND';
+      for(const f of charts){
+        const m=bst31Map(bst31OwnedLines,f.c),want=f.c===primary?.c?new Set(lines.map(z=>String(z.key||z.label||'LINE'))):new Set();
+        for(const k of [...m.keys()])if(!want.has(k))await bst31RemoveOwned(f.c,bst31OwnedLines,k);
+        if(f.c!==primary?.c)continue;
+        if(!lines.length){reason='NO_LINES_REQUESTED';continue;}
+        const chartBars=await bst31BarsFor(f);
+        let actualResolution='';try{actualResolution=String(f.c?.resolution?.()||chartBars?.resolution||'')}catch(_){actualResolution=String(chartBars?.resolution||'')}
+        lastResolution=actualResolution;
+        if(!actualResolution||!bst3335IsOneMinuteResolution(actualResolution)){
+          for(const k of [...m.keys()])await bst31RemoveOwned(f.c,bst31OwnedLines,k);
+          reason='ONE_MINUTE_CHART_REQUIRED';continue;
+        }
+        {
+          const src=sourceRaw.map(bst3317NormBar).filter(q=>q&&[q.t,q.o,q.h,q.l,q.c].every(Number.isFinite));
+          if(!chartBars?.ok||!Array.isArray(chartBars.bars)||chartBars.bars.length<12){for(const k of [...m.keys()])await bst31RemoveOwned(f.c,bst31OwnedLines,k);reason='NATIVE_BARS_UNAVAILABLE';continue;}
+          const tv=chartBars.bars.map(bst3317NormBar).filter(q=>q&&[q.t,q.o,q.h,q.l,q.c].every(Number.isFinite));
+          const seq=bst3318SeqAlign(src,tv);
+          alignment={score:Number(seq?.score),pairs:Number(seq?.pairs)||0,delta:Number(seq?.delta)||0,ok:!!seq?.ok};
+          if(!seq?.ok||seq.pairs<12||seq.score>1.45){for(const k of [...m.keys()])await bst31RemoveOwned(f.c,bst31OwnedLines,k);reason='OHLC_ALIGNMENT_UNVERIFIED';continue;}
+          const aligned=[];
+          for(const z of lines){
+            const pts=[];
+            for(const p of (Array.isArray(z.points)?z.points:[])){
+              const si=Number(p.index),ti=si+Number(seq.delta),price=Number(p.price);
+              if(!Number.isInteger(si)||si<0||si>=src.length||!Number.isInteger(ti)||ti<0||ti>=tv.length||!Number.isFinite(price))continue;
+              const score=bst3310OhlcScore({resultOpen:src[si].o,resultHigh:src[si].h,resultLow:src[si].l,resultClose:src[si].c},tv[ti]);
+              if(score>1.25)continue;
+              pts.push({time:tv[ti].t,price});
+            }
+            if(z.shape==='horizontal_line'){
+              const latest=pts.at(-1);if(latest)aligned.push({...z,points:[latest]});
+            }else if(pts.length>=3){
+              aligned.push({...z,shape:'polyline',points:pts.slice(-70)});
+            }
+          }
+          const alignedKeys=new Set(aligned.map(z=>String(z.key||z.label||'LINE')));
+          for(const k of [...m.keys()])if(!alignedKeys.has(k))await bst31RemoveOwned(f.c,bst31OwnedLines,k);
+          if(!aligned.length){reason='NO_VERIFIED_LINE_POINTS';continue;}
+          const beforeDraw=rendered;
+          for(const z of aligned){const k=String(z.key||z.label||'LINE'),sig=JSON.stringify([z.points,z.color,z.label,z.width,z.dashed,z.extendLeft,z.extendRight,z.marker,z.showLabel,z.shape]);const old=m.get(k);if(old&&old.sig===sig){rendered++;continue;}if(old)await bst31RemoveOwned(f.c,bst31OwnedLines,k);const made=await bst31CreateLine(f.c,z);if(made){bst31Map(bst31OwnedLines,f.c).set(k,{...made,sig});rendered++;}}
+          reason=rendered>beforeDraw?'':'TRADINGVIEW_DRAW_API_UNAVAILABLE';
+        }
+      }
+      done({ok:rendered>0,target,charts:charts.length,rendered,requested:lines.length,reason,alignmentRequired:true,alignment,resolution:lastResolution});
+    }catch(e){done({ok:false,error:String(e&&e.message||e).slice(0,160)})}
+  });
+
+  async function bst339CleanupSignalArtifacts(chart,keepIds=[]){
+    try{
+      if(!chart||typeof chart.getAllShapes!=='function')return 0;
+      const keep=new Set((Array.isArray(keepIds)?keepIds:[]).filter(x=>x!=null).map(String));
+      let all=[];try{all=await Promise.resolve(chart.getAllShapes()||[])}catch(_){return 0}
+      let n=0;
+      for(const q of Array.isArray(all)?all:[]){
+        const id=shapeId311(q);if(id==null||keep.has(String(id)))continue;
+        const m=await shapeMeta312(chart,q);if(!m)continue;
+        const txt=String(m.txt||'');
+        const sigText=/(?:BUY|SELL)候補|[▲▼]\s*(?:BUY|SELL)|(?:BUY|SELL)\s*\d{1,3}%/i.test(txt);
+        const sigColor=/#36e67a|#ff5b6e|#00a67d|#d94a52/i.test(txt);
+        const arrow=/arrow[_ -]?(?:up|down)|arrowup|arrowdown/i.test(String(m.name||'')+' '+txt);
+        if(!sigText&&!(sigColor&&arrow))continue;
+        await removeMeta312(chart,m);n++;
+      }
+      return n;
+    }catch(_){return 0}
+  }
+  function bst3310TvSec(t){
+    t=Number(t);if(!Number.isFinite(t)||t<=0)return NaN;
+    if(t>1e14)return Math.floor(t/1e6);
+    if(t>1e11)return Math.floor(t/1000);
+    return Math.floor(t);
+  }
+  function bst3310OhlcScore(r,q){
+    try{
+      const ro=Number(r?.resultOpen),rh=Number(r?.resultHigh),rl=Number(r?.resultLow),rc=Number(r?.resultClose);
+      const qo=Number(q?.o),qh=Number(q?.h),ql=Number(q?.l),qc=Number(q?.c);
+      if(![ro,rh,rl,rc,qo,qh,ql,qc].every(Number.isFinite))return Infinity;
+      const span=Math.max(Math.abs(rh-rl),Math.abs(qh-ql),Math.abs(rc)*1e-7,1e-9);
+      return (Math.abs(ro-qo)+Math.abs(rh-qh)+Math.abs(rl-ql)+Math.abs(rc-qc))/span;
+    }catch(_){return Infinity}
+  }
+  function bst3315DirPenalty(r,q){
+    try{const want=String(r?.actual||'').toUpperCase();if(!['BUY','SELL','DRAW'].includes(want))return 0;const qo=Number(q?.o),qc=Number(q?.c);if(![qo,qc].every(Number.isFinite))return 0;const got=qc>qo?'BUY':qc<qo?'SELL':'DRAW';return got===want?0:4.5;}catch(_){return 0;}
+  }
+  function bst3315SourceScore(r,q){
+    try{
+      const sr={resultOpen:Number(r?.signalOpen),resultHigh:Number(r?.signalHigh),resultLow:Number(r?.signalLow),resultClose:Number(r?.signalClose)};
+      return bst3310OhlcScore(sr,q);
+    }catch(_){return Infinity;}
+  }
+  function bst3317NormBar(q){try{const v=Number(q?.v??q?.volume);return {t:bst3310TvSec(q?.t),o:Number(q?.o),h:Number(q?.h),l:Number(q?.l),c:Number(q?.c),...(Number.isFinite(v)&&v>=0?{v}:{})}}catch(_){return null}}
+  function bst3317Median(a){const z=(a||[]).map(Number).filter(Number.isFinite).sort((x,y)=>x-y);if(!z.length)return NaN;const m=Math.floor(z.length/2);return z.length%2?z[m]:(z[m-1]+z[m])/2}
+  function bst3317CalibrateOffset(sourceBars,tvBars){
+    try{
+      const src=(Array.isArray(sourceBars)?sourceBars:[]).map(bst3317NormBar).filter(q=>q&&[q.t,q.o,q.h,q.l,q.c].every(Number.isFinite)).slice(-80);
+      const tv=(Array.isArray(tvBars)?tvBars:[]).map(bst3317NormBar).filter(q=>q&&[q.t,q.o,q.h,q.l,q.c].every(Number.isFinite)).slice(-240);
+      if(src.length<5||tv.length<5)return {ok:false,offset:0,matches:0,reason:'CAL_BARS_SHORT'};
+      const hits=[];
+      for(const a of src){let best=null,bs=Infinity;for(const b of tv){const dt=b.t-a.t;if(Math.abs(dt)>900)continue;const sc=bst3310OhlcScore({resultOpen:a.o,resultHigh:a.h,resultLow:a.l,resultClose:a.c},b);if(sc<bs){bs=sc;best=b;}}if(best&&bs<=1.35){const raw=best.t-a.t,rounded=Math.round(raw/60)*60;if(Math.abs(rounded)<=900)hits.push({offset:rounded,score:bs});}}
+      if(hits.length<3)return {ok:false,offset:0,matches:hits.length,reason:'CAL_MATCH_SHORT'};
+      const counts=new Map();for(const h of hits){const k=h.offset;counts.set(k,(counts.get(k)||0)+1)}
+      let mode=0,count=0;for(const [k,n] of counts){if(n>count){mode=Number(k);count=n;}}
+      const near=hits.filter(h=>Math.abs(h.offset-mode)<=60),med=bst3317Median(near.map(h=>h.offset)),offset=Math.round((Number.isFinite(med)?med:mode)/60)*60;
+      const quality=near.length?near.reduce((a,h)=>a+h.score,0)/near.length:99;
+      return {ok:count>=3&&quality<=1.5,offset,matches:count,total:hits.length,quality,reason:'TV_BUBINGA_CAL'};
+    }catch(_){return {ok:false,offset:0,matches:0,reason:'CAL_ERR'}}
+  }
+  function bst3318SeqAlign(sourceBars,tvBars){
+    try{
+      const src=(Array.isArray(sourceBars)?sourceBars:[]).map(bst3317NormBar).filter(q=>q&&[q.t,q.o,q.h,q.l,q.c].every(Number.isFinite));
+      const tv=(Array.isArray(tvBars)?tvBars:[]).map(bst3317NormBar).filter(q=>q&&[q.t,q.o,q.h,q.l,q.c].every(Number.isFinite));
+      if(src.length<10||tv.length<10)return {ok:false,reason:'SEQ_SHORT'};
+      // Compare recent CLOSED bars by index, not by timestamp. Bubinga and the embedded
+      // chart can stamp the same 1m candle differently, while the candle sequence stays
+      // identical. Search a small index offset around the natural array-length offset.
+      const base=tv.length-src.length,from=Math.max(0,src.length-42),to=Math.max(from,src.length-2);
+      let best=null;
+      for(let delta=base-14;delta<=base+14;delta++){
+        const scores=[];let dirMismatch=0,pairs=0;
+        for(let si=from;si<=to;si++){
+          const ti=si+delta;if(ti<0||ti>=tv.length-1)continue;
+          const a=src[si],b=tv[ti],sc=bst3310OhlcScore({resultOpen:a.o,resultHigh:a.h,resultLow:a.l,resultClose:a.c},b);
+          if(!Number.isFinite(sc))continue;
+          const ad=a.c>a.o?1:a.c<a.o?-1:0,bd=b.c>b.o?1:b.c<b.o?-1:0;if(ad&&bd&&ad!==bd)dirMismatch++;
+          scores.push(sc);pairs++;
+        }
+        if(pairs<8)continue;
+        scores.sort((a,b)=>a-b);
+        const med=scores[Math.floor(scores.length/2)],trim=scores.slice(0,Math.max(3,Math.floor(scores.length*.75))),avg=trim.reduce((x,y)=>x+y,0)/trim.length;
+        const score=med*.62+avg*.38+(dirMismatch/pairs)*2.8;
+        if(!best||score<best.score)best={delta,score,median:med,avg,pairs,dirMismatch};
+      }
+      if(!best||best.pairs<8||best.score>2.35)return {ok:false,reason:'SEQ_WEAK',...(best||{})};
+      return {ok:true,reason:'SEQ_OK',...best};
+    }catch(_){return {ok:false,reason:'SEQ_ERR'}}
+  }
+  function bst3318SourceResultIndex(r,src){
+    try{
+      const rt=bst3310TvSec(r?.time);let idx=-1;
+      if(Number.isFinite(rt)){let bd=Infinity;for(let i=0;i<src.length;i++){const d=Math.abs(src[i].t-rt);if(d<bd){bd=d;idx=i}}if(bd<=65)return idx;}
+      let bs=Infinity,bi=-1;for(let i=Math.max(0,src.length-80);i<src.length;i++){const sc=bst3310OhlcScore(r,src[i])+bst3315DirPenalty(r,src[i]);if(sc<bs){bs=sc;bi=i}}
+      return bs<=2.6?bi:-1;
+    }catch(_){return -1}
+  }
+  function bst3318PairScore(r,src,si,tv,ti){
+    if(si<0||ti<0||si>=src.length||ti>=tv.length)return Infinity;
+    let sc=bst3310OhlcScore(r,tv[ti])+bst3315DirPenalty(r,tv[ti]);
+    if(si>0&&ti>0){
+      const prev={resultOpen:src[si-1].o,resultHigh:src[si-1].h,resultLow:src[si-1].l,resultClose:src[si-1].c};
+      const psc=bst3310OhlcScore(prev,tv[ti-1]);if(Number.isFinite(psc))sc+=psc*.55;
+    }
+    if(si+1<src.length&&ti+1<tv.length){
+      const nxt={resultOpen:src[si+1].o,resultHigh:src[si+1].h,resultLow:src[si+1].l,resultClose:src[si+1].c};
+      const nsc=bst3310OhlcScore(nxt,tv[ti+1]);if(Number.isFinite(nsc))sc+=nsc*.25;
+    }
+    return sc;
+  }
+  function bst3317ResultPoint(r,tvBars,sourceBars){
+    const status=String(r?.status||'').toUpperCase();
+    const src=(Array.isArray(sourceBars)?sourceBars:[]).map(bst3317NormBar).filter(q=>q&&[q.t,q.o,q.h,q.l,q.c].every(Number.isFinite)).sort((x,y)=>x.t-y.t);
+    const tv=(Array.isArray(tvBars)?tvBars:[]).map(bst3317NormBar).filter(q=>q&&[q.t,q.o,q.h,q.l,q.c].every(Number.isFinite)).sort((x,y)=>x.t-y.t);
+    if(!src.length||!tv.length||!['WIN','LOSS'].includes(status))return null;
+    const si=bst3318SourceResultIndex(r,src);if(si<0)return null;
+    const seq=bst3318SeqAlign(src,tv);
+    let best=null,bestScore=Infinity;
+    if(seq.ok){
+      const guess=si+seq.delta;
+      for(let ti=Math.max(0,guess-2);ti<=Math.min(tv.length-1,guess+2);ti++){
+        const sc=bst3318PairScore(r,src,si,tv,ti)+Math.abs(ti-guess)*.35;
+        if(sc<bestScore){bestScore=sc;best={ti,bar:tv[ti]};}
+      }
+      if(best&&bestScore<=4.25){
+        const q=best.bar;
+        return {time:q.t,channel:status==='LOSS'?'low':'high',price:status==='LOSS'?q.l:q.h,source:'tv-index-sequence',dt:Number.isFinite(Number(r?.time))?Math.abs(q.t-bst3310TvSec(r.time)):null,score:bestScore,index:best.ti,barHigh:q.h,barLow:q.l,indexDelta:seq.delta,seqPairs:seq.pairs,seqScore:seq.score};
+      }
+    }
+    // Conservative fallback: timestamp calibration + paired OHLC context. Never draw
+    // when the candle identity is ambiguous.
+    const cal=bst3317CalibrateOffset(src,tv),targetSec=bst3310TvSec(r?.time),mapped=targetSec+(cal.ok?Number(cal.offset)||0:0);
+    if(!Number.isFinite(mapped))return null;
+    for(let ti=0;ti<tv.length;ti++){
+      const dt=Math.abs(tv[ti].t-mapped);if(dt>95)continue;
+      const sc=bst3318PairScore(r,src,si,tv,ti)+(dt/60)*.2;
+      if(sc<bestScore){bestScore=sc;best={ti,bar:tv[ti],dt};}
+    }
+    if(!best||bestScore>3.35)return null;
+    const q=best.bar;
+    return {time:q.t,channel:status==='LOSS'?'low':'high',price:status==='LOSS'?q.l:q.h,source:'tv-time-paired',dt:best.dt,score:bestScore,index:best.ti,barHigh:q.h,barLow:q.l,offset:cal.ok?cal.offset:null,calMatches:cal.matches||0};
+  }
+  function bst3321SignalPoint(s,tvBars,sourceBars){
+    try{
+      const dir=String(s?.dir||'').toUpperCase(),src=(Array.isArray(sourceBars)?sourceBars:[]).map(bst3317NormBar).filter(q=>q&&[q.t,q.o,q.h,q.l,q.c].every(Number.isFinite)).sort((a,b)=>a.t-b.t),tv=(Array.isArray(tvBars)?tvBars:[]).map(bst3317NormBar).filter(q=>q&&[q.t,q.o,q.h,q.l,q.c].every(Number.isFinite)).sort((a,b)=>a.t-b.t);
+      if(!src.length||!tv.length||!['BUY','SELL'].includes(dir))return null;
+      const probe={time:Number(s?.time),resultOpen:Number(s?.signalOpen),resultHigh:Number(s?.signalHigh),resultLow:Number(s?.signalLow),resultClose:Number(s?.signalClose)};
+      let si=-1,bd=Infinity,st=bst3310TvSec(s?.time);if(Number.isFinite(st)){for(let i=0;i<src.length;i++){const d=Math.abs(src[i].t-st);if(d<bd){bd=d;si=i}}if(bd>70)si=-1;}
+      if(si<0){let bs=Infinity;for(let i=Math.max(0,src.length-100);i<src.length;i++){const sc=bst3310OhlcScore(probe,src[i]);if(sc<bs){bs=sc;si=i}}if(bs>2.9)si=-1;}
+      if(si<0)return null;
+      const seq=bst3318SeqAlign(src,tv);let best=null,bestScore=Infinity;
+      if(seq.ok){const guess=si+seq.delta;for(let ti=Math.max(0,guess-2);ti<=Math.min(tv.length-1,guess+2);ti++){const sc=bst3318PairScore(probe,src,si,tv,ti)+Math.abs(ti-guess)*.28;if(sc<bestScore){bestScore=sc;best={ti,bar:tv[ti]}}}if(best&&bestScore<=4.8){const q=best.bar;return{time:q.t,channel:dir==='BUY'?'low':'high',price:dir==='BUY'?q.l:q.h,source:'tv-signal-seq',score:bestScore,index:best.ti,delta:seq.delta};}}
+      const cal=bst3317CalibrateOffset(src,tv),mapped=st+(cal.ok?Number(cal.offset)||0:0);if(Number.isFinite(mapped)){for(let ti=0;ti<tv.length;ti++){const dt=Math.abs(tv[ti].t-mapped);if(dt>95)continue;const sc=bst3318PairScore(probe,src,si,tv,ti)+(dt/60)*.2;if(sc<bestScore){bestScore=sc;best={ti,bar:tv[ti],dt}}}if(best&&bestScore<=3.8){const q=best.bar;return{time:q.t,channel:dir==='BUY'?'low':'high',price:dir==='BUY'?q.l:q.h,source:'tv-signal-cal',score:bestScore,index:best.ti,offset:cal.offset};}}
+      return null;
+    }catch(_){return null}
+  }
+  async function bst31CreateSignal(chart,s,pt=null){
+    const dir=String(s?.dir||'').toUpperCase();if(!['BUY','SELL'].includes(dir)||typeof chart.createShape!=='function')return null;
+    const color=dir==='BUY'?'#36e67a':'#ff5b6e',shape=dir==='BUY'?'arrow_up':'arrow_down',grade=String(s.quality||'').trim(),text=(dir==='BUY'?'▲ ':'▼ ')+dir+'候補 '+Math.round(Number(s.prob||0))+'%'+(grade?' ['+grade+']':'');
+    const opts={shape,text,lock:true,disableSelection:true,disableSave:true,disableUndo:true,showInObjectsTree:false,zOrder:'top',overrides:{color,linecolor:color,lineColor:color,textcolor:color,textColor:color,fontsize:15,fontSize:15,linewidth:4,lineWidth:4}};
+    const pts=[];if(pt&&Number.isFinite(Number(pt.time))){pts.push({time:Number(pt.time),channel:String(pt.channel||'')});if(Number.isFinite(Number(pt.price)))pts.push({time:Number(pt.time),price:Number(pt.price)});}const t=Number(s?.time),p=Number(s?.price);if(Number.isFinite(t)&&Number.isFinite(p))pts.push({time:t,price:p});if(Number.isFinite(t))pts.push({time:t});
+    for(const point of pts){try{let id=chart.createShape(point,opts);if(id&&typeof id.then==='function')id=await id;if(id!=null)return{id,anchor:pt||{time:t,price:p,source:'direct-signal'}}}catch(_){}}
+    return null;
+  }
+  // Only mutate drawings created by this extension.  Guessing ownership by
+  // BUY/SELL text or arrow color could destroy a user's TradingView drawings.
+  async function bst3324OwnedSignalExists(chart,id){
+    if(id==null)return false;
+    try{
+      if(typeof chart.getAllShapes==='function'){
+        const all=await Promise.resolve(chart.getAllShapes());
+        if(Array.isArray(all))return all.some(q=>String(typeof q==='string'||typeof q==='number'?q:shapeId311(q))===String(id));
+      }
+      if(typeof chart.getShapeById==='function')return !!(await Promise.resolve(chart.getShapeById(id)));
+    }catch(_){return false;}
+    // If the chart exposes no lookup API, avoid repeated remove/create churn.
+    return true;
+  }
+  let bst3324SignalQueue=Promise.resolve();
+  async function bst3324HandleSignalRequest(req){
+    const requestId=String(req.__requestId||'');
+    const done=x=>{
+      try{
+        document.documentElement.setAttribute('data-bst31-tv-signal-result',JSON.stringify({...x,requestId}));
+        document.dispatchEvent(new Event('bst31-tv-signal-result'));
+      }catch(_){}
+    };
+    try{
+      const target=String(req.target||''),sig=req.signal||null,sourceBars=Array.isArray(req.sourceBars)?req.sourceBars:[];
+      const charts=await bst31TargetCharts(target),primary=charts[0]||null;
+      let rendered=0,cleaned=0;const anchors=[];
+      const key='NEXT:'+bst31Norm(target);
+      for(const f of charts){
+        const m=bst31Map(bst31OwnedSignals,f.c),old=m.get(key);
+        if(f!==primary){
+          if(old){await bst31RemoveOwned(f.c,bst31OwnedSignals,key);cleaned++;}
+          continue;
+        }
+        if(!sig){
+          if(old){await bst31RemoveOwned(f.c,bst31OwnedSignals,key);cleaned++;}
+          continue;
+        }
+        let tvBars=[];
+        try{const br=await bst31BarsFor(f);if(br?.ok&&Array.isArray(br.bars))tvBars=br.bars}catch(_){}
+        const pt=bst3321SignalPoint(sig,tvBars,sourceBars);
+        const signature=JSON.stringify([Number(pt?.time)||sig.time,String(pt?.channel||''),sig.dir,Math.round(Number(sig.prob||0)),String(sig.quality||'')]);
+        if(old&&old.sig===signature&&await bst3324OwnedSignalExists(f.c,old.id)){
+          rendered++;if(old.anchor)anchors.push(old.anchor);
+          continue;
+        }
+        if(old){await bst31RemoveOwned(f.c,bst31OwnedSignals,key);cleaned++;}
+        const made=await bst31CreateSignal(f.c,sig,pt);
+        if(made){m.set(key,{...made,sig:signature});rendered++;if(made.anchor)anchors.push(made.anchor);}
+      }
+      done({ok:rendered>0||!sig,target,charts:charts.length,rendered,requested:sig?1:0,hasSignal:!!sig,cleaned,latestOnly:true,anchors:anchors.slice(-4),reason:(sig&&rendered===0)?(charts.length?'SIGNAL_CREATE_FAILED':'NO_TARGET_CHART'):''});
+    }catch(e){done({ok:false,target:String(req.target||''),error:String(e&&e.message||e).slice(0,160)})}
+  }
+  document.addEventListener('bst31-tv-signal-request',()=>{
+    // Snapshot the attribute synchronously.  It can be overwritten by the next
+    // asset before the asynchronous TradingView API has finished responding.
+    let req={};try{req=JSON.parse(document.documentElement.getAttribute('data-bst31-tv-signal')||'{}')}catch(_){}
+    bst3324SignalQueue=bst3324SignalQueue.catch(()=>{}).then(()=>bst3324HandleSignalRequest(req));
+  });
+
+
+  function bst3323CenterResultScore(r,q){
+    const base=bst3310OhlcScore(r,q),dir=bst3315DirPenalty(r,q);
+    return Number.isFinite(base)?base+dir*.45:Infinity;
+  }
+  function bst3323LocalResultScore(r,src,si,tv,ti){
+    if(si<0||ti<0||si>=src.length||ti>=tv.length)return Infinity;
+    let sc=bst3323CenterResultScore(r,tv[ti]);if(!Number.isFinite(sc))return Infinity;
+    const offs=[[-2,.35],[-1,.75],[1,.55],[2,.25]];
+    for(const [off,w] of offs){
+      const a=src[si+off],b=tv[ti+off];if(!a||!b)continue;
+      const z=bst3310OhlcScore({resultOpen:a.o,resultHigh:a.h,resultLow:a.l,resultClose:a.c},b);
+      if(Number.isFinite(z))sc+=z*w;
+    }
+    return sc;
+  }
+  function bst3322ResultPoint(r,tvBars,sourceBars){
+    try{
+      const status=String(r?.status||'').toUpperCase();if(!['WIN','LOSS'].includes(status))return null;
+      const src=(Array.isArray(sourceBars)?sourceBars:[]).map(bst3317NormBar).filter(q=>q&&[q.t,q.o,q.h,q.l,q.c].every(Number.isFinite)).sort((a,b)=>a.t-b.t);
+      const tv=(Array.isArray(tvBars)?tvBars:[]).map(bst3317NormBar).filter(q=>q&&[q.t,q.o,q.h,q.l,q.c].every(Number.isFinite)).sort((a,b)=>a.t-b.t);
+      if(src.length<3||tv.length<3)return null;
+      const si=bst3318SourceResultIndex(r,src);if(si<0)return null;
+      const cand=[];
+      for(let ti=0;ti<tv.length;ti++){
+        const center=bst3323CenterResultScore(r,tv[ti]);if(!Number.isFinite(center)||center>3.1)continue;
+        const score=bst3323LocalResultScore(r,src,si,tv,ti);if(Number.isFinite(score))cand.push({ti,score,center,bar:tv[ti]});
+      }
+      cand.sort((a,b)=>a.score-b.score);
+      const best=cand[0]||null,second=cand[1]||null,margin=best&&second?second.score-best.score:Infinity;
+      if(best&&(best.score<=1.95&&(best.center<=.78||margin>=.32))){
+        const q=best.bar;
+        return {time:q.t,channel:status==='LOSS'?'low':'high',price:status==='LOSS'?q.l:q.h,source:'tv-local5-unique',score:best.score,centerScore:best.center,margin,index:best.ti,barHigh:q.h,barLow:q.l,barOpen:q.o,barClose:q.c};
+      }
+      const seq=bst3318SeqAlign(src,tv);
+      if(seq.ok){
+        const guess=si+seq.delta;let b=null,bs=Infinity;
+        for(let ti=Math.max(0,guess-2);ti<=Math.min(tv.length-1,guess+2);ti++){
+          const sc=bst3323LocalResultScore(r,src,si,tv,ti)+Math.abs(ti-guess)*.22;
+          if(sc<bs){bs=sc;b={ti,bar:tv[ti]};}
+        }
+        if(b&&bs<=2.45){
+          const q=b.bar;return {time:q.t,channel:status==='LOSS'?'low':'high',price:status==='LOSS'?q.l:q.h,source:'tv-seq-local5',score:bs,index:b.ti,barHigh:q.h,barLow:q.l,barOpen:q.o,barClose:q.c,indexDelta:seq.delta,seqPairs:seq.pairs};
+        }
+      }
+      const cal=bst3317CalibrateOffset(src,tv),rt=bst3310TvSec(r?.time),mapped=rt+(cal.ok?Number(cal.offset)||0:0);
+      if(Number.isFinite(mapped)){
+        let b=null,bs=Infinity;
+        for(let ti=0;ti<tv.length;ti++){
+          const dt=Math.abs(tv[ti].t-mapped);if(dt>70)continue;
+          const sc=bst3323LocalResultScore(r,src,si,tv,ti)+(dt/60)*.15;
+          if(sc<bs){bs=sc;b={ti,bar:tv[ti],dt};}
+        }
+        if(b&&bs<=2.1){
+          const q=b.bar;return {time:q.t,channel:status==='LOSS'?'low':'high',price:status==='LOSS'?q.l:q.h,source:'tv-cal-local5',score:bs,index:b.ti,barHigh:q.h,barLow:q.l,barOpen:q.o,barClose:q.c,offset:cal.offset,calMatches:cal.matches||0,dt:b.dt};
+        }
+      }
+      return null;
+    }catch(_){return null}
+  }
+  function bst3329SourceResultPoint(r,tvBars,sourceBars){
+    try{
+      if(!['WIN','LOSS'].includes(String(r?.status||'').toUpperCase()))return null;
+      const t=bst3310TvSec(r?.time),src=(Array.isArray(sourceBars)?sourceBars:[]).map(bst3317NormBar).filter(q=>q&&[q.t,q.o,q.h,q.l,q.c].every(Number.isFinite));
+      if(!Number.isFinite(t)||!src.length)return null;
+      const q=src.find(b=>Math.abs(b.t-t)<=30);
+      if(!q)return null;
+      // Fail closed if the expected candle's OHLC does not match the source
+      // result. Cross-instrument data can otherwise draw on the wrong chart.
+      const score=bst3310OhlcScore(r,q);if(!Number.isFinite(score)||score>0.35)return null;
+      const tv=(Array.isArray(tvBars)?tvBars:[]).map(bst3317NormBar).filter(b=>b&&[b.t,b.o,b.h,b.l,b.c].every(Number.isFinite));
+      if(tv.length){
+        const nearest=tv.reduce((best,b)=>Math.abs(b.t-t)<Math.abs((best?.t??Infinity)-t)?b:best,null);
+        if(nearest&&Math.abs(nearest.t-t)<=65){
+          const qscore=bst3310OhlcScore(r,nearest);
+          // Timestamp and close agree even if the strict sequence matcher
+          // couldn't obtain enough neighboring bars.
+          if(Number.isFinite(qscore)&&qscore<=1.45)return {time:nearest.t,index:tv.indexOf(nearest),source:'tv-time-ohlc-fallback',score:qscore,channel:r.status==='WIN'?'high':'low'};
+        }
+        // If we can see conflicting chart bars near the source timestamp, do
+        // NOT stamp a marker on potentially different asset data.
+        if(nearest&&Math.abs(nearest.t-t)<=65)return null;
+      }
+      return {time:q.t,source:'verified-feed-time-fallback',channel:r.status==='WIN'?'high':'low',score:score};
+    }catch(_){return null;}
+  }
+  // v3.3.35: outcomes are attached to the CLOSED next candle, never to an
+  // arbitrary similar-looking candle elsewhere in the chart. When alignment
+  // cannot be verified we skip the on-chart shape (saved result stays intact).
+  function bst3335ResultAnchor(r,tvBars,sourceBars,cache){
+    try{
+      const status=String(r?.status||'').toUpperCase();
+      if(!['WIN','LOSS'].includes(status))return null;
+      const t=bst3310TvSec(r?.time);
+      if(!Number.isFinite(t))return null;
+      const src=cache?.src||(Array.isArray(sourceBars)?sourceBars:[]).map(bst3317NormBar).filter(q=>q&&[q.t,q.o,q.h,q.l,q.c].every(Number.isFinite)).sort((a,b)=>a.t-b.t);
+      const si=src.findIndex(q=>Math.abs(q.t-t)<=3);
+      if(si<0||bst3310OhlcScore(r,src[si])>0.35)return null;
+      // The actual result must be the immediate NEXT source candle.
+      const signalTime=bst3310TvSec(r?.signalTime);
+      if(Number.isFinite(signalTime)){
+        if(!(t>signalTime&&t-signalTime<=93))return null;
+        const prevIndex=src.findIndex(q=>Math.abs(q.t-signalTime)<=3);
+        if(prevIndex>=0&&si!==prevIndex+1)return null;
+      }
+      const tv=cache?.tv||(Array.isArray(tvBars)?tvBars:[]).map(bst3317NormBar).filter(q=>q&&[q.t,q.o,q.h,q.l,q.c].every(Number.isFinite)).sort((a,b)=>a.t-b.t);
+      const make=(index,source,meta={})=>{
+        const q=tv[index];return {time:q.t,index,source,channel:status==='WIN'?'high':'low',score:bst3310OhlcScore(r,q),...meta};
+      };
+      // Some mobile facades expose drawings but no native bar export. Only
+      // then use the already-verified source bar's UTC time and exact OHLC.
+      if(!tv.length)return {time:src[si].t,source:'source-exact-no-tv-bars',channel:status==='WIN'?'high':'low',score:bst3310OhlcScore(r,src[si])};
+      const direct=tv.map((q,i)=>({q,i})).filter(x=>Math.abs(x.q.t-t)<=8);
+      if(direct.length){
+        const good=direct.filter(x=>bst3310OhlcScore(r,x.q)<=0.7);
+        if(good.length===1)return make(good[0].i,'tv-time-exact');
+        // A genuine feed can label every 1m candle one minute differently.
+        // Do not use that same-time bar unless the OHLC matches; continue only
+        // to a multi-bar time-offset calibration, never a global lookalike.
+      }
+      // TV feed timestamps can be shifted. Require a *well-supported* clock
+      // calibration and OHLC confirmation, not a global lookalike scan.
+      if(src.length>=10&&tv.length>=10&&typeof bst3317CalibrateOffset==='function'){
+        const cal=cache?(cache.cal??(cache.cal=bst3317CalibrateOffset(src,tv))):bst3317CalibrateOffset(src,tv);
+        if(cal?.ok&&cal.matches>=8&&Number(cal.quality)<=0.55&&Math.abs(Number(cal.offset))<=900&&Number(cal.offset)!==0){
+          const mapped=t+Number(cal.offset),matches=tv.map((q,i)=>({q,i})).filter(x=>Math.abs(x.q.t-mapped)<=8);
+          const good=matches.filter(x=>bst3310OhlcScore(r,x.q)<=0.7);
+          if(good.length===1){
+            const ti=good[0].i,prev=si>0&&ti>0?bst3310OhlcScore({resultOpen:src[si-1].o,resultHigh:src[si-1].h,resultLow:src[si-1].l,resultClose:src[si-1].c},tv[ti-1]):Infinity;
+            if(prev<=0.8)return make(ti,'tv-time-calibrated',{offset:cal.offset,calMatches:cal.matches});
+          }
+        }
+      }
+      // Only accept an exact predicted sequence index with strongly matching
+      // neighboring candles. +/- 1-2 searching caused the visible marker drift.
+      if(src.length>=10&&tv.length>=10&&typeof bst3318SeqAlign==='function'){
+        const seq=cache?(cache.seq??(cache.seq=bst3318SeqAlign(src,tv))):bst3318SeqAlign(src,tv),ti=si+Number(seq?.delta);
+        if(seq?.ok&&seq.pairs>=10&&seq.score<=0.9&&Number.isInteger(ti)&&ti>=0&&ti<tv.length&&Math.abs(tv[ti].t-t)<=300&&bst3310OhlcScore(r,tv[ti])<=0.6){
+          const prevOk=si>0&&ti>0&&bst3310OhlcScore({resultOpen:src[si-1].o,resultHigh:src[si-1].h,resultLow:src[si-1].l,resultClose:src[si-1].c},tv[ti-1])<=0.9;
+          if(prevOk)return make(ti,'tv-sequence-verified',{seqPairs:seq.pairs,seqScore:seq.score});
+        }
+      }
+      return null;
+    }catch(_){return null;}
+  }
+  function bst3335ResolutionSeconds(value,bars=[]){
+    const r=String(value||'').toLowerCase().replace(/\s+/g,'').trim();
+    if(['1','1.0','1m','1min','1minute','60s','60sec','60seconds','m1'].includes(r))return 60;
+    let m=r.match(/^(\d+(?:\.\d+)?)(?:s|sec|secs|second|seconds)$/);if(m)return Number(m[1]);
+    m=r.match(/^(\d+(?:\.\d+)?)(?:m|min|mins|minute|minutes)?$/);if(m)return Number(m[1])*60;
+    m=r.match(/^(\d+(?:\.\d+)?)(?:h|hr|hour|hours)$/);if(m)return Number(m[1])*3600;
+    // If the chart reports no textual interval, infer it from native candle spacing.
+    const ts=(Array.isArray(bars)?bars:[]).map(b=>Number(b?.t)).filter(Number.isFinite).sort((a,b)=>a-b);
+    const gaps=[];for(let i=1;i<ts.length;i++){const d=ts[i]-ts[i-1];if(d>=5&&d<=3600)gaps.push(d);}
+    if(gaps.length<5)return NaN;gaps.sort((a,b)=>a-b);return gaps[Math.floor(gaps.length/2)];
+  }
+  function bst3335IsOneMinuteResolution(value){return bst3335ResolutionSeconds(value,[])===60;}
+  async function bst338CreateResult(chart,r,bars,sourceBars,point,cache,stackRank=0){
+    const status=String(r?.status||'').toUpperCase();const pt=point||bst3335ResultAnchor(r,bars,sourceBars,cache);
+    // Do not draw an outcome unless the next candle is verified.
+    // Do not use the legacy global OHLC fallback: it could select a different minute.
+    if(!pt||!Number.isFinite(Number(pt.time))||!['WIN','LOSS'].includes(status)||typeof chart.createShape!=='function')return null;
+    const win=status==='WIN',text=win?'○':'×',color=win?'#45f08a':'#ff5f73';
+    const tv=(Array.isArray(bars)?bars:[]).map(bst3317NormBar).filter(q=>q&&[q.t,q.o,q.h,q.l,q.c].every(Number.isFinite)).sort((a,b)=>a.t-b.t);
+    const idx=Number.isFinite(Number(pt.index))?Number(pt.index):tv.findIndex(q=>q.t===Number(pt.time));
+    const src=(Array.isArray(sourceBars)?sourceBars:[]).map(bst3317NormBar).filter(q=>q&&[q.t,q.o,q.h,q.l,q.c].every(Number.isFinite));
+    const q=(idx>=0?tv[idx]:null)||src.find(q=>q.t===Number(pt.time))||null;if(!q)return null;
+    const ranges=[];for(let i=Math.max(0,idx-4);i<=Math.min(tv.length-1,idx+4);i++){const z=Math.abs(tv[i].h-tv[i].l);if(Number.isFinite(z)&&z>0)ranges.push(z)}
+    ranges.sort((a,b)=>a-b);const med=ranges.length?ranges[Math.floor(ranges.length/2)]:Math.abs(q.h-q.l);
+    const pad=Math.max(Math.abs(q.h-q.l)*.10,(Number.isFinite(med)?med:0)*.08,Math.abs(q.c)*1e-7,1e-9);
+    const stackGap=Math.max(pad*.90,(Number.isFinite(med)?med:0)*.18,Math.abs(q.h-q.l)*.15);
+    const rank=Math.max(0,Math.min(6,Number(stackRank)||0));
+    const markerPrice=win?q.h+pad+stackGap*rank:q.l-pad-stackGap*rank;
+    const opts={shape:'text',text,lock:true,disableSelection:true,disableSave:true,disableUndo:true,showInObjectsTree:false,zOrder:'top',overrides:{color,linecolor:color,lineColor:color,textcolor:color,textColor:color,fontsize:15,fontSize:15,bold:true,backgroundColor:'rgba(0,0,0,0)',borderColor:'rgba(0,0,0,0)'}};
+    try{
+      const point={time:Number(q.t),price:Number(markerPrice)};
+      let id=chart.createShape(point,opts);if(id&&typeof id.then==='function')id=await id;
+      if(id!=null){
+        try{const api=chart.getShapeById?.(id);api?.setProperties?.({text,...opts.overrides});api?.setSelectionEnabled?.(false);api?.setSavingEnabled?.(false);api?.setShowInObjectsTreeEnabled?.(false);api?.bringToFront?.();}catch(_){}
+        return{id,anchor:{...pt,time:q.t,price:markerPrice,used:'priced-exact-tv-bar'}};
+      }
+    }catch(_){}
+    try{
+      const point={time:Number(q.t),channel:win?'high':'low'};
+      let id=chart.createShape(point,opts);if(id&&typeof id.then==='function')id=await id;
+      if(id!=null)return{id,anchor:{...pt,time:q.t,channel:win?'high':'low',used:'sticked-exact-tv-bar'}};
+    }catch(_){}
+    return null;
+  }
+  document.addEventListener('bst31-tv-results-request',async()=>{
+    const done=x=>{try{document.documentElement.setAttribute('data-bst31-tv-results-result',JSON.stringify(x));document.dispatchEvent(new Event('bst31-tv-results-result'));}catch(_){}};
+    try{
+      let req={};try{req=JSON.parse(document.documentElement.getAttribute('data-bst31-tv-results')||'{}')}catch(_){}
+      const target=String(req.target||''),enabled=req.enabled!==false,items=Array.isArray(req.results)?req.results:[],sourceBars=Array.isArray(req.sourceBars)?req.sourceBars:[],charts=await bst31TargetCharts(target);let rendered=0,anchors=[],skipped=0,wrongResolution=false;
+      // One visual chart per asset.  Extra facades caused duplicate/misaligned markers.
+      const primary=charts[0]||null;
+      for(const f of charts){
+        const m=bst31Map(bst31OwnedResults,f.c);
+        if(f!==primary||!enabled){for(const k of [...m.keys()])await bst31RemoveOwned(f.c,bst31OwnedResults,k);continue;}
+        let tvBars=[];try{const br=await bst31BarsFor(f);if(br?.ok&&Array.isArray(br.bars))tvBars=br.bars;if(br?.ok&&!bst3335IsOneMinuteResolution(br.resolution))wrongResolution=true}catch(_){}
+        if(!bst3335IsOneMinuteResolution(req.resolution))wrongResolution=true;
+        const cache={src:sourceBars.map(bst3317NormBar).filter(q=>q&&[q.t,q.o,q.h,q.l,q.c].every(Number.isFinite)).sort((a,b)=>a.t-b.t),tv:tvBars.map(bst3317NormBar).filter(q=>q&&[q.t,q.o,q.h,q.l,q.c].every(Number.isFinite)).sort((a,b)=>a.t-b.t)};
+        const want=new Set(),markerStacks=new Map();
+        for(const r of items){
+          const k=String(r?.key||[r?.time,r?.status].join('|'));if(!k)continue;want.add(k);
+          const pt=!wrongResolution?bst3335ResultAnchor(r,tvBars,sourceBars,cache):null;const stackKey=String(pt?.time||'')+'|'+String(r?.status||'');const rank=pt?(markerStacks.get(stackKey)||0):0;if(pt)markerStacks.set(stackKey,rank+1);const signature=JSON.stringify([rank,Number(pt?.time),String(pt?.source||''),String(r?.status||''),Number(r?.resultHigh),Number(r?.resultLow),Number(r?.resultClose),Number.isFinite(Number(pt?.score))?Number(pt.score).toFixed(4):'']);const old=m.get(k);
+          if(old&&old.sig===signature&&await bst3324OwnedSignalExists(f.c,old.id)){rendered++;continue;}
+          if(old)await bst31RemoveOwned(f.c,bst31OwnedResults,k);
+          if(!pt){skipped++;continue;}
+          const made=await bst338CreateResult(f.c,r,tvBars,sourceBars,pt,cache,rank);if(made){bst31Map(bst31OwnedResults,f.c).set(k,{...made,sig:signature});rendered++;if(made.anchor)anchors.push({key:k,source:String(made.anchor.source||''),used:String(made.anchor.used||''),dt:Number(made.anchor.dt),score:Number(made.anchor.score),time:Number(made.anchor.time),offset:made.anchor.offset,calMatches:made.anchor.calMatches});}
+        }
+        for(const k of [...m.keys()])if(!want.has(k))await bst31RemoveOwned(f.c,bst31OwnedResults,k);
+      }
+      done({ok:!enabled||items.length===0||rendered===items.length,partial:enabled&&rendered>0&&rendered<items.length,target,charts:charts.length,rendered,requested:items.length,skipped,enabled,aligned:skipped===0,anchors:anchors.slice(-8),reason:wrongResolution?'NON_ONE_MINUTE_CHART':skipped>0?'ANCHOR_UNVERIFIED':enabled&&items.length&&rendered<items.length?'RESULT_PARTIAL':''});
+    }catch(e){done({ok:false,error:String(e&&e.message||e).slice(0,160)})}
+  });
+
+  // v3.2.7: balanced LOWER chart view + physical lower-chart fallback based on v2.10.722.
+  // Keep Bubinga's page/card/grid dimensions untouched. Only adjust the
+  // TradingView time scale and price scale of ASIA/LATAM.
+  const bst326ViewOrig=new WeakMap();
+  async function bst326MainPriceScale(chart){
+    try{
+      let panes=await Promise.resolve(chart.getPanes?.()||[]);panes=Array.isArray(panes)?panes:[];
+      const pane=panes[0];if(!pane)return null;
+      let ps=null;try{ps=pane.getMainSourcePriceScale?.()||null}catch(_){}
+      if(!ps){
+        let aa=[];try{aa=await Promise.resolve(pane.getRightPriceScales?.()||[])}catch(_){};aa=Array.isArray(aa)?aa:[];
+        ps=aa.find(z=>{try{return z?.hasMainSeries?.()===true}catch(_){return false}})||aa[0]||null;
+      }
+      return ps||null;
+    }catch(_){return null}
+  }
+    async function bst326ApplyOne3329(f,key,enabled,targetBars,minSpacing,maxSpacing,rightOffset,priceMultiplier,profiles){
+      const chart=f.c,ts=typeof chart.getTimeScale==='function'?chart.getTimeScale():null;
+      if(!ts||typeof ts.barSpacing!=='function'||typeof ts.setBarSpacing!=='function')return {symbol:key,ok:false,reason:'NO_TIMESCALE',fallback:!!f.fallback};
+      const before=Number(ts.barSpacing());let width=0;try{width=Number(ts.width?.())||0}catch(_){}
+      let saved=bst326ViewOrig.get(chart);
+      if(!saved){
+        saved={spacing:Number.isFinite(before)?before:null,rightOffset:null,autoScale:null,priceRange:null};
+        try{saved.rightOffset=Number(ts.rightOffset?.())}catch(_){}
+        try{const ps=await bst326MainPriceScale(chart);if(ps){saved.autoScale=typeof ps.isAutoScale==='function'?!!ps.isAutoScale():null;const pr=await Promise.resolve(ps.getVisiblePriceRange?.());if(pr&&Number.isFinite(+pr.from)&&Number.isFinite(+pr.to))saved.priceRange={from:+pr.from,to:+pr.to};}}catch(_){}
+        bst326ViewOrig.set(chart,saved);
+      }
+      let priceRatio=null,priceApplied=false,target=null;
+      if(enabled){
+        target=width>0?Math.max(minSpacing,Math.min(maxSpacing,width/targetBars)):4.2;
+        ts.setBarSpacing(target);
+        try{ts.usePercentageRightOffset?.().setValue?.(false)}catch(_){}
+        try{if(typeof ts.setRightOffset==='function')ts.setRightOffset(rightOffset)}catch(_){}
+
+        const prof=profiles[key]||null,lo=Number(prof?.low),hi=Number(prof?.high);
+        const ps=await bst326MainPriceScale(chart);
+        let range=null,span=null;
+        if(ps&&Number.isFinite(lo)&&Number.isFinite(hi)&&hi>lo&&typeof ps.setVisiblePriceRange==='function'){
+          span=hi-lo;const mid=(hi+lo)/2;range={from:mid-span*priceMultiplier/2,to:mid+span*priceMultiplier/2};
+          try{ps.setLocked?.(false)}catch(_){};try{ps.setAutoScale?.(false)}catch(_){}
+          try{ps.setVisiblePriceRange(range);priceApplied=true;}catch(_){}
+        }else if(ps){try{ps.setAutoScale?.(true)}catch(_){} }
+
+        // Mobile TradingView can repaint once after the first change. Reapply
+        // the same moderate v722 values once; do not increase the target.
+        await new Promise(r=>setTimeout(r,520));
+        try{if(Number.isFinite(target))ts.setBarSpacing(target)}catch(_){}
+        try{if(typeof ts.setRightOffset==='function')ts.setRightOffset(rightOffset)}catch(_){}
+        if(ps&&range){try{ps.setAutoScale?.(false);ps.setVisiblePriceRange(range)}catch(_){} }
+        if(ps&&span){try{const chk=await Promise.resolve(ps.getVisiblePriceRange?.());if(chk&&Number.isFinite(+chk.from)&&Number.isFinite(+chk.to))priceRatio=(+chk.to-+chk.from)/span;}catch(_){} }
+      }else{
+        if(Number.isFinite(saved?.spacing))ts.setBarSpacing(saved.spacing);
+        try{if(Number.isFinite(saved?.rightOffset)&&typeof ts.setRightOffset==='function')ts.setRightOffset(saved.rightOffset)}catch(_){}
+        try{const ps=await bst326MainPriceScale(chart);if(ps){if(saved?.priceRange&&typeof ps.setVisiblePriceRange==='function'){try{ps.setVisiblePriceRange(saved.priceRange)}catch(_){}}if(saved?.autoScale!=null)try{ps.setAutoScale?.(saved.autoScale)}catch(_){}}}catch(_){}
+      }
+      const after=Number(ts.barSpacing());
+      return {symbol:key,ok:Number.isFinite(after)&&(!enabled||Math.abs(after-target)<=Math.max(.5,target*.1)),before:Number.isFinite(before)?before:null,after:Number.isFinite(after)?after:null,width,enabled,targetBars,priceApplied,priceRatio:Number.isFinite(priceRatio)?priceRatio:null,fallback:!!f.fallback,detectedSymbol:String(f.originalSymbol||f.sym||'')};
+    }
+
+  async function bst326ApplyLowerView(req){
+    const enabled=!!req?.enabled;
+    const targetBars=Math.max(18,Math.min(50,Number(req?.targetBars)||28));
+    const minSpacing=Math.max(3.2,Math.min(12,Number(req?.minSpacing)||5.5));
+    const maxSpacing=Math.max(minSpacing,Math.min(18,Number(req?.maxSpacing)||14));
+    const rightOffset=Math.max(2,Math.min(10,Number(req?.rightOffset)||5));
+    const priceMultiplier=Math.max(1.3,Math.min(3.8,Number(req?.priceMultiplier)||2.0));
+    const profiles=(req?.profiles&&typeof req.profiles==='object')?req.profiles:{};
+    const rows=[];let all=[];
+    try{all=await bst31Candidates()}catch(_){all=[]}
+
+    if(req?.physicalSlot==='lower-left'||req?.physicalSlot==='lower-right'){
+      const a=[];for(const f of all){
+        try{const ts=f.c?.getTimeScale?.();const w=Number(ts?.width?.())||0;if(w>100)a.push({...f,width:w})}catch(_){}
+      }
+      // A targeted iframe should normally expose one chart. When several
+      // proxies refer to the same pane, choose one and leave the top unmodified.
+      const byWidth=a.slice().sort((x,y)=>x.width-y.width);
+      const physical=byWidth.length===1?byWidth[0]:(byWidth.length>1&&byWidth[0].width<byWidth.at(-1).width*.80?byWidth[0]:null);
+      if(physical){
+        const f=physical,label=String(f.symbol||f.localName||req.physicalSlot);
+        try{
+          const z=await bst326ApplyOne3329(f,label,enabled,targetBars,minSpacing,maxSpacing,rightOffset,priceMultiplier,profiles);
+          return {ok:!!z.ok,enabled,rows:[{...z,slot:req.physicalSlot}],physical:true,at:Date.now(),candidateCount:a.length};
+        }catch(e){return{ok:false,enabled,rows:[{symbol:label,slot:req.physicalSlot,ok:false,reason:String(e?.message||e)}],physical:true,at:Date.now(),candidateCount:a.length}}
+      }
+      return {ok:false,enabled,rows:[{slot:req.physicalSlot,ok:false,reason:"AMBIGUOUS_CHART"}],at:Date.now()};
+    }
+
+    // v3.2.7: ASIA is sometimes exposed by Bubinga/TradingView without a usable
+    // symbol string while LATAM is named correctly. v3.2.6 therefore changed
+    // only the right-lower chart. Keep the v2.10.722 physical-region idea:
+    // left-lower=ASIA, right-lower=LATAM. We first use exact symbols/local title,
+    // then identify a missing lower chart by matching its time-scale width to the
+    // already identified lower peer. The top BIN chart is normally much wider.
+    const cand=[];
+    for(const f of all){
+      try{
+        const sym=String(f.symbol||await bst601ChartSymbol(f.c,f.owner)||'');
+        let key=bst664SymbolMatch(sym,'ASIA')?'ASIA':(bst664SymbolMatch(sym,'LATAM')?'LATAM':(bst664SymbolMatch(sym,'BIN IDX')?'BIN IDX':''));
+        if(!key){
+          try{const local=String(bstLocalName661?.()||'').toUpperCase();if(local==='ASIA'||local==='LATAM'||local==='BIN IDX')key=local;}catch(_){}
+        }
+        let width=0,spacing=null;
+        try{const ts=f.c?.getTimeScale?.();width=Number(ts?.width?.())||0;spacing=Number(ts?.barSpacing?.());}catch(_){}
+        cand.push({...f,sym,key,width,spacing:Number.isFinite(spacing)?spacing:null});
+      }catch(_){}
+    }
+
+    const picked=new Map();
+    for(const key of ['ASIA','LATAM']){
+      const q=cand.filter(x=>x.key===key).sort((a,b)=>(a.width||Infinity)-(b.width||Infinity))[0];
+      if(q)picked.set(key,q);
+    }
+    // When BIN IDX is shown both at the top and at the lower right, prefer
+    // the narrower BIN IDX pane. A single BIN IDX facade is not enough proof
+    // to change it: it may be the large primary chart.
+    const binCandidates=cand.filter(x=>x.key==='BIN IDX'&&x.width>100).sort((a,b)=>a.width-b.width);
+    if(binCandidates.length>=2&&binCandidates[0].width<binCandidates.at(-1).width*.80)picked.set('BIN IDX',binCandidates[0]);
+    // If one lower symbol is missing, use the lower peer's chart width as a
+    // geometric signature. Exclude anything positively identified as BIN/other
+    // lower symbol. This mirrors the v722 fixed lower-left/lower-right mapping
+    // without changing Bubinga's DOM/grid/card dimensions.
+    for(const key of ['ASIA','LATAM']){
+      if(picked.has(key))continue;
+      const other=key==='ASIA'?'LATAM':'ASIA',peer=picked.get(other);
+      const pool=cand.filter(x=>!['BIN IDX','ASIA','LATAM'].includes(x.key)&&![...picked.values()].some(p=>p.c===x.c));
+      if(pool.length){
+        let q=null;
+        if(peer&&peer.width>0){
+          q=pool.slice().sort((a,b)=>Math.abs((a.width||0)-peer.width)-Math.abs((b.width||0)-peer.width))[0];
+          // Avoid accidentally selecting a clearly different-size top chart.
+          if(q&&q.width>0&&Math.abs(q.width-peer.width)>Math.max(90,peer.width*.42))q=null;
+        }
+        if(!q&&pool.length===1)q=pool[0];
+        if(q){q={...q,key,fallback:true,originalSymbol:q.sym||''};picked.set(key,q);}
+      }
+    }
+
+
+    for(const key of ['ASIA','LATAM',...(picked.has('BIN IDX')?['BIN IDX']:[])]){
+      const f=picked.get(key);
+      if(!f){rows.push({symbol:key,ok:false,reason:'LOWER_CHART_NOT_FOUND'});continue;}
+      try{rows.push(await bst326ApplyOne3329(f,key,enabled,targetBars,minSpacing,maxSpacing,rightOffset,priceMultiplier,profiles));}catch(e){rows.push({symbol:key,ok:false,reason:String(e&&e.message||e).slice(0,100),fallback:!!f.fallback});}
+    }
+    return {ok:rows.some(x=>x.ok),enabled,rows,at:Date.now(),candidateCount:cand.length};
+  }
+  document.addEventListener('bst31-tv-lowerzoom-request',async()=>{
+    const done=x=>{try{document.documentElement.setAttribute('data-bst31-tv-lowerzoom-result',JSON.stringify(x));document.dispatchEvent(new Event('bst31-tv-lowerzoom-result'));}catch(_){}};
+    try{let req={};try{req=JSON.parse(document.documentElement.getAttribute('data-bst31-tv-lowerzoom')||'{}')}catch(_){}done(await bst326ApplyLowerView(req))}
+    catch(e){done({ok:false,rows:[],error:String(e&&e.message||e).slice(0,160)})}
+  });
+
+  try{document.documentElement?.setAttribute('data-bst-native-ready-344','1')}catch(_){}
+})();

@@ -1,0 +1,85 @@
+{
+  "manifest_version": 2,
+  "name": "Bubinga AI Signal — Kiwi v4.6.0",
+  "version": "4.6.0",
+  "description": "厳選モードと方向表示を追加した軽量版。自動発注はしません。",
+  "permissions": [
+    "storage",
+    "https://api.bubinga.com/*",
+    "https://api.tradingeconomics.com/*",
+    "*://*.bubinga.com/*",
+    "*://bubinga.com/*",
+    "*://*.livtex.me/*",
+    "*://livtex.me/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.bubinga.com/*",
+        "*://bubinga.com/*",
+        "*://*.livtex.me/*",
+        "*://livtex.me/*"
+      ],
+      "js": [
+        "quote_loader.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true
+    },
+    {
+      "matches": [
+        "*://*.bubinga.com/*",
+        "*://bubinga.com/*",
+        "*://*.livtex.me/*",
+        "*://livtex.me/*"
+      ],
+      "js": [
+        "broker_asset_switch.js",
+        "tv_frame_agent.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true,
+      "match_about_blank": true
+    },
+    {
+      "matches": [
+        "*://*.bubinga.com/*",
+        "*://bubinga.com/*",
+        "*://*.livtex.me/*",
+        "*://livtex.me/*"
+      ],
+      "js": [
+        "bubinga_feed.js",
+        "rci_dmi_core.js",
+        "ai_core.js",
+        "bai_ui_helpers.js",
+        "live_preview.js",
+        "currency_picker.js",
+        "currency_stealth.js",
+        "currency_switcher.js",
+        "signal_monitor_core.js",
+        "signal_monitor_panel.js",
+        "ai_panel.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "background": {
+    "scripts": [
+      "candle_background.js",
+      "ai_background.js"
+    ],
+    "persistent": true
+  },
+  "web_accessible_resources": [
+    "native_bridge_v31.js",
+    "quote_stream.js",
+    "quote_stream_v2.js",
+    "asset_discovery.js"
+  ],
+  "browser_action": {
+    "default_title": "Bubinga AI 4.6.0"
+  }
+}
