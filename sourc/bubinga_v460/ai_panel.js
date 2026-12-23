@@ -100,10 +100,10 @@ root.innerHTML=`<style>
 .hudTrend{display:block;text-align:center;font-size:22px;font-weight:900;line-height:1.3;border-radius:8px;background:#27384b;color:#e3c789}
 .miniHud .hudTrend.HIGH{background:#0f5a41;color:#b9ffe2}.miniHud .hudTrend.LOW{background:#6b1f35;color:#ffd0da}
 .hudChips{display:flex;gap:4px}.hudChips span{flex:1;text-align:center;border-radius:5px;background:#1d2e43;font-size:11px}
-</style><button class="launch" id="toggle">AI詳細 4.6.0</button><section class="panel ${standalone?'standalone':''}" aria-label="ブビンガAI分析">
+</style><button class="launch" id="toggle">AI詳細 4.6.3</button><section class="panel ${standalone?'standalone':''}" aria-label="ブビンガAI分析">
 <div class="toolbar"><button id="move" class="dragbar" aria-label="パネルをドラッグで移動。矢印キーでも移動">⠿ 移動</button><button id="size" aria-label="パネルを3段階で縮小">通常</button><button id="reset" aria-label="位置と大きさを戻す">戻す</button><button id="arrange" type="button" aria-label="パネルとチャートを重ならないように整列">整列</button><button id="hud-control" aria-label="ミニHUD表示を切り替える">HUD ON</button><button id="chartOpen" type="button">チャート表示</button><button id="signalMonitorOpen" type="button">サイン監視</button><button id="returnUnified" type="button">統合画面へ戻る</button><button id="close" aria-label="パネルを閉じる">×</button></div><div class="dualSummary" aria-live="off"><span id="dualSymbol" class="label">BIN IDX・1分</span><strong id="dualSignal" class="primary WAIT">見送り</strong><span id="dualResults" class="secondary">勝率 -- ／ 連敗 --</span></div><div id="layoutHint">分析＋チャート 同時表示・どちらも移動できます</div><div class="panelbody">
 <div class="head"><div><div class="eyebrow">BUBINGA · AI RESEARCH</div><h1>ブビンガ 銘柄分析</h1></div></div>
-<p class="muted">v4.6.0 / 厳選モード・方向表示</p>
+<p class="muted">v4.6.3 / 全指標表示・厳選モード</p>
 <div class="row"><select id="symbol" aria-label="銘柄"><option>BIN IDX</option><option>ASIA</option><option>LATAM</option><option>CSV / JSON</option></select><select id="horizon" aria-label="判定時間"><option value="1">1分判定</option><option value="3">3分判定</option><option value="5">5分判定</option></select></div>
 <div class="alertPrefs"><label><input id="autoFollow" type="checkbox" checked> 本体の銘柄に自動追従（分析で手動選択すると解除）</label><label><input id="alertSound" type="checkbox" checked> 通知音</label><label><input id="alertVibration" type="checkbox" checked> 振動</label><label><input id="alertBanner" type="checkbox" checked> バナー</label></div>
 
@@ -624,15 +624,18 @@ function requestNativeStudies(target,force=false){
  // duplicated: native_bridge_v31.js first inspects getAllStudies() and reuses them.
  nativeStudyResults.set(target,{...prev,requestedAt:now,hostVerification,
    ma:force?'PENDING':(prev.ma===true?true:'PENDING'),
-   bb:force?'PENDING':(prev.bb===true?true:'PENDING')});
+   bb:force?'PENDING':(prev.bb===true?true:'PENDING'),
+   rsi:force?'PENDING':(prev.rsi===true?true:'PENDING'),
+   stoch:force?'PENDING':(prev.stoch===true?true:'PENDING'),
+   all:force?'PENDING':(prev.all===true?true:'PENDING')});
  const status=$('#nativeStudyStatus');
- if(status)status.textContent=target+'：TradingView本体へEMA9/20を追加・確認中…';
+ if(status)status.textContent=target+'：EMA・BB・RSI・ストキャスを本体チャートへ追加・確認中…';
  const send=action=>{try{window.postMessage({__BST31_CMD:true,cmd:'STUDY',action,target,hostVerification},location.origin)}catch(_){}};
  const generation=++nativeStudyGeneration;
  const dispatchMissing=()=>{
    if(generation!==nativeStudyGeneration||$('#symbol')?.value!==target||!nativeStudiesEnabled||document.hidden)return;
    const state=nativeStudyResults.get(target)||{};
-   if(state.ma!==true)send('ma');
+   if(state.all!==true)send('all');
  };
  // Initial attempt plus bounded retries while the chart iframe/Vue widget mounts.
  dispatchMissing();
@@ -1501,9 +1504,9 @@ if(!standalone){
     const q=e.data.data||{},target=currencyName430(q.target||'');
     if(target!==$('#symbol').value)return;
     const state=nativeStudyResults.get(target)||{};
-    const action=['ma','bb'].includes(String(q.action||''))?String(q.action):'';
+    const action=['ma','bb','rsi','stoch','all'].includes(String(q.action||''))?String(q.action):'';
     const reason=String(q.result?.reason||'');
-    if(action&&q.result?.ok===true)state[action]=true;
+    if(action&&q.result?.ok===true){state[action]=true;if(action==='all'){state.ma=true;state.bb=true;state.rsi=true;state.stoch=true;}}
     else if(action&&state[action]!==true&&!['NO_CHART_API','TARGET_NOT_FOUND','NO_BRIDGE','NO_CHART_SURFACE'].includes(reason))state[action]=reason||'未確認';
     state.frameResults=Array.isArray(state.frameResults)?state.frameResults:[];
     state.frameResults.push({frame:String(e.data.frame||''),action,ok:q.result?.ok===true,reason,matchHow:String(q.result?.matchHow||''),label:String(q.result?.label||''),at:Date.now()});
@@ -1519,12 +1522,10 @@ if(!standalone){
     try{if(typeof requestChartNow==='function')requestChartNow(true)}catch(_){}
     const status=$('#nativeStudyStatus');
     if(status){
-     const ma=state.ma===true;
-     status.textContent=ma?'本体チャート：方向線（EMA9/20）表示済':
-      '本体チャート：方向線 確認中'+
-      (state.lastResult?.ok===false&&state.lastResult?.reason?' ｜ TV API '+state.lastResult.reason+'（Bubinga代替描画を使用）':'');
-     const action=q.action==='ma'?'EMA9/20':'BB(20,2)',result=q.result||{};
-     notifyUnifiedChartStatus({target,channel:'indicator',ok:result.ok===true,reason:result.reason||'',status:result.ok===true?target+'：'+action+'をTradingView本体チャートへ追加しました。':target+'：'+action+'追加失敗（'+String(result.reason||'原因不明')+'）'+(result.detail?' / '+result.detail:''),details:{nativeStudiesPresent:{ma:state.ma===true,bb:state.bb===true},indicatorEngine:'TRADINGVIEW_NATIVE_FIRST_BUBINGA_OHLC_FALLBACK'}});
+     const all=state.all===true,ma=state.ma===true,bb=state.bb===true,rsi=state.rsi===true,stoch=state.stoch===true;
+     status.textContent='本体チャート指標：'+[['EMA9/20',ma],['BB(20,2)',bb],['RSI14',rsi],['Stoch',stoch]].map(([n,ok])=>n+(ok?' ✓':' …')).join(' / ')+(all?'（追加確認済）':'');
+     const action=q.action==='all'?'EMA・BB・RSI・Stoch':q.action==='ma'?'EMA9/20':q.action==='bb'?'BB(20,2)':q.action==='rsi'?'RSI14':'Stoch',result=q.result||{};
+     notifyUnifiedChartStatus({target,channel:'indicator',ok:result.ok===true,reason:result.reason||'',status:result.ok===true?target+'：'+action+'をTradingView本体チャートへ追加しました。':target+'：'+action+'追加失敗（'+String(result.reason||'原因不明')+'）'+(result.detail?' / '+result.detail:''),details:{nativeStudiesPresent:{ma:state.ma===true,bb:state.bb===true,rsi:state.rsi===true,stoch:state.stoch===true},indicatorEngine:'TRADINGVIEW_NATIVE_FIRST_BUBINGA_OHLC_FALLBACK'}});
     }
     return;
    }if(e.data.kind==='LINES_STATUS'){
@@ -1663,7 +1664,7 @@ setInterval(()=>{if(!document.hidden)render();},1000);if($('#symbol')?.options)s
         try{requestNativeStudies(target,true);}catch(_){}
       }else if(!nativeStudiesEnabled&&target){
         nativeStudyResults.delete(target);
-        try{window.postMessage({__BST31_CMD:true,cmd:'STUDY',action:'remove-ma',target},location.origin);setTimeout(()=>window.postMessage({__BST31_CMD:true,cmd:'STUDY',action:'remove-bb',target},location.origin),450)}catch(_){}
+        try{window.postMessage({__BST31_CMD:true,cmd:'STUDY',action:'remove-all',target},location.origin)}catch(_){}
         try{if(typeof requestChartNow==='function')requestChartNow(true)}catch(_){}
       }
     }else if(m.kind==='NATIVE_FORCE_RESYNC'){
