@@ -531,7 +531,7 @@ function nativeMonitorMarks527(target,assetId,horizon){
    r&&r.symbol===target&&String(r.assetId||'')===String(assetId||'')
  ).map(r=>({
    id:String(r.id||[target,assetId,horizon,r.entryAt].join('|')),kind:'monitor',symbol:target,assetId:String(r.assetId),
-   entry:Number(r.entryAt)/1000,end:Number(r.expiryAt)/1000-60,horizon:Number(r.horizon)||1,dir:String(r.direction||'').toUpperCase(),
+   entry:Number(r.entryAt)/1000,end:Number(r.expiryAt)/1000-(Number(r.intervalSeconds)||60),intervalSeconds:Number(r.intervalSeconds)||60,horizon:Number(r.horizon)||1,dir:String(r.direction||'').toUpperCase(),
    result:r.result==='WIN'?'○':r.result==='LOSS'?'×':r.result==='TIE'?'△':'',
    entryPrice:r.entry!==null&&r.entry!==undefined&&Number.isFinite(Number(r.entry))?Number(r.entry):null,
    exitPrice:r.exit!==null&&r.exit!==undefined&&Number.isFinite(Number(r.exit))?Number(r.exit):null,
@@ -544,12 +544,12 @@ function nativeLivePendingMark542(target,assetId,horizon){
  // after the matching expiry candle has actually been confirmed.
  const r=lastResult&&analysisSymbol===target&&lastResult.count?lastResult:null;
  if(!r||!r.checks?.data||!assetId||currencyLiveGuard430(target,getData()).blocked)return null;
- const dir=String(r.signal||'').toUpperCase(),entryAt=Number(r.entryAt),expiryAt=Number(r.expiryAt),now=Date.now();
+ const dir=String(r.signal||'').toUpperCase(),entryAt=Number(r.entryAt),expiryAt=Number(r.expiryAt),intervalSeconds=Number(r.intervalSeconds)||60,stepMs=intervalSeconds*1000,now=Date.now();
  if(!['HIGH','LOW'].includes(dir)||!Number.isFinite(entryAt)||!Number.isFinite(expiryAt)||expiryAt<=entryAt)return null;
- if(now<entryAt-10000||now>expiryAt+90000)return null;
+ if(now<entryAt-Math.min(10000,stepMs*.2)||now>expiryAt+Math.max(90000,stepMs))return null;
  const entryBar=Array.isArray(r.bars)?r.bars.find(b=>Math.abs(Number(b?.t)-entryAt)<=2000):null;
  return {id:'live|'+target+'|'+assetId+'|'+entryAt,kind:'live',symbol:target,assetId:String(assetId),
-   entry:entryAt/1000,end:(expiryAt-60000)/1000,horizon:Number(horizon)||1,dir,result:'',
+   entry:entryAt/1000,end:(expiryAt-stepMs)/1000,intervalSeconds,horizon:Number(horizon)||1,dir,result:'',
    entryPrice:Number.isFinite(entryBar?.o)?entryBar.o:null,entryOhlc:entryBar?{t:entryBar.t/1000,o:entryBar.o,h:entryBar.h,l:entryBar.l,c:entryBar.c}:null,
    outcome:'PENDING',source:'live-analysis'};
 }
@@ -575,7 +575,7 @@ function nativeChartHostEvidence535(target,assetId){
  return {verified,source:verified?(matches.length===1?'HOST_ACTIVE_TAB_AND_SINGLE_CHART':'FEED_ACTIVE_SYMBOL_AND_SINGLE_CHART'):'UNVERIFIED',rootCount,activeTab:verified?wanted:'',activeTabText:matches[0]||'',assetId:String(assetId||'')};
 }
 function nativeLightweightPayload527(target){
- const d=getData(),asset=keyFor(target,d.assetId),raw=cache[asset]?.length?cache[asset]:d.bars||[];
+ const d=getData(),asset=keyFor(target,d.assetId),raw=target===$('#symbol').value?(d.bars||[]):(cache[asset]||[]);
  const bars=raw.filter(b=>b&&[b.t,b.o,b.h,b.l,b.c].every(Number.isFinite)&&b.h>=b.l).slice(-900).map(b=>({t:b.t,o:b.o,h:b.h,l:b.l,c:b.c,...(Number.isFinite(Number(b.v))?{v:Number(b.v)}:{})}));
  const gaps=[];for(let i=1;i<bars.length;i++){const dt=(bars[i].t-bars[i-1].t)/1000;if(dt>=5&&dt<=3600)gaps.push(dt)}gaps.sort((a,b)=>a-b);
  const sourceInterval=gaps.length?gaps[Math.floor(gaps.length/2)]:60;
@@ -583,7 +583,7 @@ function nativeLightweightPayload527(target){
  {
   const horizon=Number($('#horizon').value)||1,all=[...nativeMarks(),...nativeMonitorMarks527(target,d.assetId,horizon)],live=nativeLivePendingMark542(target,d.assetId,horizon),byKey=new Map();
   if(live)all.push(live);
-  for(const m of all){if(!m||m.symbol!==target||String(m.assetId||'')!==String(d.assetId||'')||['○','×','△'].includes(String(m.result||'')))continue;const key=[target,d.assetId,Number(m.horizon)||horizon,Math.round(Number(m.entry)),String(m.dir||'')].join('|');
+  for(const m of all){if(!m||m.symbol!==target||String(m.assetId||'')!==String(d.assetId||'')||['○','×','△'].includes(String(m.result||'')))continue;const key=[target,d.assetId,Number(m.intervalSeconds)||sourceInterval,Number(m.horizon)||horizon,Math.round(Number(m.entry)),String(m.dir||'')].join('|');
    // Prefer settled Signal Desk outcomes, then saved journal entries, then the live pending arrow.
    const old=byKey.get(key),priority=x=>['○','×','△'].includes(x?.result)?5:x?.kind==='monitor'?3:x?.kind==='live'?1:2;
    if(!old||priority(m)>=priority(old))byKey.set(key,m);
