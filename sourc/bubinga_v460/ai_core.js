@@ -485,7 +485,7 @@ function modelFor(b,h,payout,ensemble,gateOn,stepMs=STEP){
   filterCounts.accepted++;
   const d=Math.sign(b[j+h].c-b[j+1].o),win=(p.candidate==='HIGH'&&d>0)||(p.candidate==='LOW'&&d<0);
   if(d===0)ties++;else if(win)wins++;else losses++;
-  records.push({proof:b[j].c,at:b[j+1].t,expiry:b[j+h].t+stepMs,direction:p.candidate,entry:b[j+1].o,exit:b[j+h].c,result:d===0?'TIE':win?'WIN':'LOSS'});
+  records.push({intervalSeconds:stepMs/1000,proof:b[j].c,at:b[j+1].t,expiry:b[j+h].t+stepMs,direction:p.candidate,entry:b[j+1].o,exit:b[j+h].c,result:d===0?'TIE':win?'WIN':'LOSS'});
   lastSelected=j+h-1;
  }
  const n=wins+losses+ties,lower=wilson(wins,n);
