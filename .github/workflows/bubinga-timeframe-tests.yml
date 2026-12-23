@@ -1,0 +1,29 @@
+name: Bubinga timeframe tests
+
+on:
+  push:
+    branches: [ai-review-v460]
+    paths:
+      - "sourc/bubinga_v460/timeframe_core.js"
+      - "sourc/bubinga_v460/tests/**"
+      - "sourc/bubinga_v460/package.json"
+      - ".github/workflows/bubinga-timeframe-tests.yml"
+  pull_request:
+    paths:
+      - "sourc/bubinga_v460/timeframe_core.js"
+      - "sourc/bubinga_v460/tests/**"
+      - "sourc/bubinga_v460/package.json"
+      - ".github/workflows/bubinga-timeframe-tests.yml"
+
+jobs:
+  timeframe-core:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sourc/bubinga_v460
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm test
