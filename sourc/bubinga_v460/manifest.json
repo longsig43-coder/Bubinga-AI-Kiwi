@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
-  "name": "Bubinga AI Signal — Kiwi v4.6.0",
-  "version": "4.6.0",
-  "description": "厳選モードと方向表示を追加した軽量版。自動発注はしません。",
+  "name": "Bubinga AI Signal — Kiwi v4.6.1 dev",
+  "version": "4.6.1",
+  "description": "時間足処理基盤を追加した開発版。自動発注はしません。",
   "permissions": [
     "storage",
     "https://api.bubinga.com/*",
@@ -50,6 +50,7 @@
         "*://livtex.me/*"
       ],
       "js": [
+        "timeframe_core.js",
         "bubinga_feed.js",
         "rci_dmi_core.js",
         "ai_core.js",
