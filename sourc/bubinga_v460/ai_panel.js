@@ -738,6 +738,7 @@ function scheduleNativeChartRestore(target,force=false){
 }
 
 let cache={},meta={},news=null,lastResult=null,importMode='',lastSig='',cachedResult=null,cachedKey='',lastPlotKey='',tick=0;
+let nativeDisplaySignal430='WAIT';
 let requestChartNow=()=>{},nativeReport=null,lastNativeRequest=0;
 // v4.2.0: Chart panes respond independently. A report from an ASIA/LATAM
 // iframe must never overwrite a matching USD/JPY/BIN IDX report from another.
@@ -1356,6 +1357,7 @@ function render(){
  if(!cachedResult||cachedKey!==signature){cachedResult=A.evaluate(bars,{strategy:"ensemble",strict:$('#strict').checked,gate:$('#gate').checked,now:evalNow,horizon:h,payout,intervalSeconds,quoteOnly:d.quoteOnly,historyReady:d.historyReady,dataInvalid:!offline&&(d.stale===true||d.ok!==true||liveBlocked||bars.length<120),symbolMismatch,newsRequired:!offline&&$('#newsrequired').checked,newsAt:news?.at,events:news?.events||[]});cachedKey=signature;}
  const r=cachedResult;lastResult=r;analysisSymbol=$('#symbol').value;
  const signal=offline||Date.now()-r.entryAt>10000||liveBlocked||symbolMismatch?'WAIT':r.signal;
+  nativeDisplaySignal430=signal;
  callSignalMonitor440('observe',{
   symbol:analysisSymbol,assetId:String(d.assetId||''),horizon:h,intervalSeconds,result:{...r,signal,intervalSeconds},bars,now,
   // A short quote/history delay is data invalidity, not a user/broker pause.
@@ -1473,7 +1475,7 @@ function render(){
  const s=r.stats;$('#testwindow').textContent='連続履歴 '+s.windowBars+'本を検証 / 候補 '+s.n+'件'+
  (s.filterCounts?' / 票差成立 '+s.filterCounts.scorePass+' / 低変動で除外 '+s.filterCounts.volBlocked+' / 判定重複を除外 '+s.filterCounts.overlapBlocked:'')+(s.from?' / '+new Date(s.from).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})+'〜'+new Date(s.to).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}):'');$('#stats').innerHTML=[['候補の過去勝率',s.n?(s.winRate*100).toFixed(1)+'% / '+s.n+'件':'未検証'],['95%下限 / 損益分岐',(s.lower*100).toFixed(1)+'% / '+(s.breakEven*100).toFixed(1)+'%'],['勝 / 負 / 同値',s.wins+' / '+s.losses+' / '+s.ties],['現在の連敗 / 最大連敗',s.streaks.n?s.streaks.currentLoss+'連敗 / '+s.streaks.maxLoss+'連敗':'未集計'],['現在の連勝 / 最大連勝',s.streaks.n?s.streaks.currentWin+'連勝 / '+s.streaks.maxWin+'連勝':'未集計'],['仮想純損益（1単位ずつ）',s.net.toFixed(2)]].map(([k,v])=>'<div><span class="muted">'+k+'</span><b>'+esc(v)+'</b></div>').join('');
  drawPreview(lastPlotKey!==signature);lastPlotKey=signature;
- }catch(e){callSignalMonitor440('observe',{symbol:$('#symbol').value,assetId:String(d.assetId||''),horizon:h,result:null,bars:[],now:Date.now(),allowed:false,dataValid:false,offline,source:String(d.lane||''),reason:'入力・データエラー：'+String(e?.message||e)});lastResult=null;$('#votes').textContent='';$('#liveprice').textContent='価格確認待ち';$('#signal').textContent='見送り';$('#signal').className='signal WAIT';$('#reasons').textContent=e.message;setHud($('#symbol').value,'WAIT',Date.now(),null);$('#stage').textContent='入力・データエラー';$('#tradeGuide').className='tradeGuide DATA';$('#tradePhase').textContent='データ確認待ち・取引しない';$('#entryClock').textContent='--:--:--';$('#expiryClock').textContent='--:--:--';$('#tradeFoot').textContent='最新の連続した確定足と選択銘柄を確認してください';$('#forecast').textContent='参考予想　データ確認待ち';$('#candidate').textContent='';$('#lastsignal').textContent='';$('#checklist').textContent='';$('#testwindow').textContent='';$('#stats').textContent='検証できません';$('#streakLine').textContent='連敗数は集計できません';$('#savedStreak').textContent='';$('#indicators').textContent='--';$('#timing').textContent='';$('#countdown').textContent='設定またはデータを確認してください';}
+ }catch(e){callSignalMonitor440('observe',{symbol:$('#symbol').value,assetId:String(d.assetId||''),horizon:h,result:null,bars:[],now:Date.now(),allowed:false,dataValid:false,offline,source:String(d.lane||''),reason:'入力・データエラー：'+String(e?.message||e)});lastResult=null;nativeDisplaySignal430='WAIT';$('#votes').textContent='';$('#liveprice').textContent='価格確認待ち';$('#signal').textContent='見送り';$('#signal').className='signal WAIT';$('#reasons').textContent=e.message;setHud($('#symbol').value,'WAIT',Date.now(),null);$('#stage').textContent='入力・データエラー';$('#tradeGuide').className='tradeGuide DATA';$('#tradePhase').textContent='データ確認待ち・取引しない';$('#entryClock').textContent='--:--:--';$('#expiryClock').textContent='--:--:--';$('#tradeFoot').textContent='最新の連続した確定足と選択銘柄を確認してください';$('#forecast').textContent='参考予想　データ確認待ち';$('#candidate').textContent='';$('#lastsignal').textContent='';$('#checklist').textContent='';$('#testwindow').textContent='';$('#stats').textContent='検証できません';$('#streakLine').textContent='連敗数は集計できません';$('#savedStreak').textContent='';$('#indicators').textContent='--';$('#timing').textContent='';$('#countdown').textContent='設定またはデータを確認してください';}
  updateDualSummary();
 }
 const olderJobs = new Map();
@@ -1534,7 +1536,7 @@ function syncSymbolOptions(active){
   sel.insertBefore(opt,[...sel.options].find(o=>o.value==='CSV / JSON')||null);
  }
  if($('#autoFollow').checked&&current!=='CSV / JSON'&&active&&allowed421.has(active)&&current!==active){
-  sel.value=active;globalThis.BST322_BUBINGA_FEED?.setPreferredSymbol?.(active);pageEnd=null;nativeReport=null;lastResult=null;cachedResult=null;cachedKey='';
+  sel.value=active;globalThis.BST322_BUBINGA_FEED?.setPreferredSymbol?.(active);pageEnd=null;nativeReport=null;lastResult=null;nativeDisplaySignal430='WAIT';cachedResult=null;cachedKey='';
  }else if(!$('#autoFollow').checked&&pendingSelectedSymbol&&allowed421.has(pendingSelectedSymbol)){sel.value=pendingSelectedSymbol;pendingSelectedSymbol='';}
  else if(current==='CSV / JSON'||allowed421.has(current)){sel.value=current;}
  currencySelected430=sel.value;
@@ -1686,7 +1688,7 @@ if(!standalone){
   window.postMessage({__BST31_CMD:true,cmd:'TV_CANDLES',target,marks},location.origin);
   if(force||sig!==nativeOverlaySignature545){nativeOverlaySignature545=sig;window.postMessage({__BST31_CMD:true,cmd:'LIGHTWEIGHT_OVERLAY',payload},location.origin);}
   window.postMessage({__BST31_CMD:true,cmd:'LINES',payload:nativeLines()},location.origin);
-  window.postMessage({__BST31_CMD:true,cmd:'SIGNAL',payload:nativeSignalPayload(signal)},location.origin);
+  window.postMessage({__BST31_CMD:true,cmd:'SIGNAL',payload:nativeSignalPayload(nativeDisplaySignal430)},location.origin);
  };setInterval(requestChartNow,8000);setTimeout(()=>requestChartNow(),1200);
  if(!standalone)setTimeout(()=>{const target=$('#symbol')?.value;if(target&&nativeStudiesEnabled&&!document.hidden)requestNativeStudies(target,true)},2100);
   if(!standalone)try{chrome.storage.local.get(['bai_native_draw_v520'],r=>{if(typeof r.bai_native_draw_v520==='boolean'){nativeOptIn=r.bai_native_draw_v520;$('#nativeDraw').checked=nativeOptIn;}notifyUnifiedNativeState(nativeOptIn,nativeOptIn?'本体チャートへの方向矢印表示はONです。○×の結果マーカーは使用しません。':'本体チャートへの方向矢印表示はOFFです。');requestChartNow(true);});}catch(_){}
