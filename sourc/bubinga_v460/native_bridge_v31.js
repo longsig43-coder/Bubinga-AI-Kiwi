@@ -3682,30 +3682,61 @@
   async function bst31CreateSignal(chart,s,pt=null){
     const dir=String(s?.dir||'').toUpperCase();if(!['BUY','SELL','WAIT'].includes(dir)||typeof chart.createShape!=='function')return null;
     const wait=dir==='WAIT',grade=String(s.quality||'').trim(),strong=grade.includes('強'),medium=grade.includes('中');
-    const color=wait?'#e8c477':dir==='BUY'?'#36e67a':'#ff5b6e';
-    const shape=wait?'text':dir==='BUY'?'arrow_up':'arrow_down';
-    const text=wait?'― WAIT｜見送り':(dir==='BUY'?'▲ HIGH':'▼ LOW')+(strong?'  ★強':medium?'  ◆中':'');
-    const fontSize=strong?18:wait?13:16;
-    const opts={shape,text,lock:true,disableSelection:true,disableSave:true,disableUndo:true,showInObjectsTree:false,zOrder:'top',overrides:{color,linecolor:color,lineColor:color,textcolor:color,textColor:color,fontsize:fontSize,fontSize,bold:true,linewidth:strong?5:4,lineWidth:strong?5:4,backgroundColor:wait?'#2e291d':'rgba(0,0,0,0)',borderColor:wait?'#e8c477':color}};
-    // Price anchors are preferred so every live label sits just above the
-    // matched latest candle, independent of whether the direction is BUY/SELL/WAIT.
-    const pts=[];if(pt&&Number.isFinite(Number(pt.time))){if(Number.isFinite(Number(pt.price)))pts.push({time:Number(pt.time),price:Number(pt.price)});else if(pt.channel)pts.push({time:Number(pt.time),channel:String(pt.channel)});}
-    const t=Number(s?.time),p=Number(s?.price);if(!pt&&Number.isFinite(t)&&Number.isFinite(p))pts.push({time:t,price:p});if(!pts.length&&Number.isFinite(t))pts.push({time:t});
-    for(const point of pts){try{let id=chart.createShape(point,opts);if(id&&typeof id.then==='function')id=await id;if(id!=null)return{id,anchor:pt||{time:t,price:p,source:'direct-signal'}}}catch(_){}}
-    return null;
+    const color=wait?'#f2cf79':strong?'#ffe29a':dir==='BUY'?'#36e67a':'#ff5b6e';
+    const t=Number(pt?.time)||Number(s?.time),p=Number(pt?.price)||Number(s?.price);
+    if(!Number.isFinite(t)||!Number.isFinite(p))return null;
+    const range=Math.max(Number(s?.signalHigh)-Number(s?.signalLow),Math.abs(p)*.00001,1e-8);
+    const gap=Math.max(range*.62,Math.abs(p)*.000012,1e-8);
+    const arrowPoint={time:t,price:p},labelPoint={time:t,price:p+gap};
+    const label=wait?'◆ 見送り｜WAIT':(dir==='BUY'?'▲ HIGH':'▼ LOW')+(strong?'  ★ 強':medium?'  ◆ 中':'');
+    const fontSize=strong?17:wait?15:15;
+    const ids=[];
+    const base={lock:true,disableSelection:true,disableSave:true,disableUndo:true,showInObjectsTree:false,zOrder:'top'};
+    const textStyle={color,textcolor:color,textColor:color,fontsize:fontSize,fontSize,bold:true,showLabel:true,showText:true,backgroundColor:wait?'#332d1d':strong?'#3c321b':'#0c2638',borderColor:color,linewidth:strong?3:2,lineWidth:strong?3:2};
+    // The arrow is separate from its caption so the direction stays visible
+    // even on mobile builds which suppress text on arrow drawings.
+    if(!wait){
+      const arrow=dir==='BUY'?'arrow_up':'arrow_down';
+      try{
+        let id=chart.createShape(arrowPoint,{...base,shape:arrow,text:'',overrides:{color,linecolor:color,lineColor:color,arrowColor:color,linewidth:strong?5:4,lineWidth:strong?5:4,fontsize:strong?17:15,fontSize:strong?17:15,bold:true}});
+        if(id&&typeof id.then==='function')id=await id;
+        if(id!=null)ids.push(id);
+      }catch(_){}
+    }
+    // Always add a readable text badge above the latest confirmed candle.
+    // WAIT is a neutral label, never an up/down trade arrow.
+    const labelVariants=[
+      {shape:'text',text:label,...base,overrides:textStyle},
+      {shape:'text',text:label,lock:true,overrides:textStyle}
+    ];
+    for(const opt of labelVariants){
+      try{
+        let id=chart.createShape(labelPoint,opt);if(id&&typeof id.then==='function')id=await id;
+        if(id!=null){ids.push(id);break;}
+      }catch(_){}
+    }
+    if(!ids.length)return null;
+    return {id:ids[0],ids,anchor:{time:t,price:p,source:pt?.source||'latest-candle-high'}};
   }
   // Only mutate drawings created by this extension.  Guessing ownership by
   // BUY/SELL text or arrow color could destroy a user's TradingView drawings.
-  async function bst3324OwnedSignalExists(chart,id){
-    if(id==null)return false;
+  async function bst3324OwnedSignalExists(chart,item){
+    const ids=Array.isArray(item?.ids)?item.ids:(item?.id!=null?[item.id]:item!=null?[item]:[]);
+    if(!ids.length)return false;
     try{
       if(typeof chart.getAllShapes==='function'){
         const all=await Promise.resolve(chart.getAllShapes());
-        if(Array.isArray(all))return all.some(q=>String(typeof q==='string'||typeof q==='number'?q:shapeId311(q))===String(id));
+        if(Array.isArray(all)){
+          const have=new Set(all.map(q=>String(typeof q==='string'||typeof q==='number'?q:shapeId311(q))));
+          return ids.every(id=>have.has(String(id)));
+        }
       }
-      if(typeof chart.getShapeById==='function')return !!(await Promise.resolve(chart.getShapeById(id)));
+      if(typeof chart.getShapeById==='function'){
+        for(const id of ids)if(!(await Promise.resolve(chart.getShapeById(id))))return false;
+        return true;
+      }
     }catch(_){return false;}
-    // If the chart exposes no lookup API, avoid repeated remove/create churn.
+    // If the build exposes no lookup API, preserve the existing composite marker.
     return true;
   }
   let bst3324SignalQueue=Promise.resolve();
@@ -3736,7 +3767,7 @@
         try{const br=await bst31BarsFor(f);if(br?.ok&&Array.isArray(br.bars))tvBars=br.bars}catch(_){}
         const pt=bst3321SignalPoint(sig,tvBars,sourceBars);
         const signature=JSON.stringify([Number(pt?.time)||sig.time,Number(pt?.price)||sig.price,sig.dir,Math.round(Number(sig.prob||0)),String(sig.quality||''),String(sig.reason||'')]);
-        if(old&&old.sig===signature&&await bst3324OwnedSignalExists(f.c,old.id)){
+        if(old&&old.sig===signature&&await bst3324OwnedSignalExists(f.c,old)){
           rendered++;if(old.anchor)anchors.push(old.anchor);
           continue;
         }
