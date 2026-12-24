@@ -277,16 +277,58 @@
   .asset{flex:0 0 118px;width:118px;min-height:78px;display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;gap:5px;padding:6px;scroll-snap-align:start}
   .assetMain{width:100%}.assetTitleRow{gap:3px;flex-wrap:nowrap}.assetName{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tagBroker,.tagId{font-size:8px;padding:0 3px}
   .asset small{font-size:8px;line-height:1.2;max-height:2.4em;overflow:hidden}.timingBox{width:100%;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:3px;padding:4px}.timingArrow{font-size:11px;white-space:nowrap}.timingSub{font-size:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .aiSummary{border:1px solid #246b81;border-radius:11px;background:linear-gradient(135deg,#0d2a3b,#102337);padding:8px;margin:6px 0}.aiSummaryHead{display:flex;justify-content:space-between;align-items:center;gap:5px}
-  .aiSummary small{display:block;font-size:9px;color:#a9bfd2}.aiSummary strong{font-size:21px;line-height:1.2}.aiSummary .pct{font-size:17px;font-weight:850;color:#f5c76c;white-space:nowrap}.aiSummary p{margin:3px 0 0;font-size:9px;line-height:1.35;color:#bfd1df;overflow-wrap:anywhere}
+  .aiSummary{border:1px solid #34758b;border-radius:13px;background:linear-gradient(135deg,#0d2d40,#102337);padding:11px;margin:7px 0;box-shadow:inset 0 1px 0 #ffffff0a}
+  .aiSummaryHead{display:flex;justify-content:space-between;align-items:center;gap:9px}
+  .aiSummaryMain{min-width:0;flex:1}
+  .aiSummary small{display:block;font-size:10px;color:#b5cbdc;line-height:1.35}
+  .aiSummary strong{display:block;font-size:25px;line-height:1.2;margin-top:3px;letter-spacing:.01em}
+  .aiSummaryMetric{flex:0 0 auto;min-width:68px;text-align:right;border-left:1px solid #ffffff20;padding-left:9px}
+  .aiSummary .pct{font-size:22px;line-height:1.2;font-weight:900;color:#f5d27e;white-space:nowrap}
+  .aiSummaryFoot{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:7px}
+  .summaryStatus,.summaryGrade{display:inline-flex;align-items:center;border-radius:6px;padding:3px 7px;font-size:10px;font-weight:800}
+  .summaryStatus.ready{background:#104a3a;color:#a9ffe0;border:1px solid #3a9d7a}
+  .summaryStatus.pending{background:#302b21;color:#f2d89a;border:1px solid #927643}
+  .summaryGrade.strong{background:#493b1b;color:#ffe5a3;border:1px solid #c5a354}
+  .summaryGrade.medium{background:#153d36;color:#a9f6db;border:1px solid #3c927b}
+  .summaryGrade.none{background:#1b2d40;color:#c1d1e0;border:1px solid #42586e}
+  .aiSummary p{margin:7px 0 0;font-size:11px;line-height:1.45;color:#d0deeb;overflow-wrap:anywhere}
   .aiSummary .HIGH{color:#65e2af}.aiSummary .LOW{color:#ff8796}.aiSummary .WAIT{color:#f1ce81}
   .aiSummary #aiSummaryDirection.STRONG{color:#ffe29a;text-shadow:0 0 12px #ffcc6655}
   .aiSummary #aiSummaryDirection.MEDIUM{color:#a5f3d8}
   .aiSummary #aiSummaryDirection.WAIT{color:#f1ce81}
+  .topline{align-items:center}
+  .timer{font-size:32px}
+  .currencyHead h2{font-size:14px}
+  .referenceStatus{font-size:10px;line-height:1.4;white-space:normal}
+  .assets{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;padding:3px 1px 8px;-webkit-overflow-scrolling:touch}
+  .asset{flex:0 0 176px;width:176px;min-height:94px;padding:9px;gap:7px;scroll-snap-align:start}
+  .assetName{font-size:13px}
+  .asset small{font-size:10px;line-height:1.35;max-height:2.7em}
+  .timingArrow{font-size:13px}
+  .timingSub{font-size:9px}
   #current,#modeLine,#currentStatsTitle,#currentStats{display:none!important}
   .period{margin:4px 0}.period button{min-height:29px;font-size:10px;padding:3px}.controls{margin:5px 0;gap:4px}.controls button{min-width:0;min-height:29px;font-size:9px;padding:3px 4px}
   #toggleExtraPairs{min-height:28px!important;font-size:9px!important;margin-top:2px}.line{margin:6px 0}h2{font-size:11px;margin:5px 0}#lossGuardBanner{display:none!important}
-  @media(max-width:480px){.body{padding:8px}.tabs button{font-size:10px}.asset{flex-basis:148px;width:148px;min-height:86px;padding:8px}.assetName{font-size:12px}.asset small{font-size:10px;line-height:1.35;max-height:2.7em}.tagBroker,.tagId{font-size:9px;padding:1px 4px}.timingArrow{font-size:13px}.timingSub{font-size:9px}.timer{font-size:27px}.aiSummary{padding:9px}.aiSummary small{font-size:10px}.aiSummary strong{font-size:23px}.aiSummary .pct{font-size:19px}.aiSummary p{font-size:10px;line-height:1.45}.miniJournal{padding:7px}.oldChartFrame{min-height:84px;max-height:150px}#oldChartPreview{max-height:150px}.markItem{flex-basis:35px;min-width:35px}}
+  @media(max-width:480px){
+    .body{padding:9px}
+    .tabs button{font-size:10px;min-height:36px;padding:4px 3px}
+    .asset{flex-basis:176px;width:176px;min-height:94px;padding:9px}
+    .assetName{font-size:13px}
+    .asset small{font-size:10px;line-height:1.35;max-height:2.7em}
+    .tagBroker,.tagId{font-size:9px;padding:1px 4px}
+    .timingArrow{font-size:13px}
+    .timingSub{font-size:9px}
+    .timer{font-size:30px}
+    .aiSummary{padding:10px}
+    .aiSummary small{font-size:10px}
+    .aiSummary strong{font-size:24px}
+    .aiSummary .pct{font-size:21px}
+    .aiSummary p{font-size:11px;line-height:1.45}
+    .miniJournal{padding:7px}
+    .oldChartFrame{min-height:84px;max-height:150px}
+    #oldChartPreview{max-height:150px}
+    .markItem{flex-basis:35px;min-width:35px}
+  }
   @media(max-width:350px){.asset{flex-basis:108px;width:108px}.sizeLevel{min-width:17px}}
 
   </style>
@@ -313,10 +355,23 @@
     <div class="body" id="body">
       <section id="watch" role="tabpanel">
         <div class="brokerBar"><div class="row spread"><div id="brokerActual" class="brokerActual unknown">本体の通貨：確認中</div><button type="button" id="cancelBroker" style="min-height:28px;padding:2px 8px;font-size:11px" disabled>中止</button></div><div id="brokerStatus" class="brokerStatus">切替機能を確認中</div><div id="brokerNotice" class="brokerNotice" hidden></div><div id="lossGuardBanner" class="brokerNotice">連敗による自動停止：OFF（記録のみ）</div></div>
-        <div class="currencyHead"><h2>通貨・方向性</h2><label class="check"><input id="strongOnly" type="checkbox">★強</label></div>
+        <div class="aiSummary" id="aiSummary" aria-live="polite">
+          <div class="aiSummaryHead">
+            <div class="aiSummaryMain">
+              <small>現在のAI判定 · <span id="aiSummarySymbol">銘柄確認中</span></small>
+              <strong id="aiSummaryDirection" class="WAIT">判定待ち</strong>
+            </div>
+            <div class="aiSummaryMetric"><small>方向一致指数</small><div class="pct" id="aiSummaryPct">—</div></div>
+          </div>
+          <div class="aiSummaryFoot"><span id="aiSummaryStatus" class="summaryStatus pending">本体照合待ち</span><span id="aiSummaryGrade" class="summaryGrade">強度：判定中</span></div>
+          <p id="aiSummaryReason">AI分析データを受信しています。</p>
+        </div>
+        <div class="topline">
+          <div><div class="muted">次の1分足判定まで</div><div id="timer" class="timer">--:--</div><div id="winBadge" class="winBadge wait">待機中</div></div>
+          <div class="miniCount"><div><small>ENTRY</small><b id="entryCount" class="green">0</b></div><div><small>候補</small><b id="standbyCount" class="amber">0</b></div></div>
+        </div>
+        <div class="currencyHead"><h2>銘柄別の方向候補</h2><label class="check"><input id="strongOnly" type="checkbox">★強のみ</label></div>
         <p id="referenceStatus" class="referenceStatus">履歴・サイン候補を受信中…</p><div id="assets" class="assets"></div>
-        <div class="topline"><div><div class="muted">次の1分足判定まで</div><div id="timer" class="timer">--:--</div><div id="winBadge" class="winBadge wait">待機中</div></div><div class="miniCount"><div><small>ENTRY</small><b id="entryCount" class="green">0</b></div><div><small>候補</small><b id="standbyCount" class="amber">0</b></div></div></div>
-        <div class="aiSummary" id="aiSummary" aria-live="polite"><div class="aiSummaryHead"><div><small>17手法AI判定 · <span id="aiSummarySymbol">銘柄確認中</span></small><strong id="aiSummaryDirection" class="WAIT">判定待ち</strong></div><div class="pct" id="aiSummaryPct">--%</div></div><p id="aiSummaryReason">AI分析データを受信しています。</p></div>
         <div class="period" aria-label="サインの判定時間"><button type="button" data-horizon="1" aria-pressed="true">1分</button><button type="button" data-horizon="3" aria-pressed="false">3分</button><button type="button" data-horizon="5" aria-pressed="false">5分</button></div>
         <div class="miniJournal" aria-label="直近の売買サイン結果・本体チャート連携">
           <div class="miniJournalHead"><b>直近サイン履歴・本体チャート連携</b><small id="journalMiniSummary">同期待ち</small></div>
@@ -432,10 +487,10 @@
   }
 
   const SIZE_STEPS = [
-    {label:'S',w:.64,h:.50},
-    {label:'M',w:.74,h:.64},
-    {label:'L',w:.86,h:.76},
-    {label:'XL',w:.94,h:.88}
+    {label:'S',w:.84,h:.42},
+    {label:'M',w:.92,h:.52},
+    {label:'L',w:.96,h:.68},
+    {label:'XL',w:.98,h:.84}
   ];
   function updateSizeLevel(){
     const label=ui.sizeStep>=0?SIZE_STEPS[ui.sizeStep]?.label||'M':'自由';
@@ -567,7 +622,7 @@
     saveTimer = null;
     if (!restored || writeBlocked || saveInFlight || !savePending) return;
     savePending = false; saveInFlight = true;
-    const payload={schemaVersion:1,ui:{open:ui.open,collapsed:ui.collapsed,enabled:ui.enabled,tab:ui.tab,strongOnly:ui.strongOnly,historySymbol:ui.historySymbol,historyHorizon:ui.historyHorizon,x:ui.x,y:ui.y,width:ui.width,height:ui.height,sizeStep:ui.sizeStep},engine:engine.exportState()};
+    const payload={schemaVersion:2,ui:{open:ui.open,collapsed:ui.collapsed,enabled:ui.enabled,tab:ui.tab,strongOnly:ui.strongOnly,historySymbol:ui.historySymbol,historyHorizon:ui.historyHorizon,x:ui.x,y:ui.y,width:ui.width,height:ui.height,sizeStep:ui.sizeStep},engine:engine.exportState()};
     try {
       if (!g.chrome?.storage?.local?.set) throw Error('保存APIを利用できません');
       storageStatus = '保存中';
@@ -650,15 +705,33 @@
     if(parts.length)el.textContent=parts.join(' ｜ ').slice(0,320);
   }
   function renderAiSummary(){
-    const d=latestAiSummary,now=Date.now();const symbol=$('#aiSummarySymbol'),direction=$('#aiSummaryDirection'),pct=$('#aiSummaryPct'),reason=$('#aiSummaryReason');
+    const d=latestAiSummary,now=Date.now();
+    const symbol=$('#aiSummarySymbol'),direction=$('#aiSummaryDirection'),pct=$('#aiSummaryPct'),reason=$('#aiSummaryReason');
+    const status=$('#aiSummaryStatus'),gradeEl=$('#aiSummaryGrade');
     if(!symbol||!direction||!pct||!reason)return;
-    if(!d||now-Number(d.updatedAt||0)>12000){symbol.textContent='データ確認待ち';direction.textContent='判定待ち';direction.className='WAIT';pct.textContent='--%';reason.textContent='17手法AIの最新データを待っています。';return;}
-    symbol.textContent=`${d.symbol||'--'} · ${d.horizon||1}分`;const signal=['HIGH','LOW'].includes(d.direction)?d.direction:'WAIT';
-    const grade=String(d.strengthLabel||''),gradeTag=signal==='WAIT'?'':grade==='強'?' ★強':grade==='中'?' ◆中':'';
+    if(!d||now-Number(d.updatedAt||0)>12000){
+      symbol.textContent='データ確認待ち';direction.textContent='判定待ち';direction.className='WAIT';
+      pct.textContent='—';reason.textContent='17手法AIの最新データを待っています。';
+      if(status){status.textContent='本体照合待ち';status.className='summaryStatus pending';}
+      if(gradeEl){gradeEl.textContent='強度：判定中';gradeEl.className='summaryGrade none';}
+      return;
+    }
+    symbol.textContent=`${d.symbol||'--'} · ${d.horizon||1}分`;
+    const signal=['HIGH','LOW'].includes(d.direction)?d.direction:'WAIT';
+    const grade=String(d.strengthLabel||'');
+    const gradeTag=signal==='WAIT'?'':grade==='強'?' ★強':grade==='中'?' ◆中':'';
     direction.className=signal+(grade==='強'?' STRONG':grade==='中'?' MEDIUM':'');
-    direction.textContent=(signal==='HIGH'?'▲ HIGH':signal==='LOW'?'▼ LOW':'見送り')+gradeTag;const p=d.confidencePct==null?NaN:Number(d.confidencePct);pct.textContent=Number.isFinite(p)?`${Math.round(p)}%`:'--%';
+    direction.textContent=(signal==='HIGH'?'▲ HIGH':signal==='LOW'?'▼ LOW':'見送り')+gradeTag;
+    const p=d.confidencePct==null?NaN:Number(d.confidencePct);
+    pct.textContent=signal!=='WAIT'&&Number.isFinite(p)?`${Math.round(p)}%`:'—';
+    if(status){status.textContent=d.liveReady?'本体銘柄・価格照合済み':'本体照合待ち・売買保留';status.className='summaryStatus '+(d.liveReady?'ready':'pending');}
+    if(gradeEl){
+      gradeEl.textContent=signal==='WAIT'?'強度：条件未成立':grade==='強'?'★ 強シグナル':grade==='中'?'◆ 中シグナル':'強度：条件未成立';
+      gradeEl.className='summaryGrade '+(grade==='強'&&signal!=='WAIT'?'strong':grade==='中'&&signal!=='WAIT'?'medium':'none');
+    }
     const ref=['HIGH','LOW'].includes(d.referenceDirection)?`参考方向 ${d.referenceDirection==='HIGH'?'▲ HIGH':'▼ LOW'}。`:'';
-    const guard=d.liveReady?'':'ライブ条件未確認。売買せず確認待ち。 ';reason.textContent=`${guard}${ref}${d.stage||''}${d.reason?'｜'+d.reason:''}${d.trend?'｜'+d.trend:''}`;
+    const guard=d.liveReady?'':'ライブ条件が未確認です。売買せず待機してください。 ';
+    reason.textContent=`${guard}${ref}${d.stage||''}${d.reason?'｜'+d.reason:''}${d.trend?'｜'+d.trend:''}`;
   }
   window.addEventListener('message',event=>{
     if(event.source!==window)return;const msg=event.data;if(msg?.__BAI_UNIFIED_BRIDGE__!=='4.5.45'||!msg.data||typeof msg.data!=='object')return;
@@ -1053,8 +1126,8 @@
   function restore(value) {
     let restoredChanges=null;
     try {
-      if(value!=null&&(typeof value!=='object'||value.schemaVersion!==1))throw Error('保存形式を確認できません');
-      if(value?.schemaVersion===1){
+      if(value!=null&&(typeof value!=='object'||![1,2].includes(value.schemaVersion)))throw Error('保存形式を確認できません');
+      if(value?.schemaVersion===1||value?.schemaVersion===2){
         const saved=value.ui||{};
         for(const key of ['open','collapsed','enabled','strongOnly'])if(typeof saved[key]==='boolean')ui[key]=saved[key];
         if(['watch','history','id','about'].includes(saved.tab))ui.tab=saved.tab;
@@ -1064,6 +1137,11 @@
         if(Number.isFinite(saved.width))ui.width=Math.max(190,Math.min(1200,saved.width));
         if(Number.isFinite(saved.height))ui.height=Math.max(250,Math.min(1600,saved.height));
         ui.sizeStep=Number.isInteger(saved.sizeStep)&&saved.sizeStep>=-1&&saved.sizeStep<4?saved.sizeStep:-1;
+        if(value.schemaVersion===1&&ui.sizeStep>=0){
+          const v=viewport(),preset=SIZE_STEPS[ui.sizeStep];
+          ui.width=Math.round(v.w*preset.w);ui.height=Math.round(v.h*preset.h);
+          ui.x=null;ui.y=null;
+        }
         if(value.engine){
           restoredChanges=engine.restoreState(value.engine,{now:Date.now()});
           if(restoredChanges?.reason)throw Error(restoredChanges.reason);
