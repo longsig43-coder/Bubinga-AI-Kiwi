@@ -291,6 +291,7 @@
   .summaryGrade.strong{background:#493b1b;color:#ffe5a3;border:1px solid #c5a354}
   .summaryGrade.medium{background:#153d36;color:#a9f6db;border:1px solid #3c927b}
   .summaryGrade.none{background:#1b2d40;color:#c1d1e0;border:1px solid #42586e}
+  .summaryDisclaimer{margin-left:auto;color:#93aabe;font-size:9px!important}
   .aiSummary p{margin:7px 0 0;font-size:11px;line-height:1.45;color:#d0deeb;overflow-wrap:anywhere}
   .aiSummary .HIGH{color:#65e2af}.aiSummary .LOW{color:#ff8796}.aiSummary .WAIT{color:#f1ce81}
   .aiSummary #aiSummaryDirection.STRONG{color:#ffe29a;text-shadow:0 0 12px #ffcc6655}
@@ -363,7 +364,7 @@
             </div>
             <div class="aiSummaryMetric"><small>方向一致指数</small><div class="pct" id="aiSummaryPct">—</div></div>
           </div>
-          <div class="aiSummaryFoot"><span id="aiSummaryStatus" class="summaryStatus pending">本体照合待ち</span><span id="aiSummaryGrade" class="summaryGrade">強度：判定中</span></div>
+          <div class="aiSummaryFoot"><span id="aiSummaryStatus" class="summaryStatus pending">本体照合待ち</span><span id="aiSummaryGrade" class="summaryGrade">強度：判定中</span><small class="summaryDisclaimer">指数は勝率ではありません</small></div>
           <p id="aiSummaryReason">AI分析データを受信しています。</p>
         </div>
         <div class="topline">
@@ -479,7 +480,9 @@
     const clamp=(n,min,max)=>Math.max(min,Math.min(n,Math.max(min,max)));
     // Default position: bottom-right
     const defaultX = v.x + v.w - width - 8;
-    const defaultY = v.y + v.h - actualHeight - 8;
+    // On phones keep the broker's green/red trade controls visible below the panel.
+    const bottomClearance=v.w<=700?Math.min(160,v.h*.14):8;
+    const defaultY = v.y + v.h - actualHeight - bottomClearance;
     const x=clamp(Number.isFinite(ui.x)?ui.x:defaultX,v.x+8,v.x+v.w-width-8);
     const y=clamp(Number.isFinite(ui.y)?ui.y:defaultY,v.y+8,v.y+v.h-actualHeight-8);
     desk.style.left=x+'px';desk.style.top=y+'px';desk.style.right='auto';desk.style.bottom='auto';
@@ -487,10 +490,10 @@
   }
 
   const SIZE_STEPS = [
-    {label:'S',w:.46,h:.46,mobileW:.84,mobileH:.42},
-    {label:'M',w:.60,h:.60,mobileW:.92,mobileH:.52},
-    {label:'L',w:.74,h:.74,mobileW:.96,mobileH:.68},
-    {label:'XL',w:.90,h:.88,mobileW:.98,mobileH:.84}
+    {label:'S',w:.46,h:.46,mobileW:.84,mobileH:.34},
+    {label:'M',w:.60,h:.60,mobileW:.92,mobileH:.38},
+    {label:'L',w:.74,h:.74,mobileW:.96,mobileH:.48},
+    {label:'XL',w:.90,h:.88,mobileW:.98,mobileH:.64}
   ];
   const sizeForViewport=(preset,v)=>v.w<=700?{w:preset.mobileW,h:preset.mobileH}:preset;
   function updateSizeLevel(){
