@@ -487,11 +487,12 @@
   }
 
   const SIZE_STEPS = [
-    {label:'S',w:.84,h:.42},
-    {label:'M',w:.92,h:.52},
-    {label:'L',w:.96,h:.68},
-    {label:'XL',w:.98,h:.84}
+    {label:'S',w:.46,h:.46,mobileW:.84,mobileH:.42},
+    {label:'M',w:.60,h:.60,mobileW:.92,mobileH:.52},
+    {label:'L',w:.74,h:.74,mobileW:.96,mobileH:.68},
+    {label:'XL',w:.90,h:.88,mobileW:.98,mobileH:.84}
   ];
+  const sizeForViewport=(preset,v)=>v.w<=700?{w:preset.mobileW,h:preset.mobileH}:preset;
   function updateSizeLevel(){
     const label=ui.sizeStep>=0?SIZE_STEPS[ui.sizeStep]?.label||'M':'自由';
     const level=$('#sizeLevel');if(level)level.textContent=label;
@@ -502,12 +503,12 @@
   }
   function nearestSizeStep(){
     const v=viewport();let best=1,bestScore=Infinity;
-    SIZE_STEPS.forEach((preset,index)=>{const score=Math.abs(ui.width/v.w-preset.w)+Math.abs(ui.height/v.h-preset.h);if(score<bestScore){bestScore=score;best=index;}});
+    SIZE_STEPS.forEach((preset,index)=>{const dims=sizeForViewport(preset,v),score=Math.abs(ui.width/v.w-dims.w)+Math.abs(ui.height/v.h-dims.h);if(score<bestScore){bestScore=score;best=index;}});
     return best;
   }
   function setSizeStep(step,save=true){
     const index=Math.max(0,Math.min(SIZE_STEPS.length-1,Number(step)||0));
-    const v=viewport(),preset=SIZE_STEPS[index];
+    const v=viewport(),preset=sizeForViewport(SIZE_STEPS[index],v);
     ui.sizeStep=index;ui.width=Math.round(v.w*preset.w);ui.height=Math.round(v.h*preset.h);
     place();updateSizeLevel();if(save)persist();
   }
@@ -723,7 +724,7 @@
     direction.className=signal+(grade==='強'?' STRONG':grade==='中'?' MEDIUM':'');
     direction.textContent=(signal==='HIGH'?'▲ HIGH':signal==='LOW'?'▼ LOW':'見送り')+gradeTag;
     const p=d.confidencePct==null?NaN:Number(d.confidencePct);
-    pct.textContent=signal!=='WAIT'&&Number.isFinite(p)?`${Math.round(p)}%`:'—';
+    pct.textContent=signal!=='WAIT'&&Number.isFinite(p)?`${Math.round(p)}/100`:'—';
     if(status){status.textContent=d.liveReady?'本体銘柄・価格照合済み':'本体照合待ち・売買保留';status.className='summaryStatus '+(d.liveReady?'ready':'pending');}
     if(gradeEl){
       gradeEl.textContent=signal==='WAIT'?'強度：条件未成立':grade==='強'?'★ 強シグナル':grade==='中'?'◆ 中シグナル':'強度：条件未成立';
@@ -1138,7 +1139,7 @@
         if(Number.isFinite(saved.height))ui.height=Math.max(250,Math.min(1600,saved.height));
         ui.sizeStep=Number.isInteger(saved.sizeStep)&&saved.sizeStep>=-1&&saved.sizeStep<4?saved.sizeStep:-1;
         if(value.schemaVersion===1&&ui.sizeStep>=0){
-          const v=viewport(),preset=SIZE_STEPS[ui.sizeStep];
+          const v=viewport(),preset=sizeForViewport(SIZE_STEPS[ui.sizeStep],v);
           ui.width=Math.round(v.w*preset.w);ui.height=Math.round(v.h*preset.h);
           ui.x=null;ui.y=null;
         }
