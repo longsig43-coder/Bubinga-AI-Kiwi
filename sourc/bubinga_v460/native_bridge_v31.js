@@ -2877,7 +2877,7 @@
     return {highs,lows};
   }
   function bstLwBuildStructureSeries(bars){
-    const rows=Array.isArray(bars)?bars:[],out={trendResistance:[],trendSupport:[],resistance:[],support:[]};
+    const rows=Array.isArray(bars)?bars:[],out={trendResistance:[],trendSupport:[],resistance:[],support:[],meta:{}};
     if(rows.length<24)return out;
     const {highs,lows}=bstLwBarPivots(rows),current=Number(rows.at(-1)?.c),atr=bstLwAtr540(rows);
     if(!Number.isFinite(current)||!Number.isFinite(atr)||atr<=0)return out;
@@ -2904,9 +2904,9 @@
       return ranked[0]||null;
     };
     const chosenHigh=selectLevel(highs,'high'),chosenLow=selectLevel(lows,'low');
+    out.meta.selectedHigh=chosenHigh;out.meta.selectedLow=chosenLow;
     const buildLevel=(p,key)=>{
       if(!p)return;
-      // Price levels span the complete loaded candle history, like native studies.
       out[key]=rows.map(q=>({time:q.t,value:p.price}));
     };
     const buildTrend=(points,key,side)=>{
@@ -2928,7 +2928,8 @@
       }
       pairs.sort((a,b)=>b.score-a.score);
       const pair=pairs[0];if(!pair)return;
-      out[key]=rows.slice(pair.a.index).map(q=>({time:q.t,value:pair.a.price+pair.slope*(q.t-pair.a.time)/Math.max(1,rows[1].t-rows[0].t)})).filter(q=>Number.isFinite(q.value));
+      out.meta[key+'Pair']={a:pair.a,b:pair.b};
+      out[key]=rows.slice(pair.a.index).map((q,offset)=>({time:q.t,value:pair.a.price+pair.slope*offset})).filter(q=>Number.isFinite(q.value));
     };
     buildTrend(highs,'trendResistance','high');buildTrend(lows,'trendSupport','low');
     buildLevel(chosenHigh,'resistance');buildLevel(chosenLow,'support');
@@ -3233,9 +3234,12 @@
       const native=req?.nativeStudiesPresent||{},defs=[...(req?.indicatorsEnabled!==false&&native.ma!==true?[['ema9','#FFD84D',2.8,''],['ema20','#24D8D0',2.6,'']]:[]),...(req?.indicatorsEnabled!==false&&native.bb!==true&&!req?.hideBb?[['bbUpper','#AFA0FF',1.45,''],['bbMid','#E3DCFF',1.25,'6 4'],['bbLower','#AFA0FF',1.45,'']]:[]),...(req?.indicatorsEnabled!==false?[['stBull','#36DDA0',1.9,''],['stBear','#FF7189',1.9,''],['zoneTop','#E4B85F',1.1,'5 4'],['zoneBottom','#E4B85F',1.1,'5 4'],['zoneMid','#F3D799',.95,'2 4']]:[])];
       let indicatorPoints=0,indicatorLines=0;
       if(req?.indicatorsEnabled!==false){for(const [key,color,width,dash] of defs){const pts=[];for(let i=fit.start;i<=fit.end;i++){const b=bars[i],v=featureMaps[key].get(b.t);if(!Number.isFinite(v))continue;const x=xOf(i),y=yOf(v);if(Number.isFinite(x)&&Number.isFinite(y)&&y>-80&&y<rect.height+80)pts.push(`${x.toFixed(2)},${y.toFixed(2)}`)}if(pts.length>=2){const points=pts.join(' ');bstLwRasterSvgEl('polyline',{points,fill:'none',stroke:'#061522','stroke-width':width+1.35,'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':dash||'','vector-effect':'non-scaling-stroke',opacity:.78},svg);bstLwRasterSvgEl('polyline',{points,fill:'none',stroke:color,'stroke-width':width,'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':dash||'','vector-effect':'non-scaling-stroke',opacity:key.startsWith('bb')?.9:1},svg);indicatorLines++;indicatorPoints+=pts.length}}}
-      const structurePivots=bstLwBarPivots(barsWindow),structure=bstLwDrawStructureSvg(svg,rect.width,rect.height,
-        structurePivots.highs.map(p=>({x:xOf(p.index+fit.start),y:yOf(p.price)})),
-        structurePivots.lows.map(p=>({x:xOf(p.index+fit.start),y:yOf(p.price)})));
+      const structureData=bstLwBuildStructureSeries(barsWindow),structureMeta=structureData.meta||{};
+      const trendHigh=structureMeta.trendResistancePair?[structureMeta.trendResistancePair.a,structureMeta.trendResistancePair.b].map(p=>({x:xOf(p.index+fit.start),y:yOf(p.price)})):[];
+      const trendLow=structureMeta.trendSupportPair?[structureMeta.trendSupportPair.a,structureMeta.trendSupportPair.b].map(p=>({x:xOf(p.index+fit.start),y:yOf(p.price)})):[];
+      const highLevel=structureMeta.selectedHigh?{x:0,y:yOf(structureMeta.selectedHigh.price)}:null;
+      const lowLevel=structureMeta.selectedLow?{x:0,y:yOf(structureMeta.selectedLow.price)}:null;
+      const structure=bstLwDrawStructureSvg(svg,rect.width,rect.height,trendHigh,trendLow,highLevel,lowLevel);
       const barIndexFor=(time,priceHint,field)=>bstLwPriceTimeIndex(bars,fit.start,fit.end,time,priceHint,field,interval);
       const addBadge=(x,y,label,color,fill)=>{if(!Number.isFinite(x)||!Number.isFinite(y)||y<-30||y>rect.height+30)return false;const g=bstLwRasterSvgEl('g',{},svg);bstLwRasterSvgEl('circle',{cx:x,cy:y,r:7.1,fill:fill||'#102235',stroke:color,'stroke-width':1.7},g);bstLwRasterSvgEl('text',{x,y:y+.35,'text-anchor':'middle','dominant-baseline':'central',fill:color,'font-size':label.length>1?7.6:10.5,'font-weight':'800','font-family':'Arial,sans-serif'},g).textContent=label;return true};
       let markerCount=0,entryCount=0,resultCount=0,offscreenEntryCount=0,offscreenResultCount=0;
