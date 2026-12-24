@@ -21,7 +21,7 @@ root.innerHTML=`<style>
 
 .miniHud{position:fixed;top:auto;left:8px;right:auto;bottom:68px;transform:none;touch-action:none;z-index:2147483647;background:rgba(8,23,39,.96);color:#fff;border:1px solid #47758e;border-radius:12px;padding:7px 10px;min-height:48px;width:min(360px,calc(100vw - 18px));display:flex;flex-direction:column;gap:4px;align-items:stretch;font-size:11px;font-weight:700;box-shadow:0 7px 22px #0008;white-space:nowrap;backdrop-filter:blur(6px)}
 .miniHudTop,.miniHudMeta{display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0}.hudGrip{flex:0 0 auto;color:#92b6d0;font-size:15px;cursor:grab}.miniHudTop span{overflow:hidden;text-overflow:ellipsis}.miniHudTrack{height:8px;display:flex;overflow:hidden;border-radius:7px;background:#27384b;border:1px solid #455e75}.miniHudTrack #hudBullBar{display:block;width:50%;background:#31d69a}.miniHudTrack #hudBearBar{display:block;width:50%;background:#ff6f86}.miniHudMeta{font-size:10px;color:#c5d8e8}.miniHudMeta span{overflow:hidden;text-overflow:ellipsis}
-.miniHud .HIGH{color:#65e2af}.miniHud .LOW{color:#ff8796}.miniHud .WAIT{color:#e3c789}
+.miniHud .HIGH{color:#65e2af}.miniHud .LOW{color:#ff8796}.miniHud .WAIT{color:#e3c789}.miniHud .STRONG{color:#ffe29a;text-shadow:0 0 8px #ffcc6655}.miniHud .MEDIUM{color:#a5f3d8}
 .alertBanner{position:fixed;left:50%;top:8px;transform:translate(-50%,-180%);transition:transform .25s ease;z-index:2147483647;pointer-events:none;max-width:95vw;background:#17273d;color:#f4f8ff;padding:10px 15px;border-radius:12px;border:2px solid #40668b;font-size:14px;font-weight:700;text-align:center;box-shadow:0 10px 25px #0008}
 .alertBanner.show{transform:translate(-50%,0)}.alertBanner.HIGH{border-color:#65e2af}.alertBanner.LOW{border-color:#ff8796}
 .alertPrefs{display:flex;flex-wrap:wrap;gap:8px}.alertPrefs label{font-size:12px;display:inline-flex;align-items:center;gap:4px;margin:0}.alertPrefs input{min-height:18px;width:18px}
@@ -180,9 +180,10 @@ function setHud(sym,signal,now,r){
  $('#hudTrend').textContent=dir==='UP'?'▲ 上昇':dir==='DOWN'?'▼ 下降':dir==='FLAT'?'◆ 方向なし':'データ確認中';
  $('#hudTrend').className='hudTrend '+(dir==='UP'?'HIGH':dir==='DOWN'?'LOW':'WAIT');
  $('#hudChips').innerHTML=(trend?.parts||[]).map(([k,v])=>'<span class="'+(v>0?'HIGH':v<0?'LOW':'WAIT')+'">'+k+(v>0?'▲':v<0?'▼':'－')+'</span>').join('');
- const skipped=r?.pred?.skipped;
- $('#hudSignal').textContent=signal==='HIGH'?'サイン ▲ HIGH':signal==='LOW'?'サイン ▼ LOW':skipped==='regime'?'見送り：弱い相場':skipped==='gate'?'見送り：実績不足':'見送り';
- $('#hudSignal').className=signal;
+ const skipped=r?.pred?.skipped,grade=String(r?.pred?.strengthLabel||'');
+ const gradeTag=signal==='WAIT'?'':grade==='強'?' ★強':grade==='中'?' ◆中':'';
+ $('#hudSignal').textContent=signal==='HIGH'?'サイン ▲ HIGH'+gradeTag:signal==='LOW'?'サイン ▼ LOW'+gradeTag:skipped==='regime'?'見送り：弱い相場':skipped==='gate'?'見送り：実績不足':'見送り';
+ $('#hudSignal').className=signal+(grade==='強'?' STRONG':grade==='中'?' MEDIUM':'');
  const g=r?.pred?.gate;
  $('#hudRate').textContent=g?(g.n>=30?'実績 '+(g.rate*100).toFixed(0)+'% / 基準 '+(g.need*100).toFixed(0)+'%':'実績蓄積中 '+g.n+'/30'):'厳選OFF';
  const sec=Math.floor(now%60000/1000);$('#hudSec').textContent=sec<=10?`受付 ${10-sec}s`:`次まで ${60-sec}s`;
