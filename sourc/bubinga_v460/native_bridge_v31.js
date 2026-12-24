@@ -3775,7 +3775,7 @@
         const made=await bst31CreateSignal(f.c,sig,pt);
         if(made){m.set(key,{...made,sig:signature});rendered++;if(made.anchor)anchors.push(made.anchor);}
       }
-      done({ok:rendered>0||!sig,target,charts:charts.length,rendered,requested:sig?1:0,hasSignal:!!sig,cleaned,latestOnly:true,anchors:anchors.slice(-4),reason:(sig&&rendered===0)?(charts.length?'SIGNAL_CREATE_FAILED':'NO_TARGET_CHART'):''});
+      done({ok:rendered>0||!sig,target,charts:charts.length,rendered,requested:sig?1:0,hasSignal:!!sig,signalDirection:String(sig?.dir||'WAIT'),signalQuality:String(sig?.quality||'待機'),cleaned,latestOnly:true,anchors:anchors.slice(-4),reason:(sig&&rendered===0)?(charts.length?'SIGNAL_CREATE_FAILED':'NO_TARGET_CHART'):''});
     }catch(e){done({ok:false,target:String(req.target||''),error:String(e&&e.message||e).slice(0,160)})}
   }
   document.addEventListener('bst31-tv-signal-request',()=>{
