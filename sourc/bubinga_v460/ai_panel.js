@@ -566,12 +566,14 @@ function nativeLines(){
 // shape API. The old release only sent the historical journal (TV_CANDLES)
 // and line series; it never sent the dedicated SIGNAL command, so the live
 // ▲/▼ marker handler in native_bridge_v31.js was never reached.
-function nativeSignalPayload(){
+function nativeSignalPayload(displayDirection){
  const name=$('#symbol').value,d=getData(),r=lastResult&&analysisSymbol===name?lastResult:null;
  const empty={target:name,signal:null,sourceBars:[]};
- if(standalone||!nativeOptIn||!d.assetId||d.offline||!r||!Array.isArray(r.bars)||!r.bars.length)return empty;
- const direction=String(r.signal||'').toUpperCase();
- if(!['HIGH','LOW'].includes(direction)||!r.checks?.data||!r.pred||currencyLiveGuard430(name,d).blocked)return empty;
+ if(standalone||!nativeOptIn||!d.assetId||d.offline||!r||!Array.isArray(r.bars)||!r.bars.length||!r.checks?.data||!r.pred||currencyLiveGuard430(name,d).blocked)return empty;
+ // The marker represents the live qualified direction only. WAIT is displayed
+ // as a neutral "見送り" label; it is never converted into BUY or SELL.
+ const direction=String(displayDirection||r.signal||'WAIT').toUpperCase();
+ if(!['HIGH','LOW','WAIT'].includes(direction))return empty;
  const asOf=Number(r.asOf),bars=r.bars.filter(b=>b&&[b.t,b.o,b.h,b.l,b.c].every(Number.isFinite));
  if(!bars.length)return empty;
  let decision=bars.at(-1);
@@ -580,11 +582,14 @@ function nativeSignalPayload(){
   if(Math.abs(nearest.t-asOf)>90000)return empty;
   decision=nearest;
  }
- const sourceBars=bars.slice(-160).map(b=>({t:b.t,o:b.o,h:b.h,l:b.l,c:b.c}));
+ const sourceBars=bars.slice(-240).map(b=>({t:b.t,o:b.o,h:b.h,l:b.l,c:b.c}));
+ const pad=Math.max((decision.h-decision.l)*.28,Math.abs(decision.h)*.000008,1e-8);
  return {target:name,sourceBars,signal:{
-  dir:direction==='HIGH'?'BUY':'SELL',time:decision.t,price:decision.c,
+  dir:direction==='HIGH'?'BUY':direction==='LOW'?'SELL':'WAIT',time:decision.t,price:decision.h+pad,
   signalOpen:decision.o,signalHigh:decision.h,signalLow:decision.l,signalClose:decision.c,
-  prob:Number(r.pred.confidencePct)||0,quality:String(r.pred.strengthLabel||'')
+  prob:Number(r.pred.confidencePct)||0,quality:String(r.pred.strengthLabel||'待機'),
+  weightedScore:Number(r.pred.weightedScore)||0,agreement:Number(r.pred.agreeCount)||0,
+  reason:direction==='WAIT'?String(r.reasons?.[0]||'方向条件未成立').slice(0,60):''
  }};
 }
 
@@ -1680,7 +1685,7 @@ if(!standalone){
   window.postMessage({__BST31_CMD:true,cmd:'TV_CANDLES',target,marks},location.origin);
   if(force||sig!==nativeOverlaySignature545){nativeOverlaySignature545=sig;window.postMessage({__BST31_CMD:true,cmd:'LIGHTWEIGHT_OVERLAY',payload},location.origin);}
   window.postMessage({__BST31_CMD:true,cmd:'LINES',payload:nativeLines()},location.origin);
-  window.postMessage({__BST31_CMD:true,cmd:'SIGNAL',payload:nativeSignalPayload()},location.origin);
+  window.postMessage({__BST31_CMD:true,cmd:'SIGNAL',payload:nativeSignalPayload(signal)},location.origin);
  };setInterval(requestChartNow,8000);setTimeout(()=>requestChartNow(),1200);
  if(!standalone)setTimeout(()=>{const target=$('#symbol')?.value;if(target&&nativeStudiesEnabled&&!document.hidden)requestNativeStudies(target,true)},2100);
   if(!standalone)try{chrome.storage.local.get(['bai_native_draw_v520'],r=>{if(typeof r.bai_native_draw_v520==='boolean'){nativeOptIn=r.bai_native_draw_v520;$('#nativeDraw').checked=nativeOptIn;}notifyUnifiedNativeState(nativeOptIn,nativeOptIn?'本体チャートへの方向矢印表示はONです。○×の結果マーカーは使用しません。':'本体チャートへの方向矢印表示はOFFです。');requestChartNow(true);});}catch(_){}
