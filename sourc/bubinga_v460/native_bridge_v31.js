@@ -3664,22 +3664,33 @@
   function bst3321SignalPoint(s,tvBars,sourceBars){
     try{
       const dir=String(s?.dir||'').toUpperCase(),src=(Array.isArray(sourceBars)?sourceBars:[]).map(bst3317NormBar).filter(q=>q&&[q.t,q.o,q.h,q.l,q.c].every(Number.isFinite)).sort((a,b)=>a.t-b.t),tv=(Array.isArray(tvBars)?tvBars:[]).map(bst3317NormBar).filter(q=>q&&[q.t,q.o,q.h,q.l,q.c].every(Number.isFinite)).sort((a,b)=>a.t-b.t);
-      if(!src.length||!tv.length||!['BUY','SELL'].includes(dir))return null;
+      if(!src.length||!tv.length||!['BUY','SELL','WAIT'].includes(dir))return null;
       const probe={time:Number(s?.time),resultOpen:Number(s?.signalOpen),resultHigh:Number(s?.signalHigh),resultLow:Number(s?.signalLow),resultClose:Number(s?.signalClose)};
+      const above=(q,source,score,extra={})=>{
+        const pad=Math.max((Number(q.h)-Number(q.l))*.32,Math.abs(Number(q.h))*.000008,1e-8);
+        return {time:q.t,price:q.h+pad,channel:'',source,score,...extra};
+      };
       let si=-1,bd=Infinity,st=bst3310TvSec(s?.time);if(Number.isFinite(st)){for(let i=0;i<src.length;i++){const d=Math.abs(src[i].t-st);if(d<bd){bd=d;si=i}}if(bd>70)si=-1;}
       if(si<0){let bs=Infinity;for(let i=Math.max(0,src.length-100);i<src.length;i++){const sc=bst3310OhlcScore(probe,src[i]);if(sc<bs){bs=sc;si=i}}if(bs>2.9)si=-1;}
       if(si<0)return null;
       const seq=bst3318SeqAlign(src,tv);let best=null,bestScore=Infinity;
-      if(seq.ok){const guess=si+seq.delta;for(let ti=Math.max(0,guess-2);ti<=Math.min(tv.length-1,guess+2);ti++){const sc=bst3318PairScore(probe,src,si,tv,ti)+Math.abs(ti-guess)*.28;if(sc<bestScore){bestScore=sc;best={ti,bar:tv[ti]}}}if(best&&bestScore<=4.8){const q=best.bar;return{time:q.t,channel:dir==='BUY'?'low':'high',price:dir==='BUY'?q.l:q.h,source:'tv-signal-seq',score:bestScore,index:best.ti,delta:seq.delta};}}
-      const cal=bst3317CalibrateOffset(src,tv),mapped=st+(cal.ok?Number(cal.offset)||0:0);if(Number.isFinite(mapped)){for(let ti=0;ti<tv.length;ti++){const dt=Math.abs(tv[ti].t-mapped);if(dt>95)continue;const sc=bst3318PairScore(probe,src,si,tv,ti)+(dt/60)*.2;if(sc<bestScore){bestScore=sc;best={ti,bar:tv[ti],dt}}}if(best&&bestScore<=3.8){const q=best.bar;return{time:q.t,channel:dir==='BUY'?'low':'high',price:dir==='BUY'?q.l:q.h,source:'tv-signal-cal',score:bestScore,index:best.ti,offset:cal.offset};}}
+      if(seq.ok){const guess=si+seq.delta;for(let ti=Math.max(0,guess-2);ti<=Math.min(tv.length-1,guess+2);ti++){const sc=bst3318PairScore(probe,src,si,tv,ti)+Math.abs(ti-guess)*.28;if(sc<bestScore){bestScore=sc;best={ti,bar:tv[ti]}}}if(best&&bestScore<=4.8)return above(best.bar,'tv-signal-seq',bestScore,{index:best.ti,delta:seq.delta});}
+      const cal=bst3317CalibrateOffset(src,tv),mapped=st+(cal.ok?Number(cal.offset)||0:0);if(Number.isFinite(mapped)){for(let ti=0;ti<tv.length;ti++){const dt=Math.abs(tv[ti].t-mapped);if(dt>95)continue;const sc=bst3318PairScore(probe,src,si,tv,ti)+(dt/60)*.2;if(sc<bestScore){bestScore=sc;best={ti,bar:tv[ti],dt}}}if(best&&bestScore<=3.8)return above(best.bar,'tv-signal-cal',bestScore,{index:best.ti,offset:cal.offset});}
       return null;
     }catch(_){return null}
   }
   async function bst31CreateSignal(chart,s,pt=null){
-    const dir=String(s?.dir||'').toUpperCase();if(!['BUY','SELL'].includes(dir)||typeof chart.createShape!=='function')return null;
-    const color=dir==='BUY'?'#36e67a':'#ff5b6e',shape=dir==='BUY'?'arrow_up':'arrow_down',grade=String(s.quality||'').trim(),text=(dir==='BUY'?'▲ ':'▼ ')+dir+'候補 '+Math.round(Number(s.prob||0))+'%'+(grade?' ['+grade+']':'');
-    const opts={shape,text,lock:true,disableSelection:true,disableSave:true,disableUndo:true,showInObjectsTree:false,zOrder:'top',overrides:{color,linecolor:color,lineColor:color,textcolor:color,textColor:color,fontsize:15,fontSize:15,linewidth:4,lineWidth:4}};
-    const pts=[];if(pt&&Number.isFinite(Number(pt.time))){pts.push({time:Number(pt.time),channel:String(pt.channel||'')});if(Number.isFinite(Number(pt.price)))pts.push({time:Number(pt.time),price:Number(pt.price)});}const t=Number(s?.time),p=Number(s?.price);if(Number.isFinite(t)&&Number.isFinite(p))pts.push({time:t,price:p});if(Number.isFinite(t))pts.push({time:t});
+    const dir=String(s?.dir||'').toUpperCase();if(!['BUY','SELL','WAIT'].includes(dir)||typeof chart.createShape!=='function')return null;
+    const wait=dir==='WAIT',grade=String(s.quality||'').trim(),strong=grade.includes('強'),medium=grade.includes('中');
+    const color=wait?'#e8c477':dir==='BUY'?'#36e67a':'#ff5b6e';
+    const shape=wait?'text':dir==='BUY'?'arrow_up':'arrow_down';
+    const text=wait?'― WAIT｜見送り':(dir==='BUY'?'▲ HIGH':'▼ LOW')+(strong?'  ★強':medium?'  ◆中':'');
+    const fontSize=strong?18:wait?13:16;
+    const opts={shape,text,lock:true,disableSelection:true,disableSave:true,disableUndo:true,showInObjectsTree:false,zOrder:'top',overrides:{color,linecolor:color,lineColor:color,textcolor:color,textColor:color,fontsize:fontSize,fontSize,bold:true,linewidth:strong?5:4,lineWidth:strong?5:4,backgroundColor:wait?'#2e291d':'rgba(0,0,0,0)',borderColor:wait?'#e8c477':color}};
+    // Price anchors are preferred so every live label sits just above the
+    // matched latest candle, independent of whether the direction is BUY/SELL/WAIT.
+    const pts=[];if(pt&&Number.isFinite(Number(pt.time))){if(Number.isFinite(Number(pt.price)))pts.push({time:Number(pt.time),price:Number(pt.price)});else if(pt.channel)pts.push({time:Number(pt.time),channel:String(pt.channel)});}
+    const t=Number(s?.time),p=Number(s?.price);if(!pt&&Number.isFinite(t)&&Number.isFinite(p))pts.push({time:t,price:p});if(!pts.length&&Number.isFinite(t))pts.push({time:t});
     for(const point of pts){try{let id=chart.createShape(point,opts);if(id&&typeof id.then==='function')id=await id;if(id!=null)return{id,anchor:pt||{time:t,price:p,source:'direct-signal'}}}catch(_){}}
     return null;
   }
@@ -3724,7 +3735,7 @@
         let tvBars=[];
         try{const br=await bst31BarsFor(f);if(br?.ok&&Array.isArray(br.bars))tvBars=br.bars}catch(_){}
         const pt=bst3321SignalPoint(sig,tvBars,sourceBars);
-        const signature=JSON.stringify([Number(pt?.time)||sig.time,String(pt?.channel||''),sig.dir,Math.round(Number(sig.prob||0)),String(sig.quality||'')]);
+        const signature=JSON.stringify([Number(pt?.time)||sig.time,Number(pt?.price)||sig.price,sig.dir,Math.round(Number(sig.prob||0)),String(sig.quality||''),String(sig.reason||'')]);
         if(old&&old.sig===signature&&await bst3324OwnedSignalExists(f.c,old.id)){
           rendered++;if(old.anchor)anchors.push(old.anchor);
           continue;
