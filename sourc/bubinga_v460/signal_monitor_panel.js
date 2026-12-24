@@ -286,7 +286,7 @@
   #current,#modeLine,#currentStatsTitle,#currentStats{display:none!important}
   .period{margin:4px 0}.period button{min-height:29px;font-size:10px;padding:3px}.controls{margin:5px 0;gap:4px}.controls button{min-width:0;min-height:29px;font-size:9px;padding:3px 4px}
   #toggleExtraPairs{min-height:28px!important;font-size:9px!important;margin-top:2px}.line{margin:6px 0}h2{font-size:11px;margin:5px 0}#lossGuardBanner{display:none!important}
-  @media(max-width:480px){.body{padding:8px}.tabs button{font-size:10px}.asset{flex-basis:148px;width:148px;min-height:86px}.timer{font-size:27px}.aiSummary{padding:9px}.aiSummary strong{font-size:23px}.aiSummary .pct{font-size:19px}.miniJournal{padding:7px}.oldChartFrame{min-height:84px;max-height:150px}#oldChartPreview{max-height:150px}.markItem{flex-basis:35px;min-width:35px}}
+  @media(max-width:480px){.body{padding:8px}.tabs button{font-size:10px}.asset{flex-basis:148px;width:148px;min-height:86px;padding:8px}.assetName{font-size:12px}.asset small{font-size:10px;line-height:1.35;max-height:2.7em}.tagBroker,.tagId{font-size:9px;padding:1px 4px}.timingArrow{font-size:13px}.timingSub{font-size:9px}.timer{font-size:27px}.aiSummary{padding:9px}.aiSummary small{font-size:10px}.aiSummary strong{font-size:23px}.aiSummary .pct{font-size:19px}.aiSummary p{font-size:10px;line-height:1.45}.miniJournal{padding:7px}.oldChartFrame{min-height:84px;max-height:150px}#oldChartPreview{max-height:150px}.markItem{flex-basis:35px;min-width:35px}}
   @media(max-width:350px){.asset{flex-basis:108px;width:108px}.sizeLevel{min-width:17px}}
 
   </style>
