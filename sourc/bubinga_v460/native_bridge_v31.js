@@ -3262,15 +3262,22 @@
     return result;
   }
   async function bstLwApply(req){
-    const target=bst31Norm(req?.target||''),bars0=bstLwNormalizeBars(req?.sourceBars),baseItems=Array.isArray(req?.marks)?req.marks:[],interval0=Number(req?.sourceInterval)||60,videoSignals=Array.isArray(req?.videoSeries?.signals)?req.videoSeries.signals:[],videoItems=videoSignals.map(q=>({entry:Number(q.entry),entryPrice:Number(q.entryPrice),dir:q.dir,kind:q.kind,prob:q.prob})),items=[...baseItems.filter(m=>!['○','×','△'].includes(String(m?.result||''))),...videoItems];
+    const target=bst31Norm(req?.target||''),sourceBars=bstLwNormalizeBars(req?.sourceBars),baseItems=Array.isArray(req?.marks)?req.marks:[],interval0=Number(req?.sourceInterval)||60,videoSignals=Array.isArray(req?.videoSeries?.signals)?req.videoSeries.signals:[],videoItems=videoSignals.map(q=>({entry:Number(q.entry),entryPrice:Number(q.entryPrice),dir:q.dir,kind:q.kind,prob:q.prob})),items=[...baseItems.filter(m=>!['○','×','△'].includes(String(m?.result||''))),...videoItems];
     const found=bstLwDiscover(),hostVerified=req?.hostVerification?.verified===true&&Number(req?.hostVerification?.rootCount)===1&&bst31Norm(req?.hostVerification?.activeTab||target)===target,matched=found.charts.filter(q=>q.root&&(!target||bst31Norm(bstChartName661(q.chart))===target||bstLwRasterRootHeaderMatches540(q.root,target)||(found.roots===1&&(bst31Norm(bstLocalName661())===target||bst31Norm(q.label).includes(target)||hostVerified))));
     if(!found.roots){
-      const fallback=bstLwRasterFallback(req,found,bars0,items,target);
+      const fallback=bstLwRasterFallback(req,found,sourceBars,items,target);
       if(fallback.ok||fallback.overlayPreserved)return {...fallback,apiCandidates:found.charts.length,roots:found.roots,scanned:found.scanned,apiReason:'LIGHTWEIGHT_API_DISCOVERY_TEMPORARILY_UNAVAILABLE'};
-      return {...fallback,reason:fallback.reason||'LIGHTWEIGHT_ROOT_NOT_FOUND',apiCandidates:found.charts.length,roots:found.roots,scanned:found.scanned,bars:bars0.length};
+      return {...fallback,reason:fallback.reason||'LIGHTWEIGHT_ROOT_NOT_FOUND',apiCandidates:found.charts.length,roots:found.roots,scanned:found.scanned,bars:sourceBars.length};
     }
-    if(!matched.length){let cleared=0;for(const q of found.charts)if(q.root)cleared+=await bstLwClearOwned(q.chart);const fallback=bstLwRasterFallback(req,found,bars0,items,target);return {...fallback,apiCandidates:found.charts.length,roots:found.roots,scanned:found.scanned,cleared,apiReason:'LIGHTWEIGHT_API_NOT_EXPOSED'}};
-    const f=matched[0],chart=f.chart,root=f.root;if(!bars0.length){await bstLwClearOwned(chart);return {ok:false,reason:'SOURCE_BARS_EMPTY',target,api:f.label}};
+    if(!matched.length){let cleared=0;for(const q of found.charts)if(q.root)cleared+=await bstLwClearOwned(q.chart);const fallback=bstLwRasterFallback(req,found,sourceBars,items,target);return {...fallback,apiCandidates:found.charts.length,roots:found.roots,scanned:found.scanned,cleared,apiReason:'LIGHTWEIGHT_API_NOT_EXPOSED'}};
+    const f=matched[0],chart=f.chart,root=f.root;
+    const nativeCandleRead=bstLwNativeSeriesBars540(chart,root);
+    const nativeCandleBars=nativeCandleRead?.ok?bstLwNormalizeBars(nativeCandleRead.bars):[];
+    // Prefer verified native candles whenever available; they use the exact
+    // time values and history loaded by this visible chart. Feed OHLC remains fallback.
+    const useNativeCandles=nativeCandleBars.length>=20&&(nativeCandleRead.quoteClose!=null||nativeCandleBars.length>=sourceBars.length);
+    const bars0=useNativeCandles?nativeCandleBars:sourceBars;
+    if(!bars0.length){await bstLwClearOwned(chart);return {ok:false,reason:'SOURCE_BARS_EMPTY',target,api:f.label,nativeCandleRead}};
     const interval=bstLwInterval(root,bars0,interval0),sourceInterval=interval0;
     if(interval+0.5<sourceInterval){await bstLwClearOwned(chart);return {ok:false,reason:'SOURCE_INTERVAL_TOO_COARSE',target,interval,sourceInterval,api:f.label}};
     const bars=interval>sourceInterval?bstLwAggregate(bars0,interval):bars0;
@@ -3339,7 +3346,7 @@
       const nativeFallback=bstLwRasterFallback({...req,nativeStudiesPresent:{ma:counts.ema9===true&&counts.ema20===true,bb:counts.bbUpper===true&&counts.bbMid===true&&counts.bbLower===true}},found,bars0,items,target);
       if(nativeFallback.ok)return {...nativeFallback,nativeAttempt:{ok:false,reason:'LINE_SERIES_CREATE_FAILED',indicators:counts},nativeFallback:true};
     }
-    return {ok,indicatorsOk,marksOk,mode:f.version,api:f.label,target,indicatorsEnabled,root:{width:Math.round(root.getBoundingClientRect().width),height:Math.round(root.getBoundingClientRect().height)},bars:bars.length,interval,sourceInterval,indicators:counts,videoIndicators:videoCounts,structureLines,structureCounts,videoScore:videoData.latest||{},markerCount,markerMode,requestedMarks:arrowItems.length,visibleCandidateMarks:markers.length,offscreenMarkerCount,reason:!indicatorsOk?'LINE_SERIES_CREATE_FAILED':!marksOk?'MARKER_API_UNAVAILABLE':''};
+    return {ok,indicatorsOk,marksOk,mode:f.version,api:f.label,target,indicatorsEnabled,root:{width:Math.round(root.getBoundingClientRect().width),height:Math.round(root.getBoundingClientRect().height)},bars:bars.length,sourceBars:sourceBars.length,nativeCandleBars:nativeCandleBars.length,candleSource:useNativeCandles?'NATIVE_CHART_SERIES':'BUBINGA_FEED',candleSeries:nativeCandleRead?.label||'',interval,sourceInterval,indicators:counts,videoIndicators:videoCounts,structureLines,structureCounts,videoScore:videoData.latest||{},markerCount,markerMode,requestedMarks:arrowItems.length,visibleCandidateMarks:markers.length,offscreenMarkerCount,reason:!indicatorsOk?'LINE_SERIES_CREATE_FAILED':!marksOk?'MARKER_API_UNAVAILABLE':''};
   }
   document.addEventListener('bst31-lightweight-overlay-request',()=>{
     try{let req={};try{req=JSON.parse(document.documentElement.getAttribute('data-bst31-lightweight-overlay')||'{}')}catch(_){}
