@@ -196,7 +196,7 @@ const miniHud=$('#miniHud');let hudLayout={x:null,y:null},hudDrag=null,hudSuppre
 function placeHud(){
  if(standalone||!miniHud)return;
  const v=viewport(),margin=8,w=miniHud.offsetWidth||Math.min(320,v.w-16),h=miniHud.offsetHeight||80;
- const clamp=(n,min,max)=>Math.min(Math.max(min,max),Math.max(min,max)<min?min:n);
+ const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
  const maxX=v.x+v.w-w-margin,maxY=v.y+v.h-h-margin;
  const x=clamp(Number.isFinite(hudLayout.x)?hudLayout.x:v.x+margin,v.x+margin,maxX);
  const y=clamp(Number.isFinite(hudLayout.y)?hudLayout.y:v.y+v.h-h-68,v.y+margin,maxY);
