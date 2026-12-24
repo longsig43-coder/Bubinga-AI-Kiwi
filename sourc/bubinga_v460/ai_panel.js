@@ -1622,11 +1622,13 @@ if(!standalone){
    }if(e.data.kind==='SIGNAL_STATUS'){
     const q=e.data.data||{},target=currencyName430(q.target||'');
     if(target!==$('#symbol').value)return;
-    const result=q.result||{},status=$('#nativeStatus');
+    const result=q.result||{},status=$('#nativeStatus'),direction=String(result.signalDirection||'WAIT').toUpperCase(),grade=String(result.signalQuality||'');
+    const directionText=direction==='BUY'?'▲ HIGH':direction==='SELL'?'▼ LOW':'◆ 見送り';
+    const gradeText=grade==='強'?' ★強':grade==='中'?' ◆中':'';
     const markText=result.ok===true&&Number(result.rendered)>0?
-      '本体チャート：最新▲▼シグナル表示済（価格位置照合済）':
-      result.hasSignal?'本体チャート：シグナル描画待ち ／ '+String(result.reason||result.error||'未確認'):
-      '本体チャート：最新シグナルはWAIT（過去の記録は履歴描画で別表示）';
+      '本体チャート：最新足上部に '+directionText+gradeText+' を表示要求済み':
+      result.hasSignal?'本体チャート：方向ラベル描画待ち ／ '+String(result.reason||result.error||'未確認'):
+      '本体チャート：方向ラベルは未表示（銘柄・データ確認中）';
     if(status)status.textContent=markText;
     notifyUnifiedChartStatus({target,channel:'marks',ok:result.ok===true&&Number(result.rendered)>0,reason:result.reason||'',status:target+'：'+markText});
     return;
