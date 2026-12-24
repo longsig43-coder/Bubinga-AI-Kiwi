@@ -1,5 +1,5 @@
 name: Bubinga full regression and package
-# v4.6.8: prefer native chart history, widen meaningful levels and make lower HUD draggable.
+# v4.6.9: clearer mobile dashboard, current-candle signal badge and strong-grade labels.
 # v4.6.3: rebuild from the latest indicator-overlay fixes.
 
 on:
@@ -29,10 +29,10 @@ jobs:
       - name: Build Kiwi extension ZIP
         run: |
           cd sourc/bubinga_v460
-          zip -r ../../Bubinga_AI_Kiwi_v4.6.8.zip . -x "./tests/*" "./package.json" "./package-lock.json"
+          zip -r ../../Bubinga_AI_Kiwi_v4.6.9.zip . -x "./tests/*" "./package.json" "./package-lock.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: Bubinga_AI_Kiwi_v4.6.8
-          path: Bubinga_AI_Kiwi_v4.6.8.zip
+          name: Bubinga_AI_Kiwi_v4.6.9
+          path: Bubinga_AI_Kiwi_v4.6.9.zip
           if-no-files-found: error
           retention-days: 30
