@@ -19,7 +19,7 @@ root.innerHTML=`<style>
 .trendZone.RANGE{border-color:#a88748;background:#382f1b;color:#f7d99c}
 .trendZone.TRANSITION{border-color:#58718d;background:#172a40;color:#d4e2f2}
 
-.miniHud{position:fixed;top:54px;left:50%;right:auto;transform:translateX(-50%);z-index:2147483647;background:rgba(8,23,39,.96);color:#fff;border:1px solid #47758e;border-radius:12px;padding:7px 10px;min-height:48px;width:min(360px,calc(100vw - 18px));display:flex;flex-direction:column;gap:4px;align-items:stretch;font-size:11px;font-weight:700;box-shadow:0 7px 22px #0008;white-space:nowrap;backdrop-filter:blur(6px)}
+.miniHud{position:fixed;top:auto;left:8px;right:auto;bottom:68px;transform:none;touch-action:none;z-index:2147483647;background:rgba(8,23,39,.96);color:#fff;border:1px solid #47758e;border-radius:12px;padding:7px 10px;min-height:48px;width:min(360px,calc(100vw - 18px));display:flex;flex-direction:column;gap:4px;align-items:stretch;font-size:11px;font-weight:700;box-shadow:0 7px 22px #0008;white-space:nowrap;backdrop-filter:blur(6px)}
 .miniHudTop,.miniHudMeta{display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0}.miniHudTop span{overflow:hidden;text-overflow:ellipsis}.miniHudTrack{height:8px;display:flex;overflow:hidden;border-radius:7px;background:#27384b;border:1px solid #455e75}.miniHudTrack #hudBullBar{display:block;width:50%;background:#31d69a}.miniHudTrack #hudBearBar{display:block;width:50%;background:#ff6f86}.miniHudMeta{font-size:10px;color:#c5d8e8}.miniHudMeta span{overflow:hidden;text-overflow:ellipsis}
 .miniHud .HIGH{color:#65e2af}.miniHud .LOW{color:#ff8796}.miniHud .WAIT{color:#e3c789}
 .alertBanner{position:fixed;left:50%;top:8px;transform:translate(-50%,-180%);transition:transform .25s ease;z-index:2147483647;pointer-events:none;max-width:95vw;background:#17273d;color:#f4f8ff;padding:10px 15px;border-radius:12px;border:2px solid #40668b;font-size:14px;font-weight:700;text-align:center;box-shadow:0 10px 25px #0008}
@@ -54,7 +54,7 @@ root.innerHTML=`<style>
 .dualSummary .primary{font-size:16px;line-height:1.2}.dualSummary .secondary{color:#bac9df;font-size:10px;max-width:45%;overflow:hidden;text-overflow:ellipsis}
 .dualSummary .HIGH{color:#65e2af}.dualSummary .LOW{color:#ff8796}.dualSummary .WAIT{color:#f1ce81}
 
-@media(max-width:480px){.toolbar button{font-size:10px;padding:3px 5px;min-height:33px}.chartToolbar button{font-size:10px;padding:3px 4px;min-height:33px}.miniHud{width:calc(100vw - 18px);max-width:360px;overflow:hidden}.panelbody{padding:9px}.panelbody .card{padding:9px}.panelbody .signal{font-size:24px}}
+@media(max-width:480px){.toolbar button{font-size:10px;padding:3px 5px;min-height:33px}.chartToolbar button{font-size:10px;padding:3px 4px;min-height:33px}.miniHud{width:min(320px,calc(100vw - 18px));max-width:320px;overflow:hidden}.panelbody{padding:9px}.panelbody .card{padding:9px}.panelbody .signal{font-size:24px}}
 
 
 /* Multi-asset scanner and independent walk-forward family comparisons. */
@@ -145,7 +145,11 @@ $('#toggle').onclick=()=>{panel.classList.toggle('hidden');place();chartPlace();
 $('#close').onclick=()=>{panel.classList.add('hidden');chartPlace();};
 $('#returnUnified').onclick=()=>{host.classList.add('bai-unified-default');panel.classList.add('hidden');chartPanel.classList.add('hidden');};
 let hudVisible=true,alertTimer=0,audioArmed=false;const alertedKeys=new Set();
-$('#miniHud').onclick=()=>{if(host.classList?.contains?.('bai-unified-default')){host.classList.remove('bai-unified-default');panel.classList.remove('hidden');}else host.classList?.add?.('bai-unified-default');const open=!host.classList?.contains?.('bai-unified-default'),hud=$('#miniHud');hud.style.top=open?'auto':'';hud.style.bottom=open?'8px':'';place();chartPlace();};
+function toggleMiniHud(){
+ if(host.classList?.contains?.('bai-unified-default')){host.classList.remove('bai-unified-default');panel.classList.remove('hidden');}
+ else host.classList?.add?.('bai-unified-default');
+ place();chartPlace();placeHud();
+}
 const detailOpen=()=>standalone||(!host.classList?.contains?.('bai-unified-default')&&!panel.classList.contains('hidden'));
 $('#hud-control').onclick=()=>{hudVisible=!hudVisible;$('#miniHud').classList.toggle('hidden',!hudVisible);$('#hud-control').textContent=hudVisible?'HUD ON':'HUD OFF';$('#toggle').classList.toggle('hidden',hudVisible);saveSettings();};
 // Android requires a user gesture for WebAudio; do not repeatedly create a
@@ -188,6 +192,50 @@ function setHud(sym,signal,now,r){
 const scales=[1,.85,.70,.55];let layout={size:0,x:null,y:null},drag=null,layoutTouched=false;
 let chartOpen=true,nativeOptIn=true,dualMode='tiled',chartReady=false;
 function viewport(){const v=window.visualViewport;return {x:v?.offsetLeft||0,y:v?.offsetTop||0,w:v?.width||window.innerWidth||360,h:v?.height||window.innerHeight||640};}
+const miniHud=$('#miniHud');let hudLayout={x:null,y:null},hudDrag=null,hudSuppressClick=false;
+function placeHud(){
+ if(standalone||!miniHud)return;
+ const v=viewport(),margin=8,w=miniHud.offsetWidth||Math.min(320,v.w-16),h=miniHud.offsetHeight||80;
+ const clamp=(n,min,max)=>Math.min(Math.max(min,max),Math.max(min,max)<min?min:n);
+ const maxX=v.x+v.w-w-margin,maxY=v.y+v.h-h-margin;
+ const x=clamp(Number.isFinite(hudLayout.x)?hudLayout.x:v.x+margin,v.x+margin,maxX);
+ const y=clamp(Number.isFinite(hudLayout.y)?hudLayout.y:v.y+v.h-h-68,v.y+margin,maxY);
+ hudLayout.x=x;hudLayout.y=y;
+ Object.assign(miniHud.style,{left:x+'px',top:y+'px',right:'auto',bottom:'auto',transform:'none'});
+}
+function persistHudLayout(){
+ try{chrome.storage.local.set({bai_hud_layout:{x:hudLayout.x,y:hudLayout.y}})}catch(_){}
+}
+miniHud.addEventListener('pointerdown',e=>{
+ if(e.isPrimary===false||e.button>0)return;
+ hudDrag={id:e.pointerId,x:e.clientX,y:e.clientY,left:hudLayout.x,top:hudLayout.y,moved:false};
+ try{miniHud.setPointerCapture(e.pointerId)}catch(_){}
+});
+miniHud.addEventListener('pointermove',e=>{
+ if(!hudDrag||e.pointerId!==hudDrag.id)return;
+ const dx=e.clientX-hudDrag.x,dy=e.clientY-hudDrag.y;
+ if(!hudDrag.moved&&Math.hypot(dx,dy)<4)return;
+ hudDrag.moved=true;e.preventDefault();
+ hudLayout.x=hudDrag.left+dx;hudLayout.y=hudDrag.top+dy;placeHud();
+});
+function finishHudDrag(e){
+ if(!hudDrag||e.pointerId!==hudDrag.id)return;
+ const moved=hudDrag.moved;hudDrag=null;
+ if(moved){persistHudLayout();hudSuppressClick=true;setTimeout(()=>{hudSuppressClick=false},450);}
+}
+miniHud.addEventListener('pointerup',finishHudDrag);
+miniHud.addEventListener('pointercancel',finishHudDrag);
+miniHud.addEventListener('lostpointercapture',finishHudDrag);
+miniHud.addEventListener('click',()=>{if(hudSuppressClick){hudSuppressClick=false;return;}toggleMiniHud();});
+try{
+ chrome.storage.local.get(['bai_hud_layout'],r=>{
+  const saved=r?.bai_hud_layout;
+  if(Number.isFinite(saved?.x))hudLayout.x=saved.x;
+  if(Number.isFinite(saved?.y))hudLayout.y=saved.y;
+  placeHud();
+ });
+}catch(_){placeHud();}
+
 function persistLayout(){layoutTouched=true;try{chrome.storage.local.set({bai_layout:layout,bai_dual_mode:dualMode});}catch(_){}}
 function dualVisible(){return chartReady&&!standalone&&dualMode==='tiled'&&chartOpen&&
  !panel.classList.contains?.('hidden')&&!chartPanel.classList.contains?.('hidden');}
@@ -254,7 +302,7 @@ function finishDrag(e){if(!drag||e.pointerId!==drag.id)return;drag=null;persistL
 handle.addEventListener('pointerup',finishDrag);handle.addEventListener('pointercancel',finishDrag);handle.addEventListener('lostpointercapture',finishDrag);
 handle.addEventListener('keydown',e=>{const d={ArrowLeft:[-12,0],ArrowRight:[12,0],ArrowUp:[0,-12],ArrowDown:[0,12]}[e.key];if(!d)return;e.preventDefault();enterFreeMode();place();layout.x+=d[0];layout.y+=d[1];place();persistLayout();});
 if(!standalone&&typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(()=>place());observer.observe(panel);}
-window.addEventListener?.('resize',()=>{place();chartPlace();});window.visualViewport?.addEventListener('resize',()=>{place();chartPlace();});window.visualViewport?.addEventListener('scroll',()=>{place();chartPlace();});
+window.addEventListener?.('resize',()=>{place();chartPlace();placeHud();});window.visualViewport?.addEventListener('resize',()=>{place();chartPlace();placeHud();});window.visualViewport?.addEventListener('scroll',()=>{place();chartPlace();placeHud();});
 if(!standalone){try{chrome.storage.local.get(['bai_layout'],r=>{if(layoutTouched)return;const v=r.bai_layout;if(v){layout={size:[0,1,2,3].includes(v.size)?v.size:0,x:Number.isFinite(v.x)?v.x:null,y:Number.isFinite(v.y)?v.y:null,w:Number.isFinite(v.w)?v.w:null,h:Number.isFinite(v.h)?v.h:null};}place();});}catch(_){};place();}
 
 // v4.2.0: analysis and chart stay visible together, without moving the broker chart.
