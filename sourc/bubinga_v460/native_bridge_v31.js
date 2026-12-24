@@ -2381,6 +2381,99 @@
     if(roots.length===1)for(const q of out)if(!q.root)q.root=roots[0];
     bstLwDiscoveryCache={charts:out,roots:roots.length,scanned};bstLwDiscoveryAt=Date.now();return bstLwDiscoveryCache;
   }
+  // v4.6.8: prefer the candle series' own OHLC data when Bubinga exposes it.
+  // This gives the overlays the same history and timestamps as the visible chart.
+  function bstLwNativeSeriesBars540(chart,root){
+    try{
+      const queue=[],seen=new Set(),candidates=[];
+      const push=(v,label,depth=0)=>{
+        if(!v||(typeof v!=='object'&&typeof v!=='function')||seen.has(v)||depth>6)return;
+        seen.add(v);queue.push({v,label,depth});
+      };
+      push(chart,'CHART',0);
+      push(root,'ROOT',0);
+      for(let e=root,n=0;e&&n<8;e=e.parentElement,n++){
+        try{push(e.__vueParentComponent,'VUE:'+n,0)}catch(_){}
+        try{push(e.__vue__?.$,'VUE2:'+n,0)}catch(_){}
+      }
+      try{
+        const panes=chart?.panes?.();
+        for(const pane of Array.isArray(panes)?panes:[]){
+          push(pane,'PANE',1);
+          try{for(const s of pane?.getSeries?.()||[])push(s,'PANE.SERIES',2)}catch(_){}
+        }
+      }catch(_){}
+      const timeValue=t=>{
+        if(t&&typeof t==='object'&&Number.isFinite(Number(t.year))&&Number.isFinite(Number(t.month))&&Number.isFinite(Number(t.day))){
+          return Date.UTC(Number(t.year),Number(t.month)-1,Number(t.day));
+        }
+        if(t&&typeof t==='object')t=t.timestamp??t.time??t.value;
+        return Number(t);
+      };
+      const parseRows=(raw,label,typeHint='')=>{
+        if(!Array.isArray(raw)||raw.length<12)return;
+        const out=[],seenTimes=new Set();
+        for(const q of raw){
+          if(!q||typeof q!=='object')continue;
+          const t=timeValue(q.time??q.t??q.timestamp),o=Number(q.open??q.o),h=Number(q.high??q.h),l=Number(q.low??q.l),cl=Number(q.close??q.c);
+          if(![t,o,h,l,cl].every(Number.isFinite)||o<=0||h<=0||l<=0||cl<=0||h<l)continue;
+          const b=bst3317NormBar({t,o,h,l,c:cl,v:q.volume??q.v});
+          if(!b||seenTimes.has(b.t))continue;
+          seenTimes.add(b.t);out.push(b);
+        }
+        out.sort((a,b)=>a.t-b.t);
+        if(out.length<12)return;
+        const gaps=[];for(let i=1;i<out.length;i++){const d=out[i].t-out[i-1].t;if(d>=5&&d<=86400)gaps.push(d);}
+        if(gaps.length<Math.min(5,out.length-1))return;
+        const hint=/candle|candlestick|ohlc|bar/i.test(typeHint+' '+label)?500:0;
+        candidates.push({bars:out.slice(-900),label,typeHint,score:out.length*10+hint});
+      };
+      let scanned=0;
+      while(queue.length&&scanned++<1300){
+        const {v,label,depth}=queue.shift();
+        let typeHint='';
+        try{typeHint=String(v.seriesType?.()||v.seriesType||v.type||v._type||'')}catch(_){}
+        let raw=null;
+        try{if(typeof v.data==='function'&&v.data.length===0)raw=v.data()}catch(_){}
+        if(Array.isArray(raw))parseRows(raw,label+'.data()',typeHint);
+        for(const key of ['data','_data','bars','_bars','rows','_rows','points','_points','items']){
+          try{const q=v[key];if(Array.isArray(q))parseRows(q,label+'.'+key,typeHint)}catch(_){}
+        }
+        if(depth>=6)continue;
+        const hot=['setupState','ctx','proxy','exposed','refs','data','subTree','vnode','component','parent','root','chart','chartApi','api','widget','chartWidget','model','chartModel','mainSeries','candleSeries','series','serieses','sources','dataSources','value','_value','current','_private__model'];
+        let keys=hot.slice();
+        try{for(const k of Reflect.ownKeys(v).slice(0,90))if(typeof k==='string'&&!keys.includes(k))keys.push(k)}catch(_){}
+        for(const k of keys.slice(0,105)){
+          let q;try{q=v[k]}catch(_){continue}
+          if(!q||(typeof q!=='object'&&typeof q!=='function'))continue;
+          if(Array.isArray(q)){parseRows(q,label+'.'+String(k),typeHint);if(q.length>40)continue;}
+          push(q,label+'.'+String(k),depth+1);
+        }
+      }
+      if(!candidates.length)return {ok:false,reason:'NATIVE_CANDLE_SERIES_NOT_EXPOSED',scanned};
+      let quoteClose=NaN;
+      for(let e=root,n=0;e&&n<10;e=e.parentElement,n++){
+        const tx=String(e.innerText||e.textContent||'');
+        const m=tx.match(/\\bC\\s*([-+]?\\d[\\d,]*(?:\\.\\d+)?)/i);
+        if(m){quoteClose=Number(m[1].replace(/,/g,''));break;}
+      }
+      const scoreCandidate=q=>{
+        const tail=q.bars.slice(-4),last=q.bars.at(-1);
+        let liveMatch=false,gap=Infinity;
+        if(Number.isFinite(quoteClose)&&last){
+          const range=Math.max(1e-9,...tail.map(b=>b.h-b.l));
+          const tol=Math.max(Math.abs(quoteClose)*.00003,range*1.6,1e-8);
+          gap=Math.min(...tail.map(b=>Math.abs(b.c-quoteClose)));
+          liveMatch=gap<=tol;
+        }else liveMatch=true;
+        return {...q,liveMatch,quoteGap:Number.isFinite(gap)?gap:null,rank:q.score+(liveMatch?100000:0)};
+      };
+      const ranked=candidates.map(scoreCandidate).filter(q=>q.liveMatch).sort((a,b)=>b.rank-a.rank);
+      if(!ranked.length)return {ok:false,reason:'NATIVE_CANDLE_PRICE_NOT_VERIFIED',candidates:candidates.length,quoteClose};
+      const best=ranked[0];
+      return {ok:true,bars:best.bars,label:best.label,seriesType:best.typeHint,count:best.bars.length,quoteClose,quoteGap:best.quoteGap,candidates:candidates.length,scanned};
+    }catch(e){return {ok:false,reason:'NATIVE_CANDLE_READ_ERROR',detail:String(e?.message||e).slice(0,120)}}
+  }
   async function bstLwClearOwned(chart){
     try{const state=bstLwOwned.get(chart);if(!state)return 0;let removed=0;
       for(const series of Object.values(state.series||{})){try{series?.setMarkers?.([])}catch(_){}try{if(series&&typeof chart.removeSeries==='function'){chart.removeSeries(series);removed++}}catch(_){}}
