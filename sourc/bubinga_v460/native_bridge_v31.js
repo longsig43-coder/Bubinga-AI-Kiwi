@@ -2834,28 +2834,90 @@
     }
     return bstLwDrawStructureSvg(svg,rect.width,rect.height,highs.slice(-8),lows.slice(-8));
   }
-  function bstLwBarPivots(bars,lookback=180){
+  function bstLwAtr540(bars,period=20){
+    const rows=Array.isArray(bars)?bars:[],values=[];
+    for(let i=Math.max(1,rows.length-period);i<rows.length;i++){
+      const b=rows[i],p=rows[i-1];if(!b||!p)continue;
+      const tr=Math.max(b.h-b.l,Math.abs(b.h-p.c),Math.abs(b.l-p.c));
+      if(Number.isFinite(tr)&&tr>0)values.push(tr);
+    }
+    values.sort((a,b)=>a-b);return values.length?values[Math.floor(values.length/2)]:Math.max(1e-9,Math.abs(rows.at(-1)?.c||1)*.0001);
+  }
+  function bstLwBarPivots(bars,lookback=360){
     const highs=[],lows=[],rows=Array.isArray(bars)?bars:[];
-    for(let i=Math.max(2,rows.length-lookback);i<rows.length-2;i++){
-      const w=rows.slice(i-2,i+3),b=rows[i],hi=Math.max(...w.map(q=>Number(q.h))),lo=Math.min(...w.map(q=>Number(q.l)));
-      if(Number(b.h)===hi&&w.filter(q=>Number(q.h)===hi).length===1)highs.push({index:i,time:b.t,price:b.h});
-      if(Number(b.l)===lo&&w.filter(q=>Number(q.l)===lo).length===1)lows.push({index:i,time:b.t,price:b.l});
+    const start=Math.max(3,rows.length-Math.min(lookback,900));
+    for(let i=start;i<rows.length-3;i++){
+      const b=rows[i],w=rows.slice(i-3,i+4);
+      const hi=Math.max(...w.map(q=>Number(q.h))),lo=Math.min(...w.map(q=>Number(q.l)));
+      const left=rows.slice(Math.max(0,i-10),i),right=rows.slice(i+1,Math.min(rows.length,i+11));
+      if(left.length<4||right.length<4)continue;
+      if(Number(b.h)===hi&&w.filter(q=>Number(q.h)===hi).length===1){
+        const prominence=b.h-Math.max(Math.min(...left.map(q=>q.l)),Math.min(...right.map(q=>q.l)));
+        highs.push({index:i,time:b.t,price:b.h,prominence:Math.max(0,prominence)});
+      }
+      if(Number(b.l)===lo&&w.filter(q=>Number(q.l)===lo).length===1){
+        const prominence=Math.min(Math.max(...left.map(q=>q.h)),Math.max(...right.map(q=>q.h)))-b.l;
+        lows.push({index:i,time:b.t,price:b.l,prominence:Math.max(0,prominence)});
+      }
     }
     return {highs,lows};
   }
   function bstLwBuildStructureSeries(bars){
-    const {highs,lows}=bstLwBarPivots(bars),out={trendResistance:[],trendSupport:[],resistance:[],support:[]};
-    const buildTrend=(arr,key)=>{
-      if(arr.length<2)return;
-      const [a,b]=arr.slice(-2);if(b.index-a.index<3||!(b.time>a.time))return;
-      out[key]=bars.filter(q=>q.t>=a.time).map(q=>({time:q.t,value:a.price+(b.price-a.price)*(q.t-a.time)/(b.time-a.time)})).filter(q=>Number.isFinite(q.value));
+    const rows=Array.isArray(bars)?bars:[],out={trendResistance:[],trendSupport:[],resistance:[],support:[]};
+    if(rows.length<24)return out;
+    const {highs,lows}=bstLwBarPivots(rows),current=Number(rows.at(-1)?.c),atr=bstLwAtr540(rows);
+    if(!Number.isFinite(current)||!Number.isFinite(atr)||atr<=0)return out;
+    const selectLevel=(points,side)=>{
+      const minGap=Math.max(atr*1.15,Math.abs(current)*.00006),softGap=Math.max(atr*.62,Math.abs(current)*.000035);
+      const maxGap=Math.max(atr*12,Math.abs(current)*.012);
+      const score=p=>{
+        const distance=side==='high'?p.price-current:current-p.price;
+        if(distance<minGap||distance>maxGap)return -Infinity;
+        const tolerance=Math.max(atr*.24,Math.abs(p.price)*.000015);
+        let touches=0;
+        for(const q of rows){const v=side==='high'?q.h:q.l;if(Math.abs(v-p.price)<=tolerance)touches++;}
+        const prominence=Math.min(5,p.prominence/atr);
+        const age=(rows.length-1-p.index)/Math.max(1,rows.length);
+        return prominence*1.45+Math.min(6,touches)*.42-age*.55-(distance/atr)*.09;
+      };
+      let ranked=points.map(p=>({...p,levelScore:score(p)})).filter(p=>Number.isFinite(p.levelScore)).sort((a,b)=>b.levelScore-a.levelScore);
+      if(!ranked.length){
+        ranked=points.map(p=>{
+          const distance=side==='high'?p.price-current:current-p.price;
+          return {...p,levelScore:distance>=softGap&&distance<=maxGap?(p.prominence/atr)*1.35-(distance/atr)*.08:-Infinity};
+        }).filter(p=>Number.isFinite(p.levelScore)).sort((a,b)=>b.levelScore-a.levelScore);
+      }
+      return ranked[0]||null;
     };
+    const chosenHigh=selectLevel(highs,'high'),chosenLow=selectLevel(lows,'low');
     const buildLevel=(p,key)=>{
       if(!p)return;
-      out[key]=bars.filter(q=>q.t>=p.time).map(q=>({time:q.t,value:p.price}));
+      // Price levels span the complete loaded candle history, like native studies.
+      out[key]=rows.map(q=>({time:q.t,value:p.price}));
     };
-    buildTrend(highs,'trendResistance');buildTrend(lows,'trendSupport');
-    buildLevel(highs.at(-1),'resistance');buildLevel(lows.at(-1),'support');
+    const buildTrend=(points,key,side)=>{
+      if(points.length<2)return;
+      const spanMin=Math.max(8,Math.floor(rows.length*.12)),pairs=[];
+      const recent=points.slice(-9);
+      for(let i=0;i<recent.length-1;i++)for(let j=i+1;j<recent.length;j++){
+        const a=recent[i],b=recent[j],span=b.index-a.index;
+        if(span<spanMin||b.time<=a.time)continue;
+        const slope=(b.price-a.price)/span;
+        const projected=b.price+slope*(rows.length-1-b.index);
+        const drift=Math.abs(projected-b.price)/atr;
+        if(!Number.isFinite(projected)||drift>3.6)continue;
+        if(side==='low'&&projected>current+atr*.9)continue;
+        if(side==='high'&&projected<current-atr*.9)continue;
+        const prominence=(Number(a.prominence||0)+Number(b.prominence||0))/atr;
+        const score=prominence+Math.min(2,span/Math.max(1,rows.length))*.8+(b.index/rows.length)*.35-drift*.35;
+        pairs.push({a,b,slope,projected,score});
+      }
+      pairs.sort((a,b)=>b.score-a.score);
+      const pair=pairs[0];if(!pair)return;
+      out[key]=rows.slice(pair.a.index).map(q=>({time:q.t,value:pair.a.price+pair.slope*(q.t-pair.a.time)/Math.max(1,rows[1].t-rows[0].t)})).filter(q=>Number.isFinite(q.value));
+    };
+    buildTrend(highs,'trendResistance','high');buildTrend(lows,'trendSupport','low');
+    buildLevel(chosenHigh,'resistance');buildLevel(chosenLow,'support');
     return out;
   }
   function bstLwRasterSymbolMatches(root,target,hostVerification){
