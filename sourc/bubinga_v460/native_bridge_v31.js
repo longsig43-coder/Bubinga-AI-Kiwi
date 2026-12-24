@@ -2792,7 +2792,7 @@
   }
   // v4.6.7: draw confirmed swing structure on the same price canvas as the candles.
   // Pixel fallback uses candle pixels directly; native Lightweight Charts uses verified OHLC.
-  function bstLwDrawStructureSvg(svg,width,height,highs,lows){
+  function bstLwDrawStructureSvg(svg,width,height,highTrend,lowTrend,highLevel,lowLevel){
     try{
       let levels=0,trends=0;
       const line=(x1,y1,x2,y2,color,dash,weight)=>{
@@ -2810,18 +2810,19 @@
       };
       const drawLevel=(p,color,text)=>{
         if(!p)return;
-        if(line(Math.max(0,p.x),p.y,width,p.y,color,'5 4',1.25)){levels++;label(width-4,p.y,text,color);}
+        if(line(0,p.y,width,p.y,color,'5 4',1.35)){levels++;label(width-4,p.y,text,color);}
       };
       const drawTrend=(arr,color,text)=>{
         if(!Array.isArray(arr)||arr.length<2)return;
-        const [a,b]=arr.slice(-2),dx=b.x-a.x;if(!(dx>=8))return;
-        const y2=b.y+(b.y-a.y)*(width-b.x)/dx;
-        if(line(a.x,a.y,width,y2,color,'8 5',2)){trends++;label(width-4,y2,text,color);}
+        const [a,b]=arr.slice(-2),dx=b.x-a.x;if(!(dx>=10))return;
+        // Keep the line on confirmed price action. Do not project steep slopes
+        // far into the empty future area of the chart.
+        if(line(a.x,a.y,b.x,b.y,color,'8 5',2)){trends++;label(b.x,b.y,text,color);}
       };
-      drawLevel(highs.at(-1),'#ff718b','R');
-      drawLevel(lows.at(-1),'#38d6a6','S');
-      drawTrend(highs,'#ff718b','TR');
-      drawTrend(lows,'#38d6a6','TS');
+      drawLevel(highLevel,'#ff718b','R');
+      drawLevel(lowLevel,'#38d6a6','S');
+      drawTrend(highTrend,'#ff718b','TR');
+      drawTrend(lowTrend,'#38d6a6','TS');
       return {lines:levels+trends,levels,trends};
     }catch(_){return {lines:0,levels:0,trends:0};}
   }
@@ -2829,10 +2830,23 @@
     const highs=[],lows=[],ordered=(Array.isArray(groups)?groups:[]).filter(g=>g&&Number.isFinite(g.cx)).slice().sort((a,b)=>a.cx-b.cx);
     for(let i=2;i<ordered.length-2;i++){
       const w=ordered.slice(i-2,i+3),g=ordered[i],hi=Math.min(...w.map(q=>q.y0)),lo=Math.max(...w.map(q=>q.y1));
-      if(g.y0===hi&&w.filter(q=>q.y0===hi).length===1)highs.push({x:g.cx*rect.width/canvas.width,y:g.y0*rect.height/canvas.height});
-      if(g.y1===lo&&w.filter(q=>q.y1===lo).length===1)lows.push({x:g.cx*rect.width/canvas.width,y:g.y1*rect.height/canvas.height});
+      if(g.y0===hi&&w.filter(q=>q.y0===hi).length===1)highs.push({x:g.cx*rect.width/canvas.width,y:g.y0*rect.height/canvas.height,index:i});
+      if(g.y1===lo&&w.filter(q=>q.y1===lo).length===1)lows.push({x:g.cx*rect.width/canvas.width,y:g.y1*rect.height/canvas.height,index:i});
     }
-    return bstLwDrawStructureSvg(svg,rect.width,rect.height,highs.slice(-8),lows.slice(-8));
+    const last=ordered.at(-1),currentY=last?(last.bodyMode==='BODY'?(last.bodyDir==='HIGH'?last.bodyY0:last.bodyY1):(last.y0+last.y1)/2)*rect.height/canvas.height:NaN;
+    const minGap=Math.max(16,rect.height*.035);
+    const highLevel=highs.filter(p=>Number.isFinite(currentY)&&currentY-p.y>=minGap).sort((a,b)=>(currentY-a.y)-(currentY-b.y))[0]||null;
+    const lowLevel=lows.filter(p=>Number.isFinite(currentY)&&p.y-currentY>=minGap).sort((a,b)=>(a.y-currentY)-(b.y-currentY))[0]||null;
+    const trendPair=(arr)=>{
+      const recent=arr.slice(-9),pairs=[];
+      for(let i=0;i<recent.length-1;i++)for(let j=i+1;j<recent.length;j++){
+        const a=recent[i],b=recent[j],dx=b.x-a.x;if(dx<Math.max(10,rect.width*.12))continue;
+        pairs.push({a,b,score:dx-Math.abs(b.y-a.y)*.12});
+      }
+      pairs.sort((a,b)=>b.score-a.score);
+      return pairs.length?[pairs[0].a,pairs[0].b]:[];
+    };
+    return bstLwDrawStructureSvg(svg,rect.width,rect.height,trendPair(highs),trendPair(lows),highLevel,lowLevel);
   }
   function bstLwAtr540(bars,period=20){
     const rows=Array.isArray(bars)?bars:[],values=[];
