@@ -1561,47 +1561,46 @@
     }catch(_){return null;}
   }
   async function bstMenuWait778(ms){return new Promise(r=>setTimeout(r,ms));}
-  function bstMenuClickIndicator778(){
-    // Do not use nearest arbitrary parent: on Bubinga's compact mobile toolbar
-    // that can resolve to the neighbouring Save/Layout control. Match only a
-    // visible, small control whose own accessible label/text identifies the
-    // indicator button, and explicitly exclude Save/Layout/settings controls.
-    const diagnostics={scanned:0,candidates:[],clicked:null};
+  function bstMenuIndicatorElements778(){
+    const found=[];
     try{
-      const selector='button,[role="button"],[aria-label],[title],[data-tooltip],[data-name],a,[tabindex]';
-      const nodes=bstMenuQueryAll778(document,selector);
-      const candidates=[];
+      const nodes=bstMenuQueryAll778(document,'button,[role="button"],[aria-label],[title],[data-tooltip],[data-name],a,[tabindex],div,span');
       for(const el of nodes){
         if(!bstMenuVisible778(el))continue;
         const r=el.getBoundingClientRect();
         if(r.top>Math.min(520,(innerHeight||800)*.48)||r.bottom<0)continue;
-        const parts=[
-          el.innerText,el.textContent,el.getAttribute?.('aria-label'),
-          el.getAttribute?.('title'),el.getAttribute?.('data-tooltip'),
-          el.getAttribute?.('data-name')
-        ].filter(Boolean).map(bstMenuNorm778);
-        const own=parts.find(t=>/^(?:インジケーター|indicators?|technical indicators?)$/i.test(t));
-        if(!own)continue;
-        if(parts.some(t=>/保存|レイアウト|layout|save|settings|設定/i.test(t)))continue;
-        if(r.width>280||r.height>100||r.width<12||r.height<12)continue;
-        candidates.push({el,label:own,rect:{x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height)},
+        if(r.width>300||r.height>110||r.width<8||r.height<8)continue;
+        const parts=[el.innerText,el.textContent,el.getAttribute?.('aria-label'),el.getAttribute?.('title'),el.getAttribute?.('data-tooltip'),el.getAttribute?.('data-name')]
+          .filter(Boolean).map(bstMenuNorm778);
+        const exact=parts.find(t=>/^(?:インジケーター|indicators?|technical indicators?)$/i.test(t));
+        if(!exact||parts.some(t=>/保存|レイアウト|layout|save|settings|設定/i.test(t)))continue;
+        found.push({el,label:exact,rect:{x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height)},
           tag:el.tagName,role:el.getAttribute?.('role')||'',aria:el.getAttribute?.('aria-label')||'',title:el.getAttribute?.('title')||''});
       }
-      diagnostics.scanned=nodes.length;
-      diagnostics.candidates=candidates.slice(0,6).map(({el,...x})=>x);
-      candidates.sort((a,b)=>{
-        const rank=x=>(x.el.tagName==='BUTTON'?0:x.el.getAttribute?.('role')==='button'?1:2);
-        return rank(a)-rank(b)||(a.rect.w*a.rect.h-b.rect.w*b.rect.h);
-      });
-      // Ambiguous identical controls are not clicked. This prevents accidental
-      // activation of unrelated chart toolbar menus.
-      if(candidates.length!==1){
-        try{document.documentElement.setAttribute('data-bst-indicator-button-diag-778',JSON.stringify({...diagnostics,reason:candidates.length?'AMBIGUOUS_INDICATOR_BUTTON':'INDICATOR_BUTTON_NOT_FOUND',at:Date.now()}))}catch(_){}
+      // Nested span/div wrappers may repeat the same label. Keep the smallest
+      // visible leaf and do not treat ancestors as separate toolbar buttons.
+      found.sort((a,b)=>(a.rect.w*a.rect.h-b.rect.w*b.rect.h));
+      const dedup=[];
+      for(const x of found){
+        if(dedup.some(y=>x.el.contains?.(y.el)||y.el.contains?.(x.el)))continue;
+        dedup.push(x);
+      }
+      return {nodes:dedup,scanned:nodes.length};
+    }catch(_){return {nodes:[],scanned:0};}
+  }
+  function bstMenuClickIndicator778(){
+    const data=bstMenuIndicatorElements778();
+    const diagnostics={scanned:data.scanned,candidates:data.nodes.slice(0,6).map(({el,...x})=>x),clicked:null};
+    try{
+      if(data.nodes.length!==1){
+        try{document.documentElement.setAttribute('data-bst-indicator-button-diag-778',JSON.stringify({...diagnostics,reason:data.nodes.length?'AMBIGUOUS_INDICATOR_BUTTON':'INDICATOR_BUTTON_NOT_FOUND',at:Date.now()}))}catch(_){}
         return false;
       }
-      const chosen=candidates[0];
+      const chosen=data.nodes[0];
       diagnostics.clicked={label:chosen.label,rect:chosen.rect,tag:chosen.tag,role:chosen.role};
       try{document.documentElement.setAttribute('data-bst-indicator-button-diag-778',JSON.stringify({...diagnostics,reason:'CLICKED_EXACT_INDICATOR_BUTTON',at:Date.now()}))}catch(_){}
+      // Click the exact text-bearing control/leaf so bubbling reaches its own
+      // React/Vue toolbar handler, without selecting a neighbouring parent.
       chosen.el.click();
       return true;
     }catch(e){
@@ -1693,20 +1692,13 @@
     let hostProof={};try{hostProof=JSON.parse(document.documentElement.getAttribute('data-bst-native-host-verification-664')||'{}')}catch(_){}
     const want=bstMenuNorm778(target).toUpperCase(),active=bstMenuNorm778(hostProof.activeTab||'').toUpperCase();
     if(target&&!(hostProof.verified===true&&Number(hostProof.rootCount)===1&&active===want))
-      return {ok:false,reason:'MENU_HOST_TARGET_UNVERIFIED',target,hostProof};
+      return {ok:false,method:'BUBINGA_STANDARD_MENU',reason:'MENU_HOST_TARGET_UNVERIFIED',target,hostProof};
     const menuAlready=!!bstMenuRoot778();
-    const toolbarNodes=bstMenuQueryAll778(document,'button,[role="button"],[aria-label],[title],[data-tooltip],[data-name],a,[tabindex]');
-    const hasToolbar=toolbarNodes.some(el=>{
-      if(!bstMenuVisible778(el))return false;
-      const r=el.getBoundingClientRect();
-      if(r.top>Math.min(520,(innerHeight||800)*.48)||r.width>280||r.height>100)return false;
-      const parts=[el.innerText,el.textContent,el.getAttribute?.('aria-label'),el.getAttribute?.('title'),el.getAttribute?.('data-tooltip'),el.getAttribute?.('data-name')].filter(Boolean).map(bstMenuNorm778);
-      return parts.some(t=>/^(?:インジケーター|indicators?|technical indicators?)$/i.test(t))&&
-        !parts.some(t=>/保存|レイアウト|layout|save|settings|設定/i.test(t));
-    });
+    const toolbarData=bstMenuIndicatorElements778();
+    const hasToolbar=toolbarData.nodes.length===1;
     if(!menuAlready&&!hasToolbar){
       let buttonDiag={};try{buttonDiag=JSON.parse(document.documentElement.getAttribute('data-bst-indicator-button-diag-778')||'{}')}catch(_){}
-      return {ok:false,reason:'INDICATOR_MENU_NOT_IN_FRAME',buttonDiag,toolbarNodes:toolbarNodes.length};
+      return {ok:false,method:'BUBINGA_STANDARD_MENU',reason:toolbarData.nodes.length?'AMBIGUOUS_INDICATOR_BUTTON':'INDICATOR_BUTTON_NOT_FOUND',buttonDiag,toolbarNodes:toolbarData.scanned};
     }
     const groups=action==='all'?['ma','bb','rsi','stoch']:[action];
     const result=[];
