@@ -28,6 +28,9 @@ for (const stepMs of [10_000, 60_000, 300_000]) {
   assert.equal(result.asOf, last.t);
   assert.equal(result.entryAt, last.t + stepMs);
   assert.equal(result.expiryAt - result.entryAt, 3 * stepMs);
+  const latest = result.series.at(-1);
+  assert.ok(Number.isFinite(latest.bb1Upper) && Number.isFinite(latest.bb1Lower));
+  assert.ok(latest.bb1Upper > latest.ma20 && latest.bb1Lower < latest.ma20);
 }
 
 console.log('ai_interval: all tests passed');
