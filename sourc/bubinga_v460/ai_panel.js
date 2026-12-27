@@ -1592,14 +1592,14 @@ if(!standalone){
       state.all=state.ma&&state.bb;
       state.indicatorPath='BUBINGA_STANDARD_MENU';
     }else if(action&&q.result?.ok===true){state[action]=true;if(action==='all'){state.ma=true;state.bb=true;state.rsi=true;state.stoch=true;}}
-    else if(action&&state[action]!==true&&!['NO_CHART_API','TARGET_NOT_FOUND','NO_BRIDGE','NO_CHART_SURFACE','INDICATOR_MENU_NOT_IN_FRAME','MENU_FALLBACK_HOST_FRAME_ONLY','MENU_HOST_TARGET_UNVERIFIED'].includes(reason))state[action]=reason||'未確認';
+    else if(action&&state[action]!==true&&!['NO_CHART_API','TARGET_NOT_FOUND','NO_BRIDGE','NO_CHART_SURFACE','INDICATOR_MENU_NOT_IN_FRAME','MENU_FALLBACK_HOST_FRAME_ONLY','MENU_HOST_TARGET_UNVERIFIED','INDICATOR_BUTTON_NOT_FOUND','AMBIGUOUS_INDICATOR_BUTTON','INDICATOR_BUTTON_NOT_FOUND','AMBIGUOUS_INDICATOR_BUTTON'].includes(reason))state[action]=reason||'未確認';
     state.frameResults=Array.isArray(state.frameResults)?state.frameResults:[];
     state.frameResults.push({frame:String(e.data.frame||''),action,ok:q.result?.ok===true,reason,method:String(q.result?.method||''),matchHow:String(q.result?.matchHow||''),label:String(q.result?.label||''),at:Date.now()});
     state.frameResults=state.frameResults.slice(-12);
     // Generic non-chart frames report NO_CHART_API while the actual nested
     // chart frame is still processing. Do not let those replies overwrite the
     // useful result/status from the real chart document.
-    if(q.result?.ok===true||!['NO_CHART_API','TARGET_NOT_FOUND','NO_BRIDGE','NO_CHART_SURFACE','INDICATOR_MENU_NOT_IN_FRAME','MENU_FALLBACK_HOST_FRAME_ONLY','MENU_HOST_TARGET_UNVERIFIED'].includes(reason))
+    if(q.result?.ok===true||!['NO_CHART_API','TARGET_NOT_FOUND','NO_BRIDGE','NO_CHART_SURFACE','INDICATOR_MENU_NOT_IN_FRAME','MENU_FALLBACK_HOST_FRAME_ONLY','MENU_HOST_TARGET_UNVERIFIED','INDICATOR_BUTTON_NOT_FOUND','AMBIGUOUS_INDICATOR_BUTTON','INDICATOR_BUTTON_NOT_FOUND','AMBIGUOUS_INDICATOR_BUTTON'].includes(reason))
       state.lastResult={action:String(q.action||''),ok:q.result?.ok===true,reason,method:String(q.result?.method||''),matchHow:String(q.result?.matchHow||''),at:Date.now(),path:uiMenu?'BUBINGA_STANDARD_MENU':'TRADINGVIEW_NATIVE',frame:String(e.data.frame||'')};
     nativeStudyResults.set(target,state);
     // Re-run the local Lightweight Charts fallback with native group ownership
@@ -1609,10 +1609,11 @@ if(!standalone){
     if(status){
      const all=state.all===true,ma=state.ma===true,bb=state.bb===true,rsi=state.rsi===true,stoch=state.stoch===true;
      const indicatorSummary=[[uiMenu?'EMA（2本）':'EMA9/20',ma],['BB(20,2)',bb],['RSI14',rsi],['Stoch',stoch]].map(([n,ok])=>n+(ok?' ✓':' …')).join(' / ');
-     status.textContent=uiMenu?'Bubinga標準メニュー：'+indicatorSummary+'（メニュー選択済み・描画確認待ち）':'本体チャート指標：'+indicatorSummary+(all?'（追加確認済）':'');
+     const result=q.result||{},buttonDiag=result.buttonDiag||{},menuReason=String(result.reason||reason||'MENU_SELECTION_INCOMPLETE');
+     status.textContent=uiMenu?(result.ok===true?'Bubinga標準メニュー選択済み：'+indicatorSummary+'（描画確認待ち）':'Bubinga標準メニュー追加失敗：'+menuReason+(buttonDiag.reason?' / ボタン検出 '+buttonDiag.reason:'')+(Number.isFinite(Number(buttonDiag.scanned))?' / 候補 '+(buttonDiag.candidates?.length||0):'')):'本体チャート指標：'+indicatorSummary+(all?'（追加確認済）':'');
      const actionLabel=q.action==='all'?'EMA・BB・RSI・Stoch':q.action==='ma'?'EMA9/20':q.action==='bb'?'BB(20,2)':q.action==='rsi'?'RSI14':'Stoch',result=q.result||{};
      const successText=uiMenu?target+'：Bubinga標準インジケーターのメニュー項目を選択しました。実際の描画を確認してください。':target+'：'+actionLabel+'をチャートAPIから追加しました。';
-     notifyUnifiedChartStatus({target,channel:'indicator',ok:result.ok===true,reason:result.reason||'',status:result.ok===true?successText:target+'：'+actionLabel+'追加失敗（'+String(result.reason||'原因不明')+'）'+(result.detail?' / '+result.detail:''),details:{nativeStudiesPresent:{ma:state.ma===true,bb:state.bb===true,rsi:state.rsi===true,stoch:state.stoch===true},indicatorEngine:uiMenu?'BUBINGA_STANDARD_MENU':'TRADINGVIEW_NATIVE_FIRST_BUBINGA_OHLC_FALLBACK',menuResults:uiMenu?q.result?.results||[]:undefined,menuTrace:uiMenu?q.result?.results?.map(x=>({group:x.group,query:x.query||x.resultTrace?.at(-1)?.query,reason:x.reason||x.resultTrace?.at(-1)?.step||'',ok:x.ok===true})):undefined,menuHostProof:uiMenu?q.result?.hostProof||null:undefined}});
+     notifyUnifiedChartStatus({target,channel:'indicator',ok:result.ok===true,reason:result.reason||'',status:result.ok===true?successText:target+'：'+actionLabel+'追加失敗（'+String(result.reason||'原因不明')+'）'+(result.detail?' / '+result.detail:''),details:{nativeStudiesPresent:{ma:state.ma===true,bb:state.bb===true,rsi:state.rsi===true,stoch:state.stoch===true},indicatorEngine:uiMenu?'BUBINGA_STANDARD_MENU':'TRADINGVIEW_NATIVE_FIRST_BUBINGA_OHLC_FALLBACK',menuResults:uiMenu?q.result?.results||[]:undefined,menuTrace:uiMenu?q.result?.results?.map(x=>({group:x.group,query:x.query||x.resultTrace?.at(-1)?.query,reason:x.reason||x.resultTrace?.at(-1)?.step||'',ok:x.ok===true})):undefined,menuHostProof:uiMenu?q.result?.hostProof||null:undefined,indicatorButton:uiMenu?q.result?.buttonDiag||null:undefined}});
     }
     return;
    }if(e.data.kind==='LINES_STATUS'){
