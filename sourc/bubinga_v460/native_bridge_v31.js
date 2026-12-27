@@ -1506,6 +1506,126 @@
     for(const f of rows)if(!out.includes(f))out.push(f);
     return out;
   }
+  // Bubinga's visible Indicators panel is the supported fallback when the
+  // chart frame does not expose Advanced Charts createStudy(). This operates
+  // only on the visible indicator menu and never clicks trade/order controls.
+  const bstNativeMenuAdded778=new Map();
+  const bstMenuNorm778=v=>String(v||'').normalize('NFKC').replace(/\\s+/g,' ').trim();
+  function bstMenuVisible778(el){
+    try{const r=el.getBoundingClientRect(),s=getComputedStyle(el);
+      return r.width>=5&&r.height>=5&&r.bottom>0&&r.top<(innerHeight||800)&&r.right>0&&r.left<(innerWidth||600)&&s.display!=='none'&&s.visibility!=='hidden'&&Number(s.opacity||1)>.05;
+    }catch(_){return false;}
+  }
+  function bstMenuRoot778(){
+    try{
+      const inputs=[...document.querySelectorAll('input[type="search"],input[type="text"],input:not([type])')].filter(bstMenuVisible778);
+      let best=null;
+      for(const input of inputs){
+        let node=input,depth=0;
+        while(node&&depth++<9){
+          const txt=bstMenuNorm778(node.innerText||node.textContent||'');
+          if(/スクリプト名|indicator name|script name/i.test(txt)&&txt.length<18000){
+            const r=node.getBoundingClientRect(),area=r.width*r.height;
+            if(!best||area<best.area)best={root:node,input,area};
+          }
+          node=node.parentElement;
+        }
+      }
+      return best;
+    }catch(_){return null;}
+  }
+  async function bstMenuWait778(ms){return new Promise(r=>setTimeout(r,ms));}
+  function bstMenuClickIndicator778(){
+    try{
+      const rows=[...document.querySelectorAll('button,[role="button"],[aria-label],div,span')].filter(el=>{
+        if(!bstMenuVisible778(el))return false;
+        const r=el.getBoundingClientRect(),t=bstMenuNorm778(el.innerText||el.textContent||el.getAttribute('aria-label')||'');
+        return r.top<Math.min(420,(innerHeight||800)*.42)&&t==='インジケーター';
+      }).sort((a,b)=>{
+        const ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect();
+        return ra.width*ra.height-rb.width*rb.height;
+      });
+      if(!rows.length)return false;
+      const el=rows[0].closest?.('button,[role="button"]')||rows[0];
+      el.click();return true;
+    }catch(_){return false;}
+  }
+  async function bstMenuOpen778(){
+    let menu=bstMenuRoot778();if(menu)return menu;
+    if(!bstMenuClickIndicator778())return null;
+    await bstMenuWait778(220);
+    return bstMenuRoot778();
+  }
+  function bstMenuSetSearch778(input,value){
+    try{
+      const proto=Object.getPrototypeOf(input),setter=Object.getOwnPropertyDescriptor(proto,'value')?.set;
+      if(setter)setter.call(input,value);else input.value=value;
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      input.dispatchEvent(new Event('change',{bubbles:true}));
+      return true;
+    }catch(_){return false;}
+  }
+  function bstMenuClickResult778(root,kind){
+    const tests={
+      ma:[/^指数移動平均(?:線)?$/i,/moving average exponential/i,/exponential moving average/i,/^ema(?:\\s*\\d+)?$/i],
+      bb:[/^ボリンジャー(?:・)?バンド(?:幅)?$/i,/bollinger bands/i],
+      rsi:[/^相対力指数$/i,/relative strength index/i,/^rsi$/i],
+      stoch:[/^ストキャスティクス?$/i,/stochastic(?: oscillator)?/i,/^stoch$/i]
+    }[kind]||[];
+    try{
+      const nodes=[...root.querySelectorAll('button,[role="option"],[role="menuitem"],li,div,span,p,strong,b')].filter(el=>{
+        if(!bstMenuVisible778(el))return false;
+        const t=bstMenuNorm778(el.innerText||el.textContent||'');
+        return t.length>1&&t.length<115&&tests.some(re=>re.test(t));
+      }).sort((a,b)=>{
+        const ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect();
+        const role=x=>/^(BUTTON)$/.test(x.tagName)||['option','menuitem'].includes(x.getAttribute?.('role'))?0:1;
+        return role(a)-role(b)||ra.width*ra.height-rb.width*rb.height;
+      });
+      if(!nodes.length)return null;
+      nodes[0].click();return bstMenuNorm778(nodes[0].innerText||nodes[0].textContent||'').slice(0,90);
+    }catch(_){return null;}
+  }
+  async function bstNativeMenuAddOne778(target,kind,index){
+    const cacheKey=String(target||'ACTIVE')+':'+kind+':'+index;
+    if(bstNativeMenuAdded778.has(cacheKey))return {ok:true,already:true,label:bstNativeMenuAdded778.get(cacheKey)};
+    const alias=kind==='ma'?['指数移動平均','Moving Average Exponential','Exponential Moving Average','EMA']:
+      kind==='bb'?['ボリンジャー','Bollinger Bands']:
+      kind==='rsi'?['相対力指数','Relative Strength Index','RSI']:
+      ['ストキャスティクス','Stochastic','Stoch'];
+    let last='INDICATOR_MENU_NOT_FOUND';
+    for(const query of alias){
+      const menu=await bstMenuOpen778();
+      if(!menu){last='INDICATOR_MENU_OR_SEARCH_NOT_FOUND';break;}
+      if(!bstMenuSetSearch778(menu.input,query)){last='SEARCH_INPUT_REJECTED';continue;}
+      await bstMenuWait778(380);
+      const label=bstMenuClickResult778(menu.root,kind);
+      if(label){
+        bstNativeMenuAdded778.set(cacheKey,label);
+        await bstMenuWait778(420);
+        return {ok:true,label,query,index,method:'BUBINGA_STANDARD_MENU'};
+      }
+      last='STANDARD_INDICATOR_RESULT_NOT_FOUND:'+query;
+    }
+    return {ok:false,reason:last,kind,index};
+  }
+  async function bstNativeMenuAdd778(target,action){
+    if(window.top!==window)return {ok:false,reason:'MENU_FALLBACK_HOST_FRAME_ONLY'};
+    const groups=action==='all'?['ma','bb','rsi','stoch']:[action];
+    const result=[];
+    for(const group of groups){
+      const count=group==='ma'?2:1;
+      for(let i=0;i<count;i++){
+        const r=await bstNativeMenuAddOne778(target,group,i);
+        result.push({group,...r});
+        if(!r.ok)break;
+      }
+    }
+    const expected=groups.reduce((n,g)=>n+(g==='ma'?2:1),0);
+    const ok=result.length===expected&&result.every(x=>x.ok);
+    return {ok,method:'BUBINGA_STANDARD_MENU',target,added:result.filter(x=>x.ok&&!x.already).length,expected,results:result,
+      reason:ok?'MENU_ITEMS_SELECTED':'MENU_SELECTION_INCOMPLETE'};
+  }
   document.addEventListener('bst-native-request-204',async()=>{
     try{
       // On mobile Bubinga, content scripts run in several nested documents.
@@ -1518,9 +1638,20 @@
         try{largeCanvases=[...document.querySelectorAll('canvas')].filter(c=>c.width>300&&c.height>300&&c.getBoundingClientRect().width>120&&c.getBoundingClientRect().height>100).length}catch(_){}
         if(!roots&&!largeCanvases){send({ok:false,reason:'NO_CHART_SURFACE',frameSurface:{roots,largeCanvases}});return;}
       }
-      let charts=await bst601StudyCandidates();
-      if(!charts.length){send({ok:false,reason:'NO_CHART_API'});return;}
       const rawAction=String(document.documentElement.getAttribute('data-bst-native-action-203')||'all');
+      const rawLowerEarly=rawAction.toLowerCase();
+      const removingEarly=rawLowerEarly.startsWith('remove-');
+      const actionEarly=removingEarly?rawLowerEarly.slice(7):(rawLowerEarly.startsWith('force-')?rawLowerEarly.slice(6):rawLowerEarly);
+      const normalizedActionEarly=['ma','bb','rsi','stoch'].includes(actionEarly)?actionEarly:'all';
+      const targetEarly=String(document.documentElement.getAttribute('data-bst-native-target-664')||'').trim();
+      let charts=await bst601StudyCandidates();
+      if(!charts.length){
+        if(!removingEarly&&window.top===window){
+          const uiResult=await bstNativeMenuAdd778(targetEarly,normalizedActionEarly);
+          send({...uiResult,ok:uiResult.ok,reason:uiResult.reason||'NO_CHART_API'});
+        }else send({ok:false,reason:'NO_CHART_API',target:targetEarly});
+        return;
+      }
       const rawLower=rawAction.toLowerCase();
       const removing=rawLower.startsWith('remove-');
       const forced=rawLower.startsWith('force-');
@@ -1543,7 +1674,13 @@
           const verified=hv?.verified===true&&Number(hv.rootCount)===1&&bst664SymbolMatch(hv.activeTab||target,target)&&localRootCount===1;
           if(verified&&charts.length===1){matched=charts.slice(0,1);matchHow='HOST_ACTIVE_TAB_SINGLE_CHART';}
         }
-        if(!matched.length){send({ok:false,reason:'TARGET_NOT_FOUND',target,matchHow,symbols:charts.map(f=>String(f.symbol||f.localName||'')).filter(Boolean).slice(0,8)});return;}
+        if(!matched.length){
+          if(window.top===window&&!removing){
+            const uiResult=await bstNativeMenuAdd778(target,action);
+            send({...uiResult,ok:uiResult.ok,target,matchHow,apiReason:'TARGET_NOT_FOUND'});
+          }else send({ok:false,reason:'TARGET_NOT_FOUND',target,matchHow,symbols:charts.map(f=>String(f.symbol||f.localName||'')).filter(Boolean).slice(0,8)});
+          return;
+        }
         charts=matched.slice(0,1);
       }
       if(removing){
@@ -1598,7 +1735,11 @@
         }catch(e){failures.push(String(f.symbol||f.label)+':'+String(e&&e.message||e).slice(0,80));}
       }
       if(success.length){send({ok:true,label:success[0].label,result:success[0].result,verified:success[0].verified,fast:true,multi:!target,chartsApplied:success.length,target,symbols:[...doneSymbols],success:success.map(x=>({label:x.label,symbol:x.symbol,verified:x.verified})),failures:failures.slice(-8)});return;}
-      send({ok:false,reason:'CREATE_OR_VERIFY_FAILED',target,charts:charts.length,failures:failures.slice(-8),labels:charts.slice(0,8).map(x=>String(x.symbol||x.label))});
+      if(window.top===window&&!removing){
+        const uiResult=await bstNativeMenuAdd778(target,action);
+        if(uiResult.ok){send({...uiResult,apiReason:'CREATE_OR_VERIFY_FAILED',failures:failures.slice(-8)});return;}
+        send({ok:false,reason:uiResult.reason||'CREATE_OR_VERIFY_FAILED',target,charts:charts.length,failures:failures.slice(-8),uiFallback:uiResult});
+      }else send({ok:false,reason:'CREATE_OR_VERIFY_FAILED',target,charts:charts.length,failures:failures.slice(-8),labels:charts.slice(0,8).map(x=>String(x.symbol||x.label))});
     }catch(e){send({ok:false,reason:'ERROR',error:String(e&&e.message||e)});}
   });
 
