@@ -692,7 +692,7 @@
     const el=$('#nativeChartStatus');if(!el)return;
     const parts=[];
     const lw=latestNativeChartStatuses.lightweight, tv=latestNativeChartStatuses.indicator;
-    const ind=tv?.ok===true?tv:(lw||tv);
+    const ind=tv||lw;
     const marks=latestNativeChartStatuses.marks;
     const lines=latestNativeChartStatuses.lines;
     if(ind){
@@ -713,9 +713,13 @@
             INDICATOR_MENU_OR_SEARCH_NOT_FOUND:'標準メニューを開けません',
             SEARCH_INPUT_REJECTED:'標準メニューの検索欄へ入力できません',
             MENU_HOST_TARGET_UNVERIFIED:'対象チャートを一意に特定できません',
-            MENU_SELECTION_INCOMPLETE:'標準インジケーターの項目選択が完了しませんでした'
+            MENU_SELECTION_INCOMPLETE:'標準インジケーターの項目選択が完了しませんでした',
+            INDICATOR_BUTTON_NOT_FOUND:'チャート上部の「インジケーター」ボタンを検出できません',
+            AMBIGUOUS_INDICATOR_BUTTON:'インジケーター候補が複数あり誤操作防止のため中止しました'
           };
           label='Bubinga標準メニュー追加失敗：'+(friendly[reason]||reason);
+          const button=d.indicatorButton||{};
+          if(button.reason)label+=' / ボタン検出 '+String(button.reason);
           if(failed?.query)label+='（検索語 '+String(failed.query).slice(0,28)+'）';
         }
       }else if(ind.ok===true){
