@@ -44,7 +44,7 @@ assert.match(aiPanel, /Bubinga標準メニュー追加失敗：/,
   'AI panel must show a failed standard menu attempt');
 assert.match(panel, /const ind=tv\|\|lw;/,
   'native indicator failure must not be hidden by the lightweight fallback status');
-assert.match(aiPanel, /Bubinga標準メニュー：/,
-  'AI panel must distinguish menu-selected studies from API-added studies');
+assert.match(aiPanel, /Bubinga標準メニュー選択済み：/,
+  'AI panel must distinguish successful menu selections from failures');
 
 console.log('native_study_api: all tests passed');
