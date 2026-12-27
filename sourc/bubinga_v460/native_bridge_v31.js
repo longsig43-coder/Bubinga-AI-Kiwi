@@ -1695,12 +1695,19 @@
     if(target&&!(hostProof.verified===true&&Number(hostProof.rootCount)===1&&active===want))
       return {ok:false,reason:'MENU_HOST_TARGET_UNVERIFIED',target,hostProof};
     const menuAlready=!!bstMenuRoot778();
-    const hasToolbar=[...document.querySelectorAll('button,[role="button"],div,span')].some(el=>{
+    const toolbarNodes=bstMenuQueryAll778(document,'button,[role="button"],[aria-label],[title],[data-tooltip],[data-name],a,[tabindex]');
+    const hasToolbar=toolbarNodes.some(el=>{
       if(!bstMenuVisible778(el))return false;
-      const r=el.getBoundingClientRect(),t=bstMenuNorm778(el.innerText||el.textContent||'');
-      return r.top<Math.min(420,(innerHeight||800)*.42)&&t==='インジケーター';
+      const r=el.getBoundingClientRect();
+      if(r.top>Math.min(520,(innerHeight||800)*.48)||r.width>280||r.height>100)return false;
+      const parts=[el.innerText,el.textContent,el.getAttribute?.('aria-label'),el.getAttribute?.('title'),el.getAttribute?.('data-tooltip'),el.getAttribute?.('data-name')].filter(Boolean).map(bstMenuNorm778);
+      return parts.some(t=>/^(?:インジケーター|indicators?|technical indicators?)$/i.test(t))&&
+        !parts.some(t=>/保存|レイアウト|layout|save|settings|設定/i.test(t));
     });
-    if(!menuAlready&&!hasToolbar)return {ok:false,reason:'INDICATOR_MENU_NOT_IN_FRAME'};
+    if(!menuAlready&&!hasToolbar){
+      let buttonDiag={};try{buttonDiag=JSON.parse(document.documentElement.getAttribute('data-bst-indicator-button-diag-778')||'{}')}catch(_){}
+      return {ok:false,reason:'INDICATOR_MENU_NOT_IN_FRAME',buttonDiag,toolbarNodes:toolbarNodes.length};
+    }
     const groups=action==='all'?['ma','bb','rsi','stoch']:[action];
     const result=[];
     for(const group of groups){
@@ -1716,8 +1723,9 @@
     const coreOk=groups.includes('ma')&&groups.includes('bb')?count('ma')>=2&&count('bb')>=1:
       groups.includes('ma')?count('ma')>=2:groups.includes('bb')?count('bb')>=1:result.every(x=>x.ok);
     const ok=coreOk;
+    let buttonDiag={};try{buttonDiag=JSON.parse(document.documentElement.getAttribute('data-bst-indicator-button-diag-778')||'{}')}catch(_){}
     return {ok,method:'BUBINGA_STANDARD_MENU',target,added:result.filter(x=>x.ok&&!x.already).length,expected,coreVerified:coreOk,
-      counts:{ma:count('ma'),bb:count('bb'),rsi:count('rsi'),stoch:count('stoch')},results:result,
+      counts:{ma:count('ma'),bb:count('bb'),rsi:count('rsi'),stoch:count('stoch')},results:result,buttonDiag,
       reason:ok?(result.every(x=>x.ok)?'MENU_ITEMS_SELECTED':'CORE_MENU_ITEMS_SELECTED_OPTIONAL_PARTIAL'):'MENU_SELECTION_INCOMPLETE'};
   }
   document.addEventListener('bst-native-request-204',async()=>{
