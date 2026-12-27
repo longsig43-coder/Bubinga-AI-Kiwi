@@ -19,4 +19,13 @@ assert.doesNotMatch(bridge, /createOne\(chart,nm,\[len,'close',0\]/,
 assert.match(panel, /const VERSION = '4\.7\.3'/,
   'integrated panel version must match the extension package');
 
+assert.match(bridge, /bstNativeMenuAdd778/,
+  'standard Bubinga indicator menu fallback must exist');
+assert.match(bridge, /BUBINGA_STANDARD_MENU/,
+  'menu fallback results must be tagged as standard Bubinga indicators');
+assert.match(bridge, /スクリプト名/,
+  'fallback must bind to Bubinga indicator search UI');
+assert.match(panel, /Bubinga標準メニュー：/,
+  'panel must distinguish menu-selected studies from API-added studies');
+
 console.log('native_study_api: all tests passed');
