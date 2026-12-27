@@ -1610,16 +1610,19 @@
     return {ok:false,reason:last,kind,index};
   }
   async function bstNativeMenuAdd778(target,action){
-    // Run only in a document that actually contains Bubinga's visible
-    // indicator toolbar/menu. This may be the chart-owning iframe on mobile.
-    if(!bstMenuRoot778()&&!document.querySelectorAll('button,[role="button"],div,span').length)
-      return {ok:false,reason:'INDICATOR_MENU_NOT_IN_FRAME'};
+    // Do not add studies to an arbitrary chart frame. The AI host must prove
+    // that the requested asset is the single visible, active chart.
+    let hostProof={};try{hostProof=JSON.parse(document.documentElement.getAttribute('data-bst-native-host-verification-664')||'{}')}catch(_){}
+    const want=bstMenuNorm778(target).toUpperCase(),active=bstMenuNorm778(hostProof.activeTab||'').toUpperCase();
+    if(target&&!(hostProof.verified===true&&Number(hostProof.rootCount)===1&&active===want))
+      return {ok:false,reason:'MENU_HOST_TARGET_UNVERIFIED',target,hostProof};
+    const menuAlready=!!bstMenuRoot778();
     const hasToolbar=[...document.querySelectorAll('button,[role="button"],div,span')].some(el=>{
       if(!bstMenuVisible778(el))return false;
       const r=el.getBoundingClientRect(),t=bstMenuNorm778(el.innerText||el.textContent||'');
       return r.top<Math.min(420,(innerHeight||800)*.42)&&t==='インジケーター';
     });
-    if(!bstMenuRoot778()&&!hasToolbar)return {ok:false,reason:'INDICATOR_MENU_NOT_IN_FRAME'};
+    if(!menuAlready&&!hasToolbar)return {ok:false,reason:'INDICATOR_MENU_NOT_IN_FRAME'};
     const groups=action==='all'?['ma','bb','rsi','stoch']:[action];
     const result=[];
     for(const group of groups){
