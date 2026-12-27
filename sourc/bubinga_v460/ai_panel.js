@@ -1592,14 +1592,14 @@ if(!standalone){
       state.all=state.ma&&state.bb;
       state.indicatorPath='BUBINGA_STANDARD_MENU';
     }else if(action&&q.result?.ok===true){state[action]=true;if(action==='all'){state.ma=true;state.bb=true;state.rsi=true;state.stoch=true;}}
-    else if(action&&state[action]!==true&&!['NO_CHART_API','TARGET_NOT_FOUND','NO_BRIDGE','NO_CHART_SURFACE','INDICATOR_MENU_NOT_IN_FRAME','MENU_FALLBACK_HOST_FRAME_ONLY'].includes(reason))state[action]=reason||'未確認';
+    else if(action&&state[action]!==true&&!['NO_CHART_API','TARGET_NOT_FOUND','NO_BRIDGE','NO_CHART_SURFACE','INDICATOR_MENU_NOT_IN_FRAME','MENU_FALLBACK_HOST_FRAME_ONLY','MENU_HOST_TARGET_UNVERIFIED'].includes(reason))state[action]=reason||'未確認';
     state.frameResults=Array.isArray(state.frameResults)?state.frameResults:[];
     state.frameResults.push({frame:String(e.data.frame||''),action,ok:q.result?.ok===true,reason,method:String(q.result?.method||''),matchHow:String(q.result?.matchHow||''),label:String(q.result?.label||''),at:Date.now()});
     state.frameResults=state.frameResults.slice(-12);
     // Generic non-chart frames report NO_CHART_API while the actual nested
     // chart frame is still processing. Do not let those replies overwrite the
     // useful result/status from the real chart document.
-    if(q.result?.ok===true||!['NO_CHART_API','TARGET_NOT_FOUND','NO_BRIDGE','NO_CHART_SURFACE','INDICATOR_MENU_NOT_IN_FRAME','MENU_FALLBACK_HOST_FRAME_ONLY'].includes(reason))
+    if(q.result?.ok===true||!['NO_CHART_API','TARGET_NOT_FOUND','NO_BRIDGE','NO_CHART_SURFACE','INDICATOR_MENU_NOT_IN_FRAME','MENU_FALLBACK_HOST_FRAME_ONLY','MENU_HOST_TARGET_UNVERIFIED'].includes(reason))
       state.lastResult={action:String(q.action||''),ok:q.result?.ok===true,reason,method:String(q.result?.method||''),matchHow:String(q.result?.matchHow||''),at:Date.now(),path:uiMenu?'BUBINGA_STANDARD_MENU':'TRADINGVIEW_NATIVE',frame:String(e.data.frame||'')};
     nativeStudyResults.set(target,state);
     // Re-run the local Lightweight Charts fallback with native group ownership
