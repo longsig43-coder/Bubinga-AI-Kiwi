@@ -157,17 +157,13 @@
     return {applied,error:err};
   }
   async function createOne(chart,name,inputs,overrides){
-    // TradingView Advanced Charts createStudy expects positional input arrays.
-    // Older Bubinga wrappers sometimes accept named objects, so try the native
-    // signature first and retain the object form only as a compatibility fallback.
-    const candidates=Array.isArray(inputs)?[inputs]:[inputs];
-    if(inputs&&typeof inputs==='object'&&!Array.isArray(inputs)){
-      const len=Number(inputs.length||inputs.period||inputs.in_0);
-      if(Number.isFinite(len)&&len>0){
-        if(/Bollinger/i.test(name))candidates.unshift([len,Number(inputs.mult||inputs.in_1)||2]);
-        else candidates.unshift([len,String(inputs.source||'close'),Number(inputs.offset)||0]);
-        candidates.push([len]);
-      }
+    // Current Advanced Charts API uses a named input object (for example
+    // {length:26} for Moving Average Exponential). Try that documented form
+    // first; retain positional-array compatibility only as a last resort.
+    const candidates=[];
+    if(inputs&&typeof inputs==='object'&&!Array.isArray(inputs))candidates.push(inputs);
+    if(Array.isArray(inputs)){
+      for(const item of inputs)if(item&&typeof item==='object'&&!Array.isArray(item))candidates.push(item);
     }
     const attempts=[];
     for(const candidate of candidates){
@@ -181,11 +177,11 @@
         if(r!=null){
           const id=r;
           const sty=await applyStyle164(chart,id,overrides||{});
-          return {ok:true,id:String(id),styleApplied:!!sty.applied,styleError:sty.error||'',inputMode:'native-positional'};
+          return {ok:true,id:String(id),styleApplied:!!sty.applied,styleError:sty.error||'',inputMode:'named-object'};
         }
       }catch(e){err=String(e&&e.message||e)}
     }
-    return {ok:false,error:err};
+    return {ok:false,error:err||'createStudy returned null'};
   }
   async function removeKinds(chart,action){
     let removed=0,matched=0;
@@ -227,15 +223,75 @@
         'EMA.color':color,'EMA.linewidth':2,'EMA.lineWidth':2,
         'plot_0.color':color,'plot_0.linewidth':2,'plot_0.lineWidth':2
       };
-      for(const nm of ['Moving Average Exponential@tv-basicstudies','Moving Average Exponential','Exponential Moving Average','EMA']){
-        r=await createOne(chart,nm,[len,'close',0],ov); if(r.ok)break;
+      // Exact built-in study name; named input object is required by the
+      // current TradingView Advanced Charts API.
+      for(const nm of ['Moving Average Exponential','Exponential Moving Average','EMA']){
+        r=await createOne(chart,nm,{length:len},ov); if(r.ok)break;
       }
       out.push({kind:'ema',len,...r}); if(!r.ok)break;
     }
     return out;
   }
-  async function createBB(chart){
-    let b={ok:false};
+  function studyInputValue278(v){
+    if(v&&typeof v==='object'&&!Array.isArray(v)){
+      for(const k of ['value','defaultValue','default_value','defval','default','val'])if(v[k]!==undefined)return v[k];
+    }
+    return v;
+  }
+  function namedStudyInputs278(raw){
+    if(!raw)return {};
+    if(Array.isArray(raw)){
+      const out={};
+      raw.forEach((item,i)=>{
+        if(item&&typeof item==='object'&&!Array.isArray(item)){
+          const key=String(item.id||item.key||item.name||item.title||('in_'+i));
+          out[key]=studyInputValue278(item);
+        }else out['in_'+i]=item;
+      });
+      return out;
+    }
+    if(typeof raw==='object'){
+      const src=raw.inputs&&typeof raw.inputs==='object'?raw.inputs:raw;
+      return Object.fromEntries(Object.entries(src).map(([k,v])=>[k,studyInputValue278(v)]));
+    }
+    return {};
+  }
+  function tuneBollingerInputs278(raw){
+    const out=namedStudyInputs278(raw);
+    const entries=Object.entries(out);
+    let lengthKey=entries.find(([k,v])=>/length|period|window/i.test(k)&&Number.isFinite(Number(v)))?.[0];
+    let multKey=entries.find(([k,v])=>/mult|deviation|stdev|standard/i.test(k)&&Number.isFinite(Number(v)))?.[0];
+    let sourceKey=entries.find(([k,v])=>/source|src/i.test(k))?.[0];
+    if(!lengthKey){
+      const firstNumeric=entries.find(([k,v])=>/^in_?0$|^0$/.test(k)||Number.isFinite(Number(v)));
+      if(firstNumeric)lengthKey=firstNumeric[0];
+    }
+    if(!sourceKey){
+      const stringEntry=entries.find(([k,v])=>typeof v==='string'&&/close|open|hl2|hlc3/i.test(v));
+      if(stringEntry)sourceKey=stringEntry[0];
+    }
+    if(!multKey){
+      const numeric=entries.filter(([k,v])=>Number.isFinite(Number(v))&&k!==lengthKey);
+      if(numeric.length)multKey=numeric.at(-1)[0];
+    }
+    if(lengthKey)out[lengthKey]=20;else out.length=20;
+    if(sourceKey)out[sourceKey]='close';else out.source='close';
+    if(multKey)out[multKey]=2;else out.mult=2;
+    return out;
+  }
+  async function getBollingerInputs278(chart,host){
+    for(const obj of [host,chart]){
+      try{
+        if(typeof obj?.getStudyInputs!=='function')continue;
+        const raw=await Promise.resolve(obj.getStudyInputs('Bollinger Bands'));
+        const mapped=tuneBollingerInputs278(raw);
+        if(Object.keys(mapped).length)return {inputs:mapped,source:'getStudyInputs'};
+      }catch(_){}
+    }
+    return {inputs:{length:20,source:'close',mult:2},source:'named-default'};
+  }
+  async function createBB(chart,studyHost=null){
+    let b={ok:false},usedInputs=null,inputSource='fallback';
     const bov={
       'basis.color':'#2388ff','basis.linewidth':1,'basis.lineWidth':1,
       'median.color':'#2388ff','median.linewidth':1,'median.lineWidth':1,
@@ -246,9 +302,16 @@
       'plot_0.color':'#2388ff','plot_0.linewidth':1,'plot_1.color':'#2388ff','plot_1.linewidth':1,
       'plot_2.color':'#2388ff','plot_2.linewidth':1
     };
-    const inputs=[[20,2],[20,2,'close'],{in_0:20,in_1:2},{length:20,mult:2,source:'close'},{length:20,mult:2}];
-    for(const inp of inputs){for(const nm of ['Bollinger Bands@tv-basicstudies','Bollinger Bands','BB']){b=await createOne(chart,nm,inp,bov);if(b.ok)break;}if(b.ok)break;}
-    return [{kind:'bb',len:20,mult:2,...b}];
+    const dynamic=await getBollingerInputs278(chart,studyHost);
+    const inputs=[dynamic.inputs,{length:20,source:'close',mult:2},{in_0:20,in_1:'close',in_2:2},{in_0:20,in_1:2,in_2:'close'},{in_0:20,in_1:2}];
+    for(const inp of inputs){
+      for(const nm of ['Bollinger Bands','BB']){
+        b=await createOne(chart,nm,inp,bov);
+        if(b.ok){usedInputs=inp;inputSource=dynamic.source;break;}
+      }
+      if(b.ok)break;
+    }
+    return [{kind:'bb',len:20,mult:2,...b,inputSource,inputKeys:usedInputs?Object.keys(usedInputs):[]}];
   }
   async function compactOscillatorPanes174(chart){
     try{
