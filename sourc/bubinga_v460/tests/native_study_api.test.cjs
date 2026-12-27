@@ -26,6 +26,8 @@ assert.match(bridge, /BUBINGA_STANDARD_MENU/,
   'menu fallback results must be tagged as standard Bubinga indicators');
 assert.match(bridge, /スクリプト名/,
   'fallback must bind to Bubinga indicator search UI');
+assert.match(bridge, /MENU_HOST_TARGET_UNVERIFIED/,
+  'menu fallback must refuse an unverified or ambiguous chart target');
 assert.match(aiPanel, /Bubinga標準メニュー：/,
   'AI panel must distinguish menu-selected studies from API-added studies');
 
