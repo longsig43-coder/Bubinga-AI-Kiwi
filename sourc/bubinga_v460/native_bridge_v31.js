@@ -1631,9 +1631,13 @@
       }
     }
     const expected=groups.reduce((n,g)=>n+(g==='ma'?2:1),0);
-    const ok=result.length===expected&&result.every(x=>x.ok);
-    return {ok,method:'BUBINGA_STANDARD_MENU',target,added:result.filter(x=>x.ok&&!x.already).length,expected,results:result,
-      reason:ok?'MENU_ITEMS_SELECTED':'MENU_SELECTION_INCOMPLETE'};
+    const count=g=>result.filter(x=>x.group===g&&x.ok).length;
+    const coreOk=groups.includes('ma')&&groups.includes('bb')?count('ma')>=2&&count('bb')>=1:
+      groups.includes('ma')?count('ma')>=2:groups.includes('bb')?count('bb')>=1:result.every(x=>x.ok);
+    const ok=coreOk;
+    return {ok,method:'BUBINGA_STANDARD_MENU',target,added:result.filter(x=>x.ok&&!x.already).length,expected,coreVerified:coreOk,
+      counts:{ma:count('ma'),bb:count('bb'),rsi:count('rsi'),stoch:count('stoch')},results:result,
+      reason:ok?(result.every(x=>x.ok)?'MENU_ITEMS_SELECTED':'CORE_MENU_ITEMS_SELECTED_OPTIONAL_PARTIAL'):'MENU_SELECTION_INCOMPLETE'};
   }
   document.addEventListener('bst-native-request-204',async()=>{
     try{
