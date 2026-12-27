@@ -1516,19 +1516,45 @@
       return r.width>=5&&r.height>=5&&r.bottom>0&&r.top<(innerHeight||800)&&r.right>0&&r.left<(innerWidth||600)&&s.display!=='none'&&s.visibility!=='hidden'&&Number(s.opacity||1)>.05;
     }catch(_){return false;}
   }
+  function bstMenuQueryAll778(root,selector){
+    const out=[],seen=new Set(),queue=[root];
+    while(queue.length){
+      const base=queue.shift();if(!base||seen.has(base))continue;seen.add(base);
+      try{for(const el of base.querySelectorAll(selector))out.push(el)}catch(_){}
+      // Bubinga may render toolbar/menu controls in open component shadow roots.
+      try{for(const el of base.querySelectorAll('*'))if(el.shadowRoot)queue.push(el.shadowRoot)}catch(_){}
+    }
+    return [...new Set(out)];
+  }
   function bstMenuRoot778(){
     try{
-      const inputs=[...document.querySelectorAll('input[type="search"],input[type="text"],input:not([type])')].filter(bstMenuVisible778);
+      const candidates=bstMenuQueryAll778(document,'input,textarea,[contenteditable="true"]')
+        .filter(bstMenuVisible778);
       let best=null;
-      for(const input of inputs){
+      for(const input of candidates){
+        const hint=bstMenuNorm778([
+          input.getAttribute?.('placeholder'),input.getAttribute?.('aria-label'),
+          input.getAttribute?.('title'),input.getAttribute?.('data-placeholder')
+        ].filter(Boolean).join(' '));
+        const hintSearch=/スクリプト名|検索|script name|indicator name|search/i.test(hint);
         let node=input,depth=0;
-        while(node&&depth++<9){
+        while(node&&depth++<12){
           const txt=bstMenuNorm778(node.innerText||node.textContent||'');
-          if(/スクリプト名|indicator name|script name/i.test(txt)&&txt.length<18000){
-            const r=node.getBoundingClientRect(),area=r.width*r.height;
-            if(!best||area<best.area)best={root:node,input,area};
+          const r=node.getBoundingClientRect?.();
+          if(r&&r.width>=100&&r.height>=80&&r.width*r.height>=12000){
+            const hasSearchText=/スクリプト名|indicator name|script name/i.test(txt);
+            const hasHeader=/インジケーター|indicators?/i.test(txt);
+            // "スクリプト名" is commonly an input placeholder, not innerText.
+            // Accept its placeholder/ARIA label and choose the smallest large
+            // visible ancestor that contains the search control and result list.
+            if(hintSearch||hasSearchText||hasHeader){
+              const area=r.width*r.height;
+              if(!best||area<best.area)best={root:node,input,area,
+                source:hintSearch?'INPUT_HINT':hasSearchText?'VISIBLE_LABEL':'PANEL_HEADING',
+                hint};
+            }
           }
-          node=node.parentElement;
+          node=node.parentElement||node.getRootNode?.().host||null;
         }
       }
       return best;
@@ -1537,30 +1563,44 @@
   async function bstMenuWait778(ms){return new Promise(r=>setTimeout(r,ms));}
   function bstMenuClickIndicator778(){
     try{
-      const rows=[...document.querySelectorAll('button,[role="button"],[aria-label],div,span')].filter(el=>{
-        if(!bstMenuVisible778(el))return false;
-        const r=el.getBoundingClientRect(),t=bstMenuNorm778(el.innerText||el.textContent||el.getAttribute('aria-label')||'');
-        return r.top<Math.min(420,(innerHeight||800)*.42)&&t==='インジケーター';
-      }).sort((a,b)=>{
-        const ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect();
-        return ra.width*ra.height-rb.width*rb.height;
-      });
-      if(!rows.length)return false;
-      const el=rows[0].closest?.('button,[role="button"]')||rows[0];
+      const nodes=bstMenuQueryAll778(document,'button,[role="button"],[aria-label],div,span,a')
+        .filter(el=>{
+          if(!bstMenuVisible778(el))return false;
+          const r=el.getBoundingClientRect();
+          const t=bstMenuNorm778([el.innerText,el.textContent,el.getAttribute?.('aria-label'),el.getAttribute?.('title')].filter(Boolean).join(' '));
+          return r.top<Math.min(500,(innerHeight||800)*.55)&&/インジケーター/.test(t)&&t.length<50;
+        }).sort((a,b)=>{
+          const ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect();
+          const score=el=>(el.tagName==='BUTTON'||el.getAttribute?.('role')==='button'?0:1);
+          return score(a)-score(b)||(ra.width*ra.height-rb.width*rb.height);
+        });
+      if(!nodes.length)return false;
+      const el=nodes[0].closest?.('button,[role="button"]')||nodes[0];
       el.click();return true;
     }catch(_){return false;}
   }
   async function bstMenuOpen778(){
-    let menu=bstMenuRoot778();if(menu)return menu;
-    if(!bstMenuClickIndicator778())return null;
-    await bstMenuWait778(220);
+    let clicked=false;
+    for(let attempt=0;attempt<7;attempt++){
+      const menu=bstMenuRoot778();if(menu)return menu;
+      if(!clicked){clicked=bstMenuClickIndicator778();}
+      await bstMenuWait778([180,300,450,650,850,1000,1000][attempt]);
+    }
     return bstMenuRoot778();
   }
   function bstMenuSetSearch778(input,value){
     try{
-      const proto=Object.getPrototypeOf(input),setter=Object.getOwnPropertyDescriptor(proto,'value')?.set;
-      if(setter)setter.call(input,value);else input.value=value;
-      input.dispatchEvent(new Event('input',{bubbles:true}));
+      if(input.isContentEditable){
+        input.textContent=value;
+        input.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:value}));
+      }else{
+        const win=input.ownerDocument?.defaultView||window;
+        const proto=input.tagName==='TEXTAREA'?win.HTMLTextAreaElement?.prototype:win.HTMLInputElement?.prototype;
+        const setter=proto&&Object.getOwnPropertyDescriptor(proto,'value')?.set;
+        if(setter)setter.call(input,value);else input.value=value;
+        try{input.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:value}))}
+        catch(_){input.dispatchEvent(new Event('input',{bubbles:true}))}
+      }
       input.dispatchEvent(new Event('change',{bubbles:true}));
       return true;
     }catch(_){return false;}
@@ -1589,25 +1629,33 @@
   async function bstNativeMenuAddOne778(target,kind,index){
     const cacheKey=String(target||'ACTIVE')+':'+kind+':'+index;
     if(bstNativeMenuAdded778.has(cacheKey))return {ok:true,already:true,label:bstNativeMenuAdded778.get(cacheKey)};
-    const alias=kind==='ma'?['指数移動平均','Moving Average Exponential','Exponential Moving Average','EMA']:
+    const alias=kind==='ma'?['EMA','指数平滑移動平均','指数移動平均','Moving Average Exponential','Exponential Moving Average']:
       kind==='bb'?['ボリンジャー','Bollinger Bands']:
-      kind==='rsi'?['相対力指数','Relative Strength Index','RSI']:
+      kind==='rsi'?['RSI','相対力指数','Relative Strength Index']:
       ['ストキャスティクス','Stochastic','Stoch'];
-    let last='INDICATOR_MENU_NOT_FOUND';
+    let last='INDICATOR_MENU_NOT_FOUND',trace=[];
     for(const query of alias){
       const menu=await bstMenuOpen778();
-      if(!menu){last='INDICATOR_MENU_OR_SEARCH_NOT_FOUND';break;}
-      if(!bstMenuSetSearch778(menu.input,query)){last='SEARCH_INPUT_REJECTED';continue;}
-      await bstMenuWait778(380);
-      const label=bstMenuClickResult778(menu.root,kind);
+      if(!menu){last='INDICATOR_SEARCH_FIELD_NOT_FOUND';trace.push({query,step:'OPEN',ok:false});break;}
+      if(!bstMenuSetSearch778(menu.input,query)){last='SEARCH_INPUT_REJECTED';trace.push({query,step:'INPUT',ok:false,source:menu.source});continue;}
+      await bstMenuWait778(520);
+      let current=bstMenuRoot778()||menu;
+      let label=bstMenuClickResult778(current.root,kind);
+      if(!label){
+        await bstMenuWait778(700);
+        current=bstMenuRoot778()||menu;
+        label=bstMenuClickResult778(current.root,kind);
+      }
+      trace.push({query,step:'RESULT',ok:!!label,source:current.source||menu.source});
       if(label){
         bstNativeMenuAdded778.set(cacheKey,label);
-        await bstMenuWait778(420);
-        return {ok:true,label,query,index,method:'BUBINGA_STANDARD_MENU'};
+        await bstMenuWait778(550);
+        return {ok:true,label,query,index,method:'BUBINGA_STANDARD_MENU',menuSource:menu.source,
+          resultTrace:trace,selection:'MENU_ROW_CLICKED'};
       }
       last='STANDARD_INDICATOR_RESULT_NOT_FOUND:'+query;
     }
-    return {ok:false,reason:last,kind,index};
+    return {ok:false,reason:last,kind,index,resultTrace:trace};
   }
   async function bstNativeMenuAdd778(target,action){
     // Do not add studies to an arbitrary chart frame. The AI host must prove
