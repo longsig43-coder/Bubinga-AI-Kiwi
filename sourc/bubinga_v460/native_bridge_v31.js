@@ -1541,7 +1541,7 @@
         while(node&&depth++<12){
           const txt=bstMenuNorm778(node.innerText||node.textContent||'');
           const r=node.getBoundingClientRect?.();
-          if(r&&r.width>=120&&r.height>=160&&r.width*r.height>=30000){
+          if(r&&r.width>=Math.min(180,(innerWidth||600)*.45)&&r.height>=Math.max(260,(innerHeight||800)*.25)&&r.width*r.height>=Math.max(30000,(innerWidth||600)*(innerHeight||800)*.08)){
             const hasSearchText=/スクリプト名|indicator name|script name/i.test(txt);
             const hasHeader=/インジケーター|indicators?/i.test(txt);
             // "スクリプト名" is commonly an input placeholder, not innerText.
