@@ -17,13 +17,20 @@ assert.match(bridge, /how:'study-list'/,
   'native EMA/BB study creation must be read-back verified');
 assert.doesNotMatch(bridge, /createOne\(chart,nm,\[len,'close',0\]/,
   'legacy incorrect EMA positional input must not return');
-assert.match(panel, /const VERSION = '4\.7\.4'/,
+assert.match(panel, /const VERSION = '4\.7\.5'/,
   'integrated panel version must match the extension package');
 
 assert.match(bridge, /bstNativeMenuAdd778/,
   'standard Bubinga indicator menu fallback must exist');
 assert.match(bridge, /BUBINGA_STANDARD_MENU/,
   'menu fallback results must be tagged as standard Bubinga indicators');
+assert.match(bridge, /スクリプト名/,
+  'fallback must bind to Bubinga indicator search UI');
+assert.match(bridge, /getAttribute\?\.\('placeholder'\)/,
+  'indicator drawer must be discovered through the search input placeholder');
+assert.match(bridge, /bstMenuWait778\(\[180,300,450,650,850,1000,1000\]\[attempt\]\)/,
+  'mobile indicator drawer opening must wait for the UI transition');
+// keep the original label check below
 assert.match(bridge, /スクリプト名/,
   'fallback must bind to Bubinga indicator search UI');
 assert.match(bridge, /MENU_HOST_TARGET_UNVERIFIED/,
