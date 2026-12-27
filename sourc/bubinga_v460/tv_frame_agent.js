@@ -218,7 +218,18 @@
       if(window.top===window&&e.source===window&&e.origin===location.origin)void switchAsset421(m.payload||{});
       return;
     }
-    for(let i=0;i<window.frames.length;i++){try{if(window.frames[i]!==e.source && (!m.physicalSlot || e.source===window.parent))window.frames[i].postMessage(m,'*')}catch(_){}}const cmd=String(m.cmd||'');if(cmd==='STUDY')enqueueStudy(m.action,m.target,m.hostVerification);else if(cmd==='LINES')enqueueLatest('LINES',()=>applyLines(m.payload||{}));else if(cmd==='SIGNAL')enqueueLatest('SIGNAL',()=>applySignal(m.payload||{}));else if(cmd==='RESULTS')enqueueLatest('RESULTS',()=>applyResults(m.payload||{}));else if(cmd==='ASSET_CATALOG')void enqueueRequest('ASSET_CATALOG',assetCatalog);
-    else if(cmd==='TV_CANDLES'){chartMarks407=Array.isArray(m.marks)?m.marks.slice(-600):[];chartTarget407=String(m.target||'').slice(0,40);pollChart();}else if(cmd==='LIGHTWEIGHT_OVERLAY'){if(hasVisibleLightweightRoot532())void enqueueLatest('LIGHTWEIGHT_OVERLAY',()=>applyLightweightOverlay527(m.payload||{}));}else if(cmd==='LOWER_ZOOM')void enqueueRequest('LOWER_ZOOM',()=>applyLowerZoom({enabled:!!m.enabled,targetBars:Number(m.targetBars)||28,minSpacing:Number(m.minSpacing)||5.5,maxSpacing:Number(m.maxSpacing)||14,rightOffset:Number(m.rightOffset)||5,priceMultiplier:Number(m.priceMultiplier)||2.0,physicalSlot:String(m.physicalSlot||''),profiles:(m.profiles&&typeof m.profiles==='object')?m.profiles:{}}));}catch(_){}},false);
+    // Forward to child frames first. Only the document that actually owns
+    // the visible Bubinga Lightweight Charts root may execute chart commands.
+    // Empty nested frames must not emit NO_CHART_SURFACE over the real result.
+    for(let i=0;i<window.frames.length;i++){try{if(window.frames[i]!==e.source && (!m.physicalSlot || e.source===window.parent))window.frames[i].postMessage(m,'*')}catch(_){}}
+    const cmd=String(m.cmd||''),chartOwner=hasVisibleLightweightRoot532();
+    if(cmd==='STUDY'){if(chartOwner)enqueueStudy(m.action,m.target,m.hostVerification);return;}
+    if(cmd==='LINES'){if(chartOwner)enqueueLatest('LINES',()=>applyLines(m.payload||{}));return;}
+    if(cmd==='SIGNAL'){if(chartOwner)enqueueLatest('SIGNAL',()=>applySignal(m.payload||{}));return;}
+    if(cmd==='RESULTS'){if(chartOwner)enqueueLatest('RESULTS',()=>applyResults(m.payload||{}));return;}
+    if(cmd==='ASSET_CATALOG'){if(window.top===window)void enqueueRequest('ASSET_CATALOG',assetCatalog);return;}
+    if(cmd==='TV_CANDLES'){if(chartOwner){chartMarks407=Array.isArray(m.marks)?m.marks.slice(-600):[];chartTarget407=String(m.target||'').slice(0,40);pollChart();}return;}
+    if(cmd==='LIGHTWEIGHT_OVERLAY'){if(chartOwner)void enqueueLatest('LIGHTWEIGHT_OVERLAY',()=>applyLightweightOverlay527(m.payload||{}));return;}
+    if(cmd==='LOWER_ZOOM'){if(chartOwner)void enqueueRequest('LOWER_ZOOM',()=>applyLowerZoom({enabled:!!m.enabled,targetBars:Number(m.targetBars)||28,minSpacing:Number(m.minSpacing)||5.5,maxSpacing:Number(m.maxSpacing)||14,rightOffset:Number(m.rightOffset)||5,priceMultiplier:Number(m.priceMultiplier)||2.0,physicalSlot:String(m.physicalSlot||''),profiles:(m.profiles&&typeof m.profiles==='object')?m.profiles:{}}));return;}}catch(_){}},false);
   post('FRAME_READY',{href:String(location.href).slice(0,180),source:'BUBINGA-DATA/TV-DRAW',bridge:'LAZY_LOAD'});
 })();
