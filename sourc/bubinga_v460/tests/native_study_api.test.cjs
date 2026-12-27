@@ -17,7 +17,7 @@ assert.match(bridge, /how:'study-list'/,
   'native EMA/BB study creation must be read-back verified');
 assert.doesNotMatch(bridge, /createOne\(chart,nm,\[len,'close',0\]/,
   'legacy incorrect EMA positional input must not return');
-assert.match(panel, /const VERSION = '4\.7\.5'/,
+assert.match(panel, /const VERSION = '4\.7\.6'/,
   'integrated panel version must match the extension package');
 
 assert.match(bridge, /bstNativeMenuAdd778/,
@@ -30,12 +30,20 @@ assert.match(bridge, /getAttribute\?\.\('placeholder'\)/,
   'indicator drawer must be discovered through the search input placeholder');
 assert.match(bridge, /bstMenuWait778\(\[180,300,450,650,850,1000,1000\]\[attempt\]\)/,
   'mobile indicator drawer opening must wait for the UI transition');
+assert.match(bridge, /bstMenuIndicatorElements778/,
+  'indicator button must be detected by a dedicated safe matcher');
+assert.match(bridge, /保存\|レイアウト\|layout\|save\|settings\|設定/,
+  'Save/Layout toolbar controls must be excluded from indicator clicks');
 assert.match(bridge, /MENU_HOST_TARGET_UNVERIFIED/,
   'menu fallback must refuse an unverified or ambiguous chart target');
 assert.match(bridge, /if\(!removingEarly\)\{/,
   'chart-owning iframe must be allowed to operate the Bubinga indicator menu');
 assert.doesNotMatch(bridge, /if\(!removingEarly&&window\.top===window\)\{/,
   'menu fallback must not be restricted to the top document when the chart is inside an iframe');
+assert.match(aiPanel, /Bubinga標準メニュー追加失敗：/,
+  'AI panel must show a failed standard menu attempt');
+assert.match(panel, /const ind=tv\|\|lw;/,
+  'native indicator failure must not be hidden by the lightweight fallback status');
 assert.match(aiPanel, /Bubinga標準メニュー：/,
   'AI panel must distinguish menu-selected studies from API-added studies');
 
