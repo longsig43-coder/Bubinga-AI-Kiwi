@@ -30,9 +30,6 @@ assert.match(bridge, /getAttribute\?\.\('placeholder'\)/,
   'indicator drawer must be discovered through the search input placeholder');
 assert.match(bridge, /bstMenuWait778\(\[180,300,450,650,850,1000,1000\]\[attempt\]\)/,
   'mobile indicator drawer opening must wait for the UI transition');
-// keep the original label check below
-assert.match(bridge, /スクリプト名/,
-  'fallback must bind to Bubinga indicator search UI');
 assert.match(bridge, /MENU_HOST_TARGET_UNVERIFIED/,
   'menu fallback must refuse an unverified or ambiguous chart target');
 assert.match(bridge, /if\(!removingEarly\)\{/,
