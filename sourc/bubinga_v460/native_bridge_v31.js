@@ -157,20 +157,31 @@
     return {applied,error:err};
   }
   async function createOne(chart,name,inputs,overrides){
-    const attempts=[
-      ()=>chart.createStudy(name,false,false,inputs,overrides||{}),
-      ()=>chart.createStudy(name,false,false,inputs),
-    ];
+    // TradingView Advanced Charts createStudy expects positional input arrays.
+    // Older Bubinga wrappers sometimes accept named objects, so try the native
+    // signature first and retain the object form only as a compatibility fallback.
+    const candidates=Array.isArray(inputs)?[inputs]:[inputs];
+    if(inputs&&typeof inputs==='object'&&!Array.isArray(inputs)){
+      const len=Number(inputs.length||inputs.period||inputs.in_0);
+      if(Number.isFinite(len)&&len>0){
+        if(/Bollinger/i.test(name))candidates.unshift([len,Number(inputs.mult||inputs.in_1)||2]);
+        else candidates.unshift([len,String(inputs.source||'close'),Number(inputs.offset)||0]);
+        candidates.push([len]);
+      }
+    }
+    const attempts=[];
+    for(const candidate of candidates){
+      attempts.push(()=>chart.createStudy(name,false,false,candidate,overrides||{}));
+      attempts.push(()=>chart.createStudy(name,false,false,candidate));
+    }
     let err='';
     for(const fn of attempts){
       try{
         let r=fn();if(r&&typeof r.then==='function')r=await r;
         if(r!=null){
           const id=r;
-          // Some TradingView builds accept overrides in createStudy, while
-          // others only apply them through the returned Study API. Do both.
           const sty=await applyStyle164(chart,id,overrides||{});
-          return {ok:true,id:String(id),styleApplied:!!sty.applied,styleError:sty.error||''};
+          return {ok:true,id:String(id),styleApplied:!!sty.applied,styleError:sty.error||'',inputMode:'native-positional'};
         }
       }catch(e){err=String(e&&e.message||e)}
     }
@@ -216,8 +227,8 @@
         'EMA.color':color,'EMA.linewidth':2,'EMA.lineWidth':2,
         'plot_0.color':color,'plot_0.linewidth':2,'plot_0.lineWidth':2
       };
-      for(const nm of ['Moving Average Exponential','Exponential Moving Average','EMA']){
-        r=await createOne(chart,nm,{length:len,source:'close',offset:0},ov); if(r.ok)break;
+      for(const nm of ['Moving Average Exponential@tv-basicstudies','Moving Average Exponential','Exponential Moving Average','EMA']){
+        r=await createOne(chart,nm,[len,'close',0],ov); if(r.ok)break;
       }
       out.push({kind:'ema',len,...r}); if(!r.ok)break;
     }
@@ -235,8 +246,8 @@
       'plot_0.color':'#2388ff','plot_0.linewidth':1,'plot_1.color':'#2388ff','plot_1.linewidth':1,
       'plot_2.color':'#2388ff','plot_2.linewidth':1
     };
-    const inputs=[{in_0:20,in_1:2},{length:20,mult:2,source:'close'},{length:20,mult:2}];
-    for(const inp of inputs){for(const nm of ['Bollinger Bands','BB']){b=await createOne(chart,nm,inp,bov);if(b.ok)break;}if(b.ok)break;}
+    const inputs=[[20,2],[20,2,'close'],{in_0:20,in_1:2},{length:20,mult:2,source:'close'},{length:20,mult:2}];
+    for(const inp of inputs){for(const nm of ['Bollinger Bands@tv-basicstudies','Bollinger Bands','BB']){b=await createOne(chart,nm,inp,bov);if(b.ok)break;}if(b.ok)break;}
     return [{kind:'bb',len:20,mult:2,...b}];
   }
   async function compactOscillatorPanes174(chart){
