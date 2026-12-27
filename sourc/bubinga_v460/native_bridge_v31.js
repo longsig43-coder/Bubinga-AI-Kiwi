@@ -1562,22 +1562,52 @@
   }
   async function bstMenuWait778(ms){return new Promise(r=>setTimeout(r,ms));}
   function bstMenuClickIndicator778(){
+    // Do not use nearest arbitrary parent: on Bubinga's compact mobile toolbar
+    // that can resolve to the neighbouring Save/Layout control. Match only a
+    // visible, small control whose own accessible label/text identifies the
+    // indicator button, and explicitly exclude Save/Layout/settings controls.
+    const diagnostics={scanned:0,candidates:[],clicked:null};
     try{
-      const nodes=bstMenuQueryAll778(document,'button,[role="button"],[aria-label],div,span,a')
-        .filter(el=>{
-          if(!bstMenuVisible778(el))return false;
-          const r=el.getBoundingClientRect();
-          const t=bstMenuNorm778([el.innerText,el.textContent,el.getAttribute?.('aria-label'),el.getAttribute?.('title')].filter(Boolean).join(' '));
-          return r.top<Math.min(500,(innerHeight||800)*.55)&&/インジケーター/.test(t)&&t.length<50;
-        }).sort((a,b)=>{
-          const ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect();
-          const score=el=>(el.tagName==='BUTTON'||el.getAttribute?.('role')==='button'?0:1);
-          return score(a)-score(b)||(ra.width*ra.height-rb.width*rb.height);
-        });
-      if(!nodes.length)return false;
-      const el=nodes[0].closest?.('button,[role="button"]')||nodes[0];
-      el.click();return true;
-    }catch(_){return false;}
+      const selector='button,[role="button"],[aria-label],[title],[data-tooltip],[data-name],a,[tabindex]';
+      const nodes=bstMenuQueryAll778(document,selector);
+      const candidates=[];
+      for(const el of nodes){
+        if(!bstMenuVisible778(el))continue;
+        const r=el.getBoundingClientRect();
+        if(r.top>Math.min(520,(innerHeight||800)*.48)||r.bottom<0)continue;
+        const parts=[
+          el.innerText,el.textContent,el.getAttribute?.('aria-label'),
+          el.getAttribute?.('title'),el.getAttribute?.('data-tooltip'),
+          el.getAttribute?.('data-name')
+        ].filter(Boolean).map(bstMenuNorm778);
+        const own=parts.find(t=>/^(?:インジケーター|indicators?|technical indicators?)$/i.test(t));
+        if(!own)continue;
+        if(parts.some(t=>/保存|レイアウト|layout|save|settings|設定/i.test(t)))continue;
+        if(r.width>280||r.height>100||r.width<12||r.height<12)continue;
+        candidates.push({el,label:own,rect:{x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height)},
+          tag:el.tagName,role:el.getAttribute?.('role')||'',aria:el.getAttribute?.('aria-label')||'',title:el.getAttribute?.('title')||''});
+      }
+      diagnostics.scanned=nodes.length;
+      diagnostics.candidates=candidates.slice(0,6).map(({el,...x})=>x);
+      candidates.sort((a,b)=>{
+        const rank=x=>(x.el.tagName==='BUTTON'?0:x.el.getAttribute?.('role')==='button'?1:2);
+        return rank(a)-rank(b)||(a.rect.w*a.rect.h-b.rect.w*b.rect.h);
+      });
+      // Ambiguous identical controls are not clicked. This prevents accidental
+      // activation of unrelated chart toolbar menus.
+      if(candidates.length!==1){
+        try{document.documentElement.setAttribute('data-bst-indicator-button-diag-778',JSON.stringify({...diagnostics,reason:candidates.length?'AMBIGUOUS_INDICATOR_BUTTON':'INDICATOR_BUTTON_NOT_FOUND',at:Date.now()}))}catch(_){}
+        return false;
+      }
+      const chosen=candidates[0];
+      diagnostics.clicked={label:chosen.label,rect:chosen.rect,tag:chosen.tag,role:chosen.role};
+      try{document.documentElement.setAttribute('data-bst-indicator-button-diag-778',JSON.stringify({...diagnostics,reason:'CLICKED_EXACT_INDICATOR_BUTTON',at:Date.now()}))}catch(_){}
+      chosen.el.click();
+      return true;
+    }catch(e){
+      try{document.documentElement.setAttribute('data-bst-indicator-button-diag-778',JSON.stringify({...diagnostics,reason:'INDICATOR_BUTTON_CLICK_ERROR',error:String(e?.message||e).slice(0,120),at:Date.now()}))}catch(_){}
+      return false;
+    }
   }
   async function bstMenuOpen778(){
     let clicked=false;
