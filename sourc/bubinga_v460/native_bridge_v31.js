@@ -1567,7 +1567,7 @@
   }
   function bstMenuClickResult778(root,kind){
     const tests={
-      ma:[/指数移動平均/i,/moving average exponential/i,/exponential moving average/i,/^ema(?:\\s*\\(?\\d+\\)?)?$/i],
+      ma:[/指数移動平均/i,/moving average exponential/i,/exponential moving average/i,/^ema(?:\s*\(?\d+\)?)?$/i],
       bb:[/ボリンジャー.*バンド|ボリンジャー/i,/bollinger bands/i],
       rsi:[/相対力指数/i,/relative strength index/i,/^rsi$/i],
       stoch:[/ストキャスティクス?/i,/stochastic(?: oscillator)?/i,/^stoch$/i]
