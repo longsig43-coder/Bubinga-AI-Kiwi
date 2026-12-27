@@ -1584,17 +1584,23 @@ if(!standalone){
     if(target!==$('#symbol').value)return;
     const state=nativeStudyResults.get(target)||{};
     const action=['ma','bb','rsi','stoch','all'].includes(String(q.action||''))?String(q.action):'';
-    const reason=String(q.result?.reason||'');
-    if(action&&q.result?.ok===true){state[action]=true;if(action==='all'){state.ma=true;state.bb=true;state.rsi=true;state.stoch=true;}}
-    else if(action&&state[action]!==true&&!['NO_CHART_API','TARGET_NOT_FOUND','NO_BRIDGE','NO_CHART_SURFACE'].includes(reason))state[action]=reason||'未確認';
+    const reason=String(q.result?.reason||''),uiMenu=q.result?.method==='BUBINGA_STANDARD_MENU';
+    if(uiMenu&&q.result?.ok===true){
+      const counts=q.result?.counts||{};
+      state.ma=Number(counts.ma)>=2;state.bb=Number(counts.bb)>=1;
+      state.rsi=Number(counts.rsi)>=1;state.stoch=Number(counts.stoch)>=1;
+      state.all=state.ma&&state.bb;
+      state.indicatorPath='BUBINGA_STANDARD_MENU';
+    }else if(action&&q.result?.ok===true){state[action]=true;if(action==='all'){state.ma=true;state.bb=true;state.rsi=true;state.stoch=true;}}
+    else if(action&&state[action]!==true&&!['NO_CHART_API','TARGET_NOT_FOUND','NO_BRIDGE','NO_CHART_SURFACE','INDICATOR_MENU_NOT_IN_FRAME','MENU_FALLBACK_HOST_FRAME_ONLY'].includes(reason))state[action]=reason||'未確認';
     state.frameResults=Array.isArray(state.frameResults)?state.frameResults:[];
-    state.frameResults.push({frame:String(e.data.frame||''),action,ok:q.result?.ok===true,reason,matchHow:String(q.result?.matchHow||''),label:String(q.result?.label||''),at:Date.now()});
+    state.frameResults.push({frame:String(e.data.frame||''),action,ok:q.result?.ok===true,reason,method:String(q.result?.method||''),matchHow:String(q.result?.matchHow||''),label:String(q.result?.label||''),at:Date.now()});
     state.frameResults=state.frameResults.slice(-12);
     // Generic non-chart frames report NO_CHART_API while the actual nested
     // chart frame is still processing. Do not let those replies overwrite the
     // useful result/status from the real chart document.
-    if(q.result?.ok===true||!['NO_CHART_API','TARGET_NOT_FOUND','NO_BRIDGE','NO_CHART_SURFACE'].includes(reason))
-      state.lastResult={action:String(q.action||''),ok:q.result?.ok===true,reason,matchHow:String(q.result?.matchHow||''),at:Date.now(),path:'TRADINGVIEW_NATIVE',frame:String(e.data.frame||'')};
+    if(q.result?.ok===true||!['NO_CHART_API','TARGET_NOT_FOUND','NO_BRIDGE','NO_CHART_SURFACE','INDICATOR_MENU_NOT_IN_FRAME','MENU_FALLBACK_HOST_FRAME_ONLY'].includes(reason))
+      state.lastResult={action:String(q.action||''),ok:q.result?.ok===true,reason,method:String(q.result?.method||''),matchHow:String(q.result?.matchHow||''),at:Date.now(),path:uiMenu?'BUBINGA_STANDARD_MENU':'TRADINGVIEW_NATIVE',frame:String(e.data.frame||'')};
     nativeStudyResults.set(target,state);
     // Re-run the local Lightweight Charts fallback with native group ownership
     // updated. A group already added by TradingView must not be double-drawn.
@@ -1602,9 +1608,11 @@ if(!standalone){
     const status=$('#nativeStudyStatus');
     if(status){
      const all=state.all===true,ma=state.ma===true,bb=state.bb===true,rsi=state.rsi===true,stoch=state.stoch===true;
-     status.textContent='本体チャート指標：'+[['EMA9/20',ma],['BB(20,2)',bb],['RSI14',rsi],['Stoch',stoch]].map(([n,ok])=>n+(ok?' ✓':' …')).join(' / ')+(all?'（追加確認済）':'');
-     const action=q.action==='all'?'EMA・BB・RSI・Stoch':q.action==='ma'?'EMA9/20':q.action==='bb'?'BB(20,2)':q.action==='rsi'?'RSI14':'Stoch',result=q.result||{};
-     notifyUnifiedChartStatus({target,channel:'indicator',ok:result.ok===true,reason:result.reason||'',status:result.ok===true?target+'：'+action+'をTradingView本体チャートへ追加しました。':target+'：'+action+'追加失敗（'+String(result.reason||'原因不明')+'）'+(result.detail?' / '+result.detail:''),details:{nativeStudiesPresent:{ma:state.ma===true,bb:state.bb===true,rsi:state.rsi===true,stoch:state.stoch===true},indicatorEngine:'TRADINGVIEW_NATIVE_FIRST_BUBINGA_OHLC_FALLBACK'}});
+     const indicatorSummary=[['EMA9/20',ma],['BB(20,2)',bb],['RSI14',rsi],['Stoch',stoch]].map(([n,ok])=>n+(ok?' ✓':' …')).join(' / ');
+     status.textContent=uiMenu?'Bubinga標準メニュー：'+indicatorSummary+'（メニュー選択済み・描画確認待ち）':'本体チャート指標：'+indicatorSummary+(all?'（追加確認済）':'');
+     const actionLabel=q.action==='all'?'EMA・BB・RSI・Stoch':q.action==='ma'?'EMA9/20':q.action==='bb'?'BB(20,2)':q.action==='rsi'?'RSI14':'Stoch',result=q.result||{};
+     const successText=uiMenu?target+'：Bubinga標準インジケーターのメニュー項目を選択しました。実際の描画を確認してください。':target+'：'+actionLabel+'をチャートAPIから追加しました。';
+     notifyUnifiedChartStatus({target,channel:'indicator',ok:result.ok===true,reason:result.reason||'',status:result.ok===true?successText:target+'：'+actionLabel+'追加失敗（'+String(result.reason||'原因不明')+'）'+(result.detail?' / '+result.detail:''),details:{nativeStudiesPresent:{ma:state.ma===true,bb:state.bb===true,rsi:state.rsi===true,stoch:state.stoch===true},indicatorEngine:uiMenu?'BUBINGA_STANDARD_MENU':'TRADINGVIEW_NATIVE_FIRST_BUBINGA_OHLC_FALLBACK',menuResults:uiMenu?q.result?.results||[]:undefined}});
     }
     return;
    }if(e.data.kind==='LINES_STATUS'){
