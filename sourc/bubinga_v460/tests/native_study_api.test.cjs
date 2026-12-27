@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const bridge = fs.readFileSync(require.resolve('../native_bridge_v31.js'), 'utf8');
 const panel = fs.readFileSync(require.resolve('../signal_monitor_panel.js'), 'utf8');
+const aiPanel = fs.readFileSync(require.resolve('../ai_panel.js'), 'utf8');
 
 assert.match(bridge, /chart\.createStudy\(name,false,false,candidate,overrides\|\|\{\}\)/,
   'native studies must be created through the chart study API');
@@ -25,7 +26,7 @@ assert.match(bridge, /BUBINGA_STANDARD_MENU/,
   'menu fallback results must be tagged as standard Bubinga indicators');
 assert.match(bridge, /スクリプト名/,
   'fallback must bind to Bubinga indicator search UI');
-assert.match(panel, /Bubinga標準メニュー：/,
-  'panel must distinguish menu-selected studies from API-added studies');
+assert.match(aiPanel, /Bubinga標準メニュー：/,
+  'AI panel must distinguish menu-selected studies from API-added studies');
 
 console.log('native_study_api: all tests passed');
