@@ -1608,7 +1608,7 @@ if(!standalone){
     const status=$('#nativeStudyStatus');
     if(status){
      const all=state.all===true,ma=state.ma===true,bb=state.bb===true,rsi=state.rsi===true,stoch=state.stoch===true;
-     const indicatorSummary=[['EMA9/20',ma],['BB(20,2)',bb],['RSI14',rsi],['Stoch',stoch]].map(([n,ok])=>n+(ok?' ✓':' …')).join(' / ');
+     const indicatorSummary=[[uiMenu?'EMA（2本）':'EMA9/20',ma],['BB(20,2)',bb],['RSI14',rsi],['Stoch',stoch]].map(([n,ok])=>n+(ok?' ✓':' …')).join(' / ');
      status.textContent=uiMenu?'Bubinga標準メニュー：'+indicatorSummary+'（メニュー選択済み・描画確認待ち）':'本体チャート指標：'+indicatorSummary+(all?'（追加確認済）':'');
      const actionLabel=q.action==='all'?'EMA・BB・RSI・Stoch':q.action==='ma'?'EMA9/20':q.action==='bb'?'BB(20,2)':q.action==='rsi'?'RSI14':'Stoch',result=q.result||{};
      const successText=uiMenu?target+'：Bubinga標準インジケーターのメニュー項目を選択しました。実際の描画を確認してください。':target+'：'+actionLabel+'をチャートAPIから追加しました。';
