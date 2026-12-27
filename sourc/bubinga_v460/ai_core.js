@@ -114,6 +114,8 @@ function features(b,stepMs=STEP){
   for(let j=Math.max(1,i-19);j<=i;j++)if(Math.abs(b[j].c-b[j-1].c)>Math.max(atr*.025,Math.abs(c)*1e-10))movingCloses++;
   const volQuality={ok:atr>0&&relativeAtr>=.22&&movingCloses>=3,relativeAtr,movingCloses,typicalAtr};
   const bbWidth=4*sd/Math.max(ma20,1e-9);
+  // Video strategy: 1σ levels define trend pullbacks; 2σ remains for legacy reversals.
+  const bb1Upper=ma20+sd,bb1Lower=ma20-sd;
   const priorWidths=out.slice(Math.max(49,i-60),i).filter(x=>x&&Number.isFinite(x.bbWidth)).map(x=>x.bbWidth);
   const bbwRank=priorWidths.length?100*priorWidths.filter(x=>x<=bbWidth).length/priorWidths.length:NaN;
   const squeezeRecent=out.slice(Math.max(49,i-8),i).some(x=>x&&Number.isFinite(x.bbwRank)&&x.bbwRank<=20);
@@ -126,7 +128,7 @@ function features(b,stepMs=STEP){
   const vals=[(c-ma20)/a,(ma20-ma50)/a,(rsi-50)/25,(macd-e9)/a,(c-b[i-5].c)/(a*5),(b[i].c-b[i].o)/a,(b[i].h-b[i].l)/a,sd/a,
     (Number.isFinite(adx)?adx-25:0)/20,(k-50)/25,ichimoku.cloudState==='ABOVE'?1:ichimoku.cloudState==='BELOW'?-1:0,clamp(volRatio*1000,0,5)];
   out.push({rciDmi:reversal.tradeDir[i],rci8:reversal.rci[i],plusDI:reversal.plusDI[i],minusDI:reversal.minusDI[i],adx,
-   ma20,ma50,upper:ma20+2*sd,lower:ma20-2*sd,rsi,macd,macdSignal:e9,atr,stochK:k,stochD:d,ichimoku,volRatio,volQuality,bbWidth,bbwRank,squeezeRecent,squeezeBreakout,
+   ma20,ma50,upper:ma20+2*sd,lower:ma20-2*sd,bb1Upper,bb1Lower,rsi,macd,macdSignal:e9,atr,stochK:k,stochD:d,ichimoku,volRatio,volQuality,bbWidth,bbwRank,squeezeRecent,squeezeBreakout,
    ema9:ema9x,ema21,ema50,emaRibbonDir,atr10:tc.atr10[i],supertrend,supertrendDir,adx14,plusDI14,minusDI14,chop14,trendScore,trendZone,rsiRegimeVote,
    vector:vals.map(x=>clamp(x,-8,8))});
  }
@@ -269,15 +271,30 @@ function bounceVotes(b,f,i){
  // Two consecutive closes outside a band signal a possible breakout/walk, not a bounce.
  const lowerWalk=bar.c<z.lower|| (last.c<prev.lower&&b[i-2]?.c<f[i-2]?.lower);
  const upperWalk=bar.c>z.upper|| (last.c>prev.upper&&b[i-2]?.c>f[i-2]?.upper);
+ // Video-derived continuation setup: choose trend first, then wait for a
+ // confirmed rejection at the inner (1σ) Bollinger band. No intrabar signals.
+ const emaUp=z.ema9>z.ema21&&z.ema21>=prev.ema21;
+ const emaDown=z.ema9<z.ema21&&z.ema21<=prev.ema21;
+ const trendUp=z.ma20>z.ma50+.12*atr && z.ma20>prev.ma20 && emaUp &&
+  Number.isFinite(z.adx14)&&z.adx14>=18&&Number.isFinite(z.chop14)&&z.chop14<60;
+ const trendDown=z.ma20<z.ma50-.12*atr && z.ma20<prev.ma20 && emaDown &&
+  Number.isFinite(z.adx14)&&z.adx14>=18&&Number.isFinite(z.chop14)&&z.chop14<60;
+ const oneSigmaUp=Number.isFinite(z.bb1Lower)&&bar.l<=z.bb1Lower+.16*atr&&
+  bar.l>=z.bb1Lower-.55*atr&&bar.c>z.bb1Lower&&bullish&&bar.c>last.c&&
+  z.rsi>=prev.rsi&&z.rsi>=42&&z.rsi<=68;
+ const oneSigmaDown=Number.isFinite(z.bb1Upper)&&bar.h>=z.bb1Upper-.16*atr&&
+  bar.h<=z.bb1Upper+.55*atr&&bar.c<z.bb1Upper&&bearish&&bar.c<last.c&&
+  z.rsi<=prev.rsi&&z.rsi>=32&&z.rsi<=58;
  let bb='WAIT';
- if(lowerTouch&&!lowerWalk&&bar.c>=z.lower&&bullish&&
+ if(trendUp&&oneSigmaUp)bb='HIGH';
+ else if(trendDown&&oneSigmaDown)bb='LOW';
+ // Preserve legacy 2σ reversal only when no confirmed opposing trend exists.
+ if(bb==='WAIT'&&!trendDown&&lowerTouch&&!lowerWalk&&bar.c>=z.lower&&bullish&&
     (bottom>=.23 || (last.l<=prev.lower+.12*prev.atr&&bar.c>last.c))&&
     z.rsi>=prev.rsi&&z.rsi<=58)bb='HIGH';
- else if(upperTouch&&!upperWalk&&bar.c<=z.upper&&bearish&&
+ else if(bb==='WAIT'&&!trendUp&&upperTouch&&!upperWalk&&bar.c<=z.upper&&bearish&&
     (top>=.23 || (last.h>=prev.upper-.12*prev.atr&&bar.c<last.c))&&
     z.rsi<=prev.rsi&&z.rsi>=42)bb='LOW';
- const trendUp=z.ma20>z.ma50+.12*atr && z.ma20>=prev.ma20-.04*atr;
- const trendDown=z.ma20<z.ma50-.12*atr && z.ma20<=prev.ma20+.04*atr;
  // MA20 (BB middle line) and MA50 act as dynamic pullback levels.
  // Reject price that has actually closed through the tested support/resistance.
  const maLevels=[['ma20','ma20'],['ma50','ma50']];
