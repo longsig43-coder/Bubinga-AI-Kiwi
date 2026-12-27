@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const bridge = fs.readFileSync(require.resolve('../native_bridge_v31.js'), 'utf8');
 const panel = fs.readFileSync(require.resolve('../signal_monitor_panel.js'), 'utf8');
 const aiPanel = fs.readFileSync(require.resolve('../ai_panel.js'), 'utf8');
+const frameAgent = fs.readFileSync(require.resolve('../tv_frame_agent.js'), 'utf8');
 
 assert.match(bridge, /chart\.createStudy\(name,false,false,candidate,overrides\|\|\{\}\)/,
   'native studies must be created through the chart study API');
@@ -42,6 +43,14 @@ assert.doesNotMatch(bridge, /if\(!removingEarly&&window\.top===window\)\{/,
   'menu fallback must not be restricted to the top document when the chart is inside an iframe');
 assert.match(aiPanel, /Bubinga標準メニュー追加失敗：/,
   'AI panel must show a failed standard menu attempt');
+assert.match(frameAgent, /const cmd=String\(m\.cmd\|\|''\),chartOwner=hasVisibleLightweightRoot532\(\)/,
+  'chart-frame commands must detect the actual visible Lightweight Charts owner');
+assert.match(frameAgent, /if\(cmd==='STUDY'\)\{if\(chartOwner\)enqueueStudy/,
+  'study injection must run only in the frame owning the actual chart');
+assert.match(frameAgent, /if\(cmd==='LINES'\)\{if\(chartOwner\)/,
+  'chart lines must not be attempted in unrelated nested frames');
+assert.match(frameAgent, /if\(cmd==='SIGNAL'\)\{if\(chartOwner\)/,
+  'signal drawing must not be attempted in unrelated nested frames');
 assert.match(panel, /const ind=tv\|\|lw;/,
   'native indicator failure must not be hidden by the lightweight fallback status');
 assert.match(aiPanel, /Bubinga標準メニュー選択済み：/,
