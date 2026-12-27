@@ -419,12 +419,12 @@
     }catch(_){return 0;}
   }
 
-  async function ensureGroup278(chart,group,existing){
+  async function ensureGroup278(chart,group,existing,studyHost=null){
     const need=group==='ma'?2:group==='bb'?1:group==='rsi'?1:1;
     const current=Array.isArray(existing[group])?existing[group].slice(0,need):[];
     if(current.length>=need){await ensureGroupVisible278(chart,current);return current;}
     await removeKinds(chart,group);
-    let made=group==='ma'?await createMA(chart):group==='bb'?await createBB(chart):group==='rsi'?await createRSI(chart):await createStoch(chart);
+    let made=group==='ma'?await createMA(chart):group==='bb'?await createBB(chart,studyHost):group==='rsi'?await createRSI(chart):await createStoch(chart);
     await new Promise(r=>setTimeout(r,350));
     let verify=await existingKinds278(chart);
     let got=Array.isArray(verify[group])?verify[group].slice(0,need):[];
@@ -434,14 +434,14 @@
     }
     if(got.length<need){
       await removeKinds(chart,group);
-      made=group==='ma'?await createMA(chart):group==='bb'?await createBB(chart):group==='rsi'?await createRSI(chart):await createStoch(chart);
+      made=group==='ma'?await createMA(chart):group==='bb'?await createBB(chart,studyHost):group==='rsi'?await createRSI(chart):await createStoch(chart);
       await new Promise(r=>setTimeout(r,400));
       verify=await existingKinds278(chart); got=Array.isArray(verify[group])?verify[group].slice(0,need):[];
     }
     if(got.length)await ensureGroupVisible278(chart,got);
     return got.length?got:made;
   }
-  async function preset(chart,action='all'){
+  async function preset(chart,action='all',studyHost=null){
     const raw=String(action||'all').toLowerCase();
     const force=raw.startsWith('force-');
     action=force?raw.slice(6):raw;
@@ -452,14 +452,14 @@
       for(const g of groups){
         await removeKinds(chart,g);
         if(g==='ma')out.push(...await createMA(chart));
-        else if(g==='bb')out.push(...await createBB(chart));
+        else if(g==='bb')out.push(...await createBB(chart,studyHost));
         else if(g==='rsi')out.push(...await createRSI(chart));
         else out.push(...await createStoch(chart));
       }
     }else{
       await dedupeStudies409(chart);
       const existing=await existingKinds278(chart);
-      for(const g of groups)out.push(...await ensureGroup278(chart,g,existing));
+      for(const g of groups)out.push(...await ensureGroup278(chart,g,existing,studyHost));
     }
     if(action==='rsi'||action==='stoch'||action==='all'){try{await new Promise(q=>setTimeout(q,80));await compactOscillatorPanes174(chart)}catch(_){ }}
     return out;
@@ -470,43 +470,49 @@
   // attached.  Poll the returned Study API / study list / pane count so RSI and
   // Stoch are applied strictly one after another.
   async function verifyCreated203(chart,action,result,beforePaneCount,timeout=4800){
-    if(action!=='rsi'&&action!=='stoch')return {ok:true,how:'not-osc'};
     const ids=(Array.isArray(result)?result:[]).filter(x=>x&&x.ok&&x.id!=null).map(x=>x.id);
-    const re=action==='rsi'?/Relative Strength Index|\bRSI\b|相対力指数/i:/Stochastic|ストキャス|\bStoch\b/i;
+    const expected=action==='ma'?{ma:2}:action==='bb'?{bb:1}:action==='rsi'?{rsi:1}:action==='stoch'?{stoch:1}:{ma:2,bb:1,rsi:1,stoch:1};
+    const total=Object.values(expected).reduce((a,b)=>a+b,0);
     const until=Date.now()+Math.max(1200,timeout|0);
-    let inspectable=false;
+    let inspectable=false,lastCounts=null;
     while(Date.now()<until){
       try{
-        if(typeof chart.getStudyById==='function'){
+        if(typeof chart.getStudyById==='function'&&ids.length>=total){
           inspectable=true;
-          for(const id of ids){try{if(chart.getStudyById(id))return {ok:true,how:'study-id'}}catch(_){}}
+          let found=0;
+          for(const id of ids){try{if(chart.getStudyById(id))found++;}catch(_){}}
+          if(found>=total)return {ok:true,how:'study-id',found,total};
         }
       }catch(_){}
       try{
         if(typeof chart.getAllStudies==='function'){
           inspectable=true;
           const all=await Promise.resolve(chart.getAllStudies()||[]);
-          for(const st of (Array.isArray(all)?all:[])){
-            const txt=String(st?.name||st?.title||st?.description||'');
-            if(re.test(txt))return {ok:true,how:'study-list'};
+          if(Array.isArray(all)){
+            const kinds=await existingKinds278(chart);
+            lastCounts=Object.fromEntries(Object.entries(expected).map(([k,n])=>[k,Number(kinds[k]?.length||0)]));
+            if(Object.entries(expected).every(([k,n])=>lastCounts[k]>=n))
+              return {ok:true,how:'study-list',counts:lastCounts};
           }
         }
       }catch(_){}
-      try{
-        if(typeof chart.getPanes==='function'){
-          inspectable=true;
-          const panes=await Promise.resolve(chart.getPanes()||[]);
-          if(Array.isArray(panes)&&Number.isFinite(beforePaneCount)&&panes.length>beforePaneCount)return {ok:true,how:'pane'};
-        }
-      }catch(_){}
+      if(action==='rsi'||action==='stoch'||action==='all'){
+        try{
+          if(typeof chart.getPanes==='function'){
+            inspectable=true;
+            const panes=await Promise.resolve(chart.getPanes()||[]);
+            if(Array.isArray(panes)&&Number.isFinite(beforePaneCount)&&panes.length>beforePaneCount&&action!=='all')
+              return {ok:true,how:'pane'};
+          }
+        }catch(_){}
+      }
       await new Promise(q=>setTimeout(q,240));
     }
-    // On older chart facades there is no readable verification API.  In that
-    // case the returned entity id is the strongest available acknowledgement.
-    if(!inspectable&&ids.length)return {ok:true,how:'entity-id'};
-    return {ok:false,how:'VERIFY_TIMEOUT'};
+    // If the chart exposes no read-back methods, a non-null native study ID
+    // returned for every requested study is the strongest available proof.
+    if(!inspectable&&ids.length>=total)return {ok:true,how:'entity-id',count:ids.length,total};
+    return {ok:false,how:'VERIFY_TIMEOUT',ids:ids.length,total,counts:lastCounts};
   }
-
   // v2.10.214: remember the exact TradingView chart facade that successfully
   // created the visible native indicators. BUY/SELL signals are now rendered by
   // TradingView itself so pan, zoom and pane resize are handled by the chart.
@@ -1573,7 +1579,7 @@
           if((action==='rsi'||action==='stoch')&&typeof f.c.getPanes==='function'){
             try{const pp=await Promise.resolve(f.c.getPanes()||[]);beforePaneCount=Array.isArray(pp)?pp.length:NaN}catch(_){}
           }
-          const result=await preset(f.c,rawAction);
+          const result=await preset(f.c,rawAction,f.owner||null);
           const expected=action==='ma'?2:action==='bb'?1:action==='rsi'?1:action==='stoch'?1:5;
           const created=result.length===expected&&result.every(x=>x.ok);
           if(!created){failures.push(String(f.symbol||f.label)+':CREATE');continue;}
