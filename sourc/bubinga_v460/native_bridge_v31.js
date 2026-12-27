@@ -1662,7 +1662,7 @@
       const targetEarly=String(document.documentElement.getAttribute('data-bst-native-target-664')||'').trim();
       let charts=await bst601StudyCandidates();
       if(!charts.length){
-        if(!removingEarly&&window.top===window){
+        if(!removingEarly){
           const uiResult=await bstNativeMenuAdd778(targetEarly,normalizedActionEarly);
           send({...uiResult,ok:uiResult.ok,reason:uiResult.reason||'NO_CHART_API'});
         }else send({ok:false,reason:'NO_CHART_API',target:targetEarly});
@@ -1691,7 +1691,7 @@
           if(verified&&charts.length===1){matched=charts.slice(0,1);matchHow='HOST_ACTIVE_TAB_SINGLE_CHART';}
         }
         if(!matched.length){
-          if(window.top===window&&!removing){
+          if(!removing){
             const uiResult=await bstNativeMenuAdd778(target,action);
             send({...uiResult,ok:uiResult.ok,target,matchHow,apiReason:'TARGET_NOT_FOUND'});
           }else send({ok:false,reason:'TARGET_NOT_FOUND',target,matchHow,symbols:charts.map(f=>String(f.symbol||f.localName||'')).filter(Boolean).slice(0,8)});
@@ -1751,7 +1751,7 @@
         }catch(e){failures.push(String(f.symbol||f.label)+':'+String(e&&e.message||e).slice(0,80));}
       }
       if(success.length){send({ok:true,label:success[0].label,result:success[0].result,verified:success[0].verified,fast:true,multi:!target,chartsApplied:success.length,target,symbols:[...doneSymbols],success:success.map(x=>({label:x.label,symbol:x.symbol,verified:x.verified})),failures:failures.slice(-8)});return;}
-      if(window.top===window&&!removing){
+      if(!removing){
         const uiResult=await bstNativeMenuAdd778(target,action);
         if(uiResult.ok){send({...uiResult,apiReason:'CREATE_OR_VERIFY_FAILED',failures:failures.slice(-8)});return;}
         send({ok:false,reason:uiResult.reason||'CREATE_OR_VERIFY_FAILED',target,charts:charts.length,failures:failures.slice(-8),uiFallback:uiResult});
