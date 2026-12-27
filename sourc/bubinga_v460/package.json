@@ -1,9 +1,9 @@
 {
   "name": "bubinga-ai-kiwi",
-  "version": "4.7.2",
+  "version": "4.7.3",
   "private": true,
   "description": "Bubinga Kiwi extension timeframe core tests",
   "scripts": {
-    "test": "node tests/timeframe_core.test.cjs && node tests/ai_interval.test.cjs && node tests/signal_monitor_interval.test.cjs && node --check ai_core.js && node --check signal_monitor_core.js && node --check bubinga_feed.js && node --check native_bridge_v31.js && node --check ai_panel.js"
+    "test": "node tests/native_study_api.test.cjs && node tests/timeframe_core.test.cjs && node tests/ai_interval.test.cjs && node tests/signal_monitor_interval.test.cjs && node --check ai_core.js && node --check signal_monitor_core.js && node --check bubinga_feed.js && node --check native_bridge_v31.js && node --check ai_panel.js"
   }
 }
