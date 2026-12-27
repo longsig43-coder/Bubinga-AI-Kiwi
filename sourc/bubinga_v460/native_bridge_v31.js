@@ -1541,7 +1541,7 @@
         while(node&&depth++<12){
           const txt=bstMenuNorm778(node.innerText||node.textContent||'');
           const r=node.getBoundingClientRect?.();
-          if(r&&r.width>=100&&r.height>=80&&r.width*r.height>=12000){
+          if(r&&r.width>=120&&r.height>=160&&r.width*r.height>=30000){
             const hasSearchText=/スクリプト名|indicator name|script name/i.test(txt);
             const hasHeader=/インジケーター|indicators?/i.test(txt);
             // "スクリプト名" is commonly an input placeholder, not innerText.
@@ -1613,7 +1613,7 @@
       stoch:[/ストキャスティクス?/i,/stochastic(?: oscillator)?/i,/^stoch$/i]
     }[kind]||[];
     try{
-      const nodes=[...root.querySelectorAll('button,[role="option"],[role="menuitem"],li,div,span,p,strong,b')].filter(el=>{
+      const nodes=bstMenuQueryAll778(root,'button,[role="option"],[role="menuitem"],li,div,span,p,strong,b').filter(el=>{
         if(!bstMenuVisible778(el))return false;
         const t=bstMenuNorm778(el.innerText||el.textContent||'');
         return t.length>1&&t.length<115&&tests.some(re=>re.test(t));
