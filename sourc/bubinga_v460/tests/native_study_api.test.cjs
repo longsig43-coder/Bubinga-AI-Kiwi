@@ -28,6 +28,10 @@ assert.match(bridge, /スクリプト名/,
   'fallback must bind to Bubinga indicator search UI');
 assert.match(bridge, /MENU_HOST_TARGET_UNVERIFIED/,
   'menu fallback must refuse an unverified or ambiguous chart target');
+assert.match(bridge, /if\(!removingEarly\)\{/,
+  'chart-owning iframe must be allowed to operate the Bubinga indicator menu');
+assert.doesNotMatch(bridge, /if\(!removingEarly&&window\.top===window\)\{/,
+  'menu fallback must not be restricted to the top document when the chart is inside an iframe');
 assert.match(aiPanel, /Bubinga標準メニュー：/,
   'AI panel must distinguish menu-selected studies from API-added studies');
 
