@@ -379,7 +379,7 @@
           <div id="lastTen" class="lastTen"><span class="muted">記録を待っています</span></div>
           <label class="nativeChartToggle"><input id="nativeChartDrawToggle" type="checkbox" checked> 本体チャート表示：BUY/SELL矢印のみ</label>
           <label class="nativeChartToggle"><input id="nativeStudyDrawToggle" type="checkbox" checked> 本体チャートに方向線を表示（EMA9/20・SuperTrend）</label>
-          <div class="controls" style="margin-top:4px"><button type="button" id="syncNativeNow" class="quietBtn" style="min-height:30px;font-size:11px">方向線・矢印を再同期</button></div>
+          <div class="controls" style="margin-top:4px"><button type="button" id="syncNativeNow" class="quietBtn" style="min-height:30px;font-size:11px">標準EMA・BB／矢印を再同期</button></div>
           <div id="nativeChartStatus" class="nativeChartStatus">1分足・同一通貨・価格照合後に本体チャートへ直接描画します。</div>
         </div>
         <div id="current" class="current HOLD" role="status" aria-live="polite"></div><div id="modeLine" class="modeLine"></div>
@@ -698,7 +698,27 @@
     if(ind){
       const d=ind.details||{};
       let label;
-      if(ind.ok===true){
+      if(d.indicatorEngine==='BUBINGA_STANDARD_MENU'){
+        const trace=Array.isArray(d.menuTrace)?d.menuTrace:[];
+        const failed=trace.find(x=>x.ok!==true);
+        if(ind.ok===true){
+          const n=d.nativeStudiesPresent||{};
+          label='Bubinga標準メニュー選択済み（描画確認待ち）：'+
+            (n.ma?'EMA2本':'EMA未確認')+' / '+(n.bb?'BB':'BB未確認');
+        }else{
+          const reason=String(ind.reason||'MENU_SELECTION_INCOMPLETE');
+          const friendly={
+            INDICATOR_SEARCH_FIELD_NOT_FOUND:'検索欄（スクリプト名）を検出できません',
+            INDICATOR_MENU_NOT_IN_FRAME:'この画面フレームに標準メニューがありません',
+            INDICATOR_MENU_OR_SEARCH_NOT_FOUND:'標準メニューを開けません',
+            SEARCH_INPUT_REJECTED:'標準メニューの検索欄へ入力できません',
+            MENU_HOST_TARGET_UNVERIFIED:'対象チャートを一意に特定できません',
+            MENU_SELECTION_INCOMPLETE:'標準インジケーターの項目選択が完了しませんでした'
+          };
+          label='Bubinga標準メニュー追加失敗：'+(friendly[reason]||reason);
+          if(failed?.query)label+='（検索語 '+String(failed.query).slice(0,28)+'）';
+        }
+      }else if(ind.ok===true){
         const count=Number(d.indicatorLines||0), native=d.nativeStudiesPresent||{};
         label=native.ma&&native.bb?'TradingView指標 EMA9/20・BB 表示':native.ma?'TradingView EMA9/20 表示'+(count?' / 補助線 '+count+'本':''):native.bb?'TradingView BB 表示'+(count?' / 補助線 '+count+'本':''):'指標 EMA9/20・BB 表示'+(count?'（'+count+'線）':'');
       }else label='指標描画：'+String(ind.reason||'結果確認待ち');
