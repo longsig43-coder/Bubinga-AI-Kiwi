@@ -1770,7 +1770,7 @@
         }
         if(!matched.length){
           if(!removing){
-            const uiResult=await bstNativeMenuAdd778(target,action);
+            const uiResult={ok:false,reason:'NATIVE_API_UNAVAILABLE_MENU_SUPPRESSED'};
             send({...uiResult,ok:uiResult.ok,target,matchHow,apiReason:'TARGET_NOT_FOUND'});
           }else send({ok:false,reason:'TARGET_NOT_FOUND',target,matchHow,symbols:charts.map(f=>String(f.symbol||f.localName||'')).filter(Boolean).slice(0,8)});
           return;
@@ -1830,7 +1830,7 @@
       }
       if(success.length){send({ok:true,label:success[0].label,result:success[0].result,verified:success[0].verified,fast:true,multi:!target,chartsApplied:success.length,target,symbols:[...doneSymbols],success:success.map(x=>({label:x.label,symbol:x.symbol,verified:x.verified})),failures:failures.slice(-8)});return;}
       if(!removing){
-        const uiResult=await bstNativeMenuAdd778(target,action);
+        const uiResult={ok:false,reason:'NATIVE_API_UNAVAILABLE_MENU_SUPPRESSED'};
         if(uiResult.ok){send({...uiResult,apiReason:'CREATE_OR_VERIFY_FAILED',failures:failures.slice(-8)});return;}
         send({ok:false,reason:uiResult.reason||'CREATE_OR_VERIFY_FAILED',target,charts:charts.length,failures:failures.slice(-8),uiFallback:uiResult});
       }else send({ok:false,reason:'CREATE_OR_VERIFY_FAILED',target,charts:charts.length,failures:failures.slice(-8),labels:charts.slice(0,8).map(x=>String(x.symbol||x.label))});
