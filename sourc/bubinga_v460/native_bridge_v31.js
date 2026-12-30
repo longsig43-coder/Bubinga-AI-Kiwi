@@ -3275,11 +3275,11 @@
   }
   function bstLwCleanupOrphanOverlays540(){
     try{
-      for(const svg of document.querySelectorAll('svg[data-bst539-pixel-indicators],svg[data-bst528-raster-overlay],svg[data-bst488-calibrated-overlay]')){
+      for(const svg of document.querySelectorAll('svg[data-bst539-pixel-indicators],svg[data-bst528-raster-overlay],svg[data-bst488-calibrated-overlay],svg[data-bst489-candle-overlay]')){
         const owner=svg.__bstLwOwner540;
         // Only the current calibrated renderer may survive reinjection. Old
         // pixel-only or untracked overlays are removed rather than left offset.
-        if(!svg.hasAttribute('data-bst488-calibrated-overlay')||(owner&&!owner.isConnected))svg.remove();
+        if((!svg.hasAttribute('data-bst488-calibrated-overlay')&&!svg.hasAttribute('data-bst489-candle-overlay'))||(owner&&!owner.isConnected))svg.remove();
       }
     }catch(_){}
   }
@@ -3450,6 +3450,123 @@
     };
     return chunks.map(makeChunk).join(' ');
   }
+  // v4.8.9 fallback: calculate EMA/BB directly in the visible candle
+  // body's pixel coordinate system when OHLC-to-price-axis calibration is not
+  // available. On Bubinga's normal linear price axis, affine transforms
+  // commute with EMA and Bollinger calculations, so the paths stay attached
+  // to the actual candle centers without guessing a second chart scale.
+  function bstLwRasterDrawBodyAligned540(req,root,candidate,items,interval,sourceInterval,fitFailure){
+    try{
+      const canvas=candidate?.canvas,groups=candidate?.groups||[];
+      if(!canvas||!canvas.isConnected||groups.length<24)return {ok:false,reason:'VISIBLE_BODY_GROUPS_INSUFFICIENT',candles:groups.length,fitFailure};
+      const bodies=groups.map(g=>{
+        if(g?.bodyMode!=='BODY'||!Number.isFinite(g.cx)||!Number.isFinite(g.bodyY0)||!Number.isFinite(g.bodyY1))return null;
+        const closeY=g.bodyDir==='HIGH'?g.bodyY0:g.bodyY1;
+        if(!Number.isFinite(closeY)||closeY<0||closeY>=canvas.height)return null;
+        return {x:g.cx,y:closeY,range:Math.max(1,g.y1-g.y0),bodyStrength:Number(g.bodyStrength)||0};
+      });
+      const valid=bodies.filter(Boolean),ratio=valid.length/Math.max(1,groups.length);
+      if(valid.length<24||ratio<.52)return {ok:false,reason:'VISIBLE_CANDLE_BODY_CONFIDENCE_LOW',candles:groups.length,bodyCandles:valid.length,bodyRatio:Number(ratio.toFixed(3)),fitFailure};
+      const rect=canvas.getBoundingClientRect();if(rect.width<120||rect.height<120)return {ok:false,reason:'CANDLE_CANVAS_RECT_INVALID'};
+      const cssX=x=>x*rect.width/canvas.width,cssY=y=>y*rect.height/canvas.height;
+      const xs=valid.slice(1).map((q,i)=>q.x-valid[i].x).filter(x=>x>=3&&x<canvas.width*.25).sort((a,b)=>a-b);
+      const spacing=xs.length?xs[Math.floor(xs.length/2)]:canvas.width/Math.max(24,valid.length);
+      const maxGap=spacing*2.4*rect.width/canvas.width;
+      const closePoints=valid.map(q=>({x:cssX(q.x),y:cssY(q.y)}));
+      const ema=(period)=>{
+        const alpha=2/(period+1),out=[];let value=null;
+        for(let i=0;i<closePoints.length;i++){
+          const p=closePoints[i];value=value==null?p.y:alpha*p.y+(1-alpha)*value;
+          if(i>=period-1)out.push({x:p.x,y:value});
+        }
+        return out;
+      };
+      const ema9=ema(9),ema20=ema(20),upper=[],middle=[],lower=[];
+      for(let i=19;i<closePoints.length;i++){
+        const w=closePoints.slice(i-19,i+1),mean=w.reduce((a,p)=>a+p.y,0)/20;
+        const variance=w.reduce((a,p)=>a+(p.y-mean)**2,0)/20,sd=Math.sqrt(Math.max(0,variance)),p=closePoints[i];
+        middle.push({x:p.x,y:mean});upper.push({x:p.x,y:mean-2*sd});lower.push({x:p.x,y:mean+2*sd});
+      }
+      const definitions=[
+        ['EMA9',ema9,'#FFD84D',2.8,''],
+        ['EMA20',ema20,'#24D8D0',2.6,''],
+        ['BB上限',upper,'#AFA0FF',1.5,''],
+        ['BB中央',middle,'#E3DCFF',1.25,'6 4'],
+        ['BB下限',lower,'#AFA0FF',1.5,'']
+      ];
+      const parent=document.body||document.documentElement;if(!parent)return {ok:false,reason:'FRAME_BODY_NOT_READY'};
+      const signature=[String(req?.target||''),canvas.width,canvas.height,Math.round(rect.left),Math.round(rect.top),
+        valid.length,valid.slice(-5).map(q=>q.x.toFixed(1)+':'+q.y.toFixed(1)).join('|'),req?.indicatorsEnabled].join('~');
+      const cached=bstLwRasterRenderCache.get(root);
+      if(cached&&cached.signature===signature&&cached.svg?.isConnected)return {...cached.result,cached:true};
+      let svg=bstLwRasterSvgByRoot.get(root);
+      if(!svg||!svg.isConnected){svg=bstLwRasterSvgEl('svg',{},parent);bstLwRasterSvgByRoot.set(root,svg);}
+      svg.replaceChildren();svg.setAttribute('data-bst489-candle-overlay','1');
+      svg.removeAttribute('data-bst488-calibrated-overlay');svg.__bstLwOwner540=root;
+      svg.setAttribute('viewBox',`0 0 ${rect.width} ${rect.height}`);svg.setAttribute('preserveAspectRatio','none');
+      Object.assign(svg.style,{position:'fixed',left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px',
+        overflow:'hidden',pointerEvents:'none',zIndex:'2147483000',display:'block',visibility:'visible'});
+      let indicatorLines=0,indicatorPoints=0;const paths={};
+      if(req?.indicatorsEnabled!==false){
+        for(const [name,points,color,width,dash] of definitions){
+          const d=bstLwSmoothPath539(points,maxGap);
+          if(!d)continue;
+          paths[name]=points;bstLwRasterSvgEl('path',{d,fill:'none',stroke:'#061522','stroke-width':width+1.35,
+            'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':dash,'vector-effect':'non-scaling-stroke',opacity:.78},svg);
+          bstLwRasterSvgEl('path',{d,fill:'none',stroke:color,'stroke-width':width,'stroke-linecap':'round',
+            'stroke-linejoin':'round','stroke-dasharray':dash,'vector-effect':'non-scaling-stroke',opacity:1},svg);
+          indicatorLines++;indicatorPoints+=points.length;
+        }
+        if(upper.length>=2&&lower.length>=2){
+          const top=bstLwSmoothPath539(upper,maxGap),bottom=bstLwSmoothPath539(lower.slice().reverse(),maxGap);
+          if(top&&bottom){const band=bstLwRasterSvgEl('path',{d:top+' '+bottom+' Z',fill:'#A99AFF','fill-opacity':'.055',stroke:'none'},svg);if(svg.firstChild!==band)svg.insertBefore(band,svg.firstChild);}
+        }
+      }
+      // Structure lines are derived from the same visible candle pixels. This
+      // route never projects feed prices onto an unverified vertical scale.
+      const pivotHigh=[],pivotLow=[];
+      for(let i=3;i<groups.length-3;i++){
+        const g=groups[i];if(!Number.isFinite(g?.y0)||!Number.isFinite(g?.y1))continue;
+        const win=groups.slice(i-3,i+4),left=groups.slice(Math.max(0,i-12),i),right=groups.slice(i+1,Math.min(groups.length,i+13));
+        if(left.length<4||right.length<4)continue;
+        const localHigh=win.every((q,j)=>j===3||g.y0<=q.y0),localLow=win.every((q,j)=>j===3||g.y1>=q.y1);
+        if(localHigh){const prominence=Math.min(...left.map(q=>q.y1),...right.map(q=>q.y1))-g.y0;if(prominence>Math.max(8,bstLwRasterMedian540(groups.map(q=>q.y1-q.y0))*.65))pivotHigh.push({x:cssX(g.cx),y:cssY(g.y0),prominence,index:i});}
+        if(localLow){const prominence=g.y1-Math.max(...left.map(q=>q.y0),...right.map(q=>q.y0));if(prominence>Math.max(8,bstLwRasterMedian540(groups.map(q=>q.y1-q.y0))*.65))pivotLow.push({x:cssX(g.cx),y:cssY(g.y1),prominence,index:i});}
+      }
+      const last=valid.at(-1),currentY=cssY(last.y);
+      const nearestHigh=pivotHigh.filter(p=>p.y<currentY).sort((a,b)=>Math.abs(currentY-a.y)-Math.abs(currentY-b.y))[0];
+      const nearestLow=pivotLow.filter(p=>p.y>currentY).sort((a,b)=>Math.abs(currentY-a.y)-Math.abs(currentY-b.y))[0];
+      const choosePair=arr=>{
+        const chosen=arr.slice(-8);if(chosen.length<2)return [];
+        let best=null;
+        for(let i=0;i<chosen.length-1;i++)for(let j=i+1;j<chosen.length;j++){
+          const a=chosen[i],b=chosen[j],dx=b.x-a.x;if(dx<spacing*5*rect.width/canvas.width)continue;
+          const score=(a.prominence+b.prominence)+dx*.015;
+          if(!best||score>best.score)best={a,b,score};
+        }
+        return best?[best.a,best.b]:[];
+      };
+      const highs=choosePair(pivotHigh),lows=choosePair(pivotLow);
+      const structure=bstLwDrawStructureSvg(svg,rect.width,rect.height,
+        highs.length?highs.map(p=>({x:p.x,y:p.y})):[],
+        lows.length?lows.map(p=>({x:p.x,y:p.y})):[],
+        nearestHigh?{x:0,y:nearestHigh.y}:null,nearestLow?{x:0,y:nearestLow.y}:null);
+      const result={ok:indicatorLines>=3,indicatorsOk:indicatorLines>=3,marksOk:items.length===0,
+        mode:'VISIBLE_CANDLE_BODY_PIXEL_ALIGNED',api:'visible-candle-body-pixels',target:String(req?.target||''),
+        root:{width:Math.round(rect.width),height:Math.round(rect.height)},bars:valid.length,totalBars:valid.length,
+        candlesDetected:groups.length,bodyCandles:valid.length,bodyRatio:Number(ratio.toFixed(3)),
+        indicatorLines,indicatorPoints,indicatorCounts:{ema9:ema9.length,ema20:ema20.length,bbUpper:upper.length,bbMid:middle.length,bbLower:lower.length},
+        structureLines:structure.lines,structureLevels:structure.levels,trendLines:structure.trends,
+        projection:{method:'VISIBLE_CANDLE_BODY_AFFINE',x:'actual-candle-center',y:'actual-candle-close-pixel',
+          priceAxis:'linear-affine',priceTimeAlignmentRequired:false},reason:indicatorLines>=3?'':'VISIBLE_INDICATOR_POINTS_INSUFFICIENT',
+        calibrationFallback:fitFailure||'OHLC_PRICE_FIT_UNAVAILABLE'};
+      bstLwRasterCanvasByRoot.set(root,canvas);bstLwRasterRenderCache.set(root,{signature,svg,result});return result;
+    }catch(e){return {ok:false,reason:'VISIBLE_CANDLE_PIXEL_RENDER_ERROR',error:String(e?.message||e).slice(0,140)}}
+  }
+  function bstLwRasterMedian540(values){
+    const a=(Array.isArray(values)?values:[]).filter(Number.isFinite).sort((x,y)=>x-y);
+    return a.length?a[Math.floor(a.length/2)]:0;
+  }
   function bstLwRasterDraw(req,root,bars,items,interval,sourceInterval){
     try{
       // Cross-check the feed's latest prices against the live chart OHLC label
@@ -3457,13 +3574,13 @@
       // never receive projected indicator/signal coordinates.
       let quoteClose=NaN;for(let e=root,n=0;e&&n<10;e=e.parentElement,n++){const tx=String(e.innerText||e.textContent||'');const m=tx.match(/\bC\s*([-+]?\d[\d,]*(?:\.\d+)?)/i);if(m){quoteClose=Number(m[1].replace(/,/g,''));break}}
       if(Number.isFinite(quoteClose)){const recent=bars.slice(-4),diff=Math.min(...recent.map(b=>Math.abs(b.c-quoteClose))),range=Math.max(1e-9,...recent.map(b=>b.h-b.l)),tol=Math.max(Math.abs(quoteClose)*.00003,range*1.5,1e-8);if(diff>tol)return {ok:false,reason:'SOURCE_PRICE_NOT_MATCHING_CHART',quoteClose,sourceClose:bars.at(-1)?.c,priceGap:Number(diff.toPrecision(6)),tolerance:Number(tol.toPrecision(6)),bars:bars.length}}
-      const canvases=[...root.querySelectorAll('canvas')].filter(c=>c.width>300&&c.height>300&&c.getBoundingClientRect().width>150&&c.getBoundingClientRect().height>200);
+      const canvases=[...root.querySelectorAll('canvas')].filter(c=>c.width>300&&c.height>300&&c.getBoundingClientRect().width>150&&c.getBoundingClientRect().height>200).slice(0,6);
       if(!canvases.length)return {ok:false,reason:'RASTER_CANDLE_CANVAS_NOT_FOUND',bars:bars.length};
       let selected=null;const canvasCandidates=[];
       const recentBars=bars.slice(-4),recentRange=Math.max(1e-9,...recentBars.map(b=>b.h-b.l));
       const liveTolerance=Math.max(Math.abs(quoteClose||0)*.00003,recentRange*1.5,1e-8);
       const liveQuoteMatches=Number.isFinite(quoteClose)&&recentBars.some(b=>Math.abs(b.c-quoteClose)<=liveTolerance);
-      for(const canvas of canvases.slice(0,2)){
+      for(const canvas of canvases){
         const groups=bstLwRasterReadGroups(canvas);if(!groups||groups.length<5)continue;
         let fit=null,fitMode='OHLC_PIXEL_REGRESSION';
         // First prefer a full OHLC-to-pixel match. This is the only path for
@@ -3488,15 +3605,26 @@
           const verifiedAxis=bstLwRasterVerifyAxisFit540(rawAxis,canvas,bars,groups,quoteClose);
           if(verifiedAxis){fit=verifiedAxis;fitMode='PRICE_AXIS_LABELS_VERIFIED';}
         }
-        canvasCandidates.push({canvas,groups,fit,fitMode});
+        const bodyCount=groups.filter(g=>g.bodyMode==='BODY'&&Number(g.bodyStrength)>=.16).length;canvasCandidates.push({canvas,groups,fit,fitMode,bodyCount,bodyRatio:bodyCount/Math.max(1,groups.length)});
         if(fit&&(!selected||fit.score<selected.fit.score))selected={canvas,groups,fit,fitMode};
       }
       if(!selected){
+        // Do not leave the chart blank merely because feed OHLC cannot be
+        // paired with the historical viewport. Select a true candle-body layer
+        // by body confidence and derive visual EMA/BB in that exact pixel space.
+        const pixelCandidates=canvasCandidates.filter(x=>x.bodyCount>=24&&x.bodyRatio>=.52)
+          .sort((a,b)=>(b.bodyCount*b.bodyRatio)-(a.bodyCount*a.bodyRatio));
+        const best=pixelCandidates[0],second=pixelCandidates[1];
+        if(best&&(!second||(best.bodyCount*best.bodyRatio-second.bodyCount*second.bodyRatio)>=Math.max(3,best.bodyCount*.055))){
+          const pixelResult=bstLwRasterDrawBodyAligned540(req,root,best,items,interval,sourceInterval,'PRICE_TIME_ALIGNMENT_FAILED');
+          if(pixelResult.ok)return pixelResult;
+        }
         const bestGroups=Math.max(0,...canvasCandidates.map(x=>x.groups.length));
-        if(!bestGroups)return {ok:false,reason:'CANDLE_PIXELS_NOT_FOUND',bars:bars.length,candidates:0};
+        if(!bestGroups)return {ok:false,reason:'CANDLE_PIXELS_NOT_FOUND',bars:bars.length,candidates:canvases.length};
         bstLwRasterClear(root);
         return {ok:false,reason:'PRICE_TIME_ALIGNMENT_FAILED',alignmentRequired:true,bars:bars.length,
           candles:bestGroups,liveQuoteMatches,axisFitRejected:true,
+          pixelCandidates:pixelCandidates.map(x=>({width:x.canvas.width,height:x.canvas.height,groups:x.groups.length,bodyCount:x.bodyCount,bodyRatio:Number(x.bodyRatio.toFixed(3))})),
           canvasCandidates:canvasCandidates.map(x=>({width:x.canvas.width,height:x.canvas.height,groups:x.groups.length,fit:false}))};
       }
       const {canvas,groups,fit,fitMode}=selected;
