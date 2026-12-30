@@ -2810,27 +2810,18 @@
     out.signals=(Array.isArray(video.signals)?video.signals:[]).map(q=>({...q,entry:Math.floor(Number(q.entry)/interval)*interval})).filter(q=>Number.isFinite(q.entry));
     return out;
   }
-  function bstLwIndicators(bars,videoSeries){
-    const out={ema9:[],ema20:[],bbUpper:[],bbMid:[],bbLower:[],stBull:[],stBear:[],zoneTop:[],zoneBottom:[],zoneMid:[],videoSignals:[],latest:{}};
+  function bstLwIndicators(bars){
+    // Keep this renderer focused on EMA9/20 and Bollinger Bands. Video-derived
+    // SuperTrend/zone overlays duplicated other panel lines and are not drawn.
+    const out={ema9:[],ema20:[],bbUpper:[],bbMid:[],bbLower:[]};
     const ema=(period)=>{const a=[];if(!bars.length)return a;const k=2/(period+1);let v=bars[0].c;for(let i=0;i<bars.length;i++){v=i?v+(bars[i].c-v)*k:bars[i].c;if(i>=period-1)a.push({time:bars[i].t,value:v})}return a};
     out.ema9=ema(9);out.ema20=ema(20);
-    // Rolling mean/variance use a sliding sum to keep the mobile workload O(n).
     let sum=0,sumSq=0;const win=[];
     for(let i=0;i<bars.length;i++){
-      const c=bars[i].c;win.push(c);sum+=c;sumSq+=c*c;
+      const close=bars[i].c;win.push(close);sum+=close;sumSq+=close*close;
       if(win.length>20){const old=win.shift();sum-=old;sumSq-=old*old;}
       if(win.length===20){const mean=sum/20,variance=Math.max(0,sumSq/20-mean*mean),sd=Math.sqrt(variance),time=bars[i].t;out.bbUpper.push({time,value:mean+2*sd});out.bbMid.push({time,value:mean});out.bbLower.push({time,value:mean-2*sd});}
     }
-    // Video-derived lines are prepared once by ai_core.js from verified OHLC.
-    // Reuse those exact timestamps and values instead of recalculating them in
-    // every injected chart frame.
-    const clean=(items)=>Array.isArray(items)?items.map(q=>{
-      const time=bstLwTime(q?.time),value=Number(q?.value);
-      return Number.isFinite(time)&&time>0&&Number.isFinite(value)?{time,value}:(Number.isFinite(time)&&time>0?{time}:null);
-    }).filter(Boolean).sort((a,b)=>a.time-b.time):[];
-    for(const key of ['stBull','stBear','zoneTop','zoneBottom','zoneMid'])out[key]=clean(videoSeries?.[key]);
-    out.videoSignals=Array.isArray(videoSeries?.signals)?videoSeries.signals.filter(q=>Number.isFinite(Number(q?.entry))&&['HIGH','LOW'].includes(String(q?.dir||'').toUpperCase())).slice(-80):[];
-    out.latest=videoSeries?.latest&&typeof videoSeries.latest==='object'?videoSeries.latest:{};
     return out;
   }
   function bstLwTime(value){let n=Number(value);if(!Number.isFinite(n))return NaN;if(n>1e12)n/=1000;return Math.floor(n)}
@@ -3639,9 +3630,9 @@
       Object.assign(svg.style,{position:'fixed',left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px',overflow:'visible',pointerEvents:'none',zIndex:'2147483000',display:'block',visibility:'visible'});
       const xOf=i=>groups[i-fit.start].cx*rect.width/canvas.width;
       const yOf=price=>(fit.intercept+fit.slope*price)*rect.height/canvas.height;
-      const barsWindow=bars.slice(fit.start,fit.end+1),alignedVideo=bstLwResampleVideo(req?.videoSeries,interval,sourceInterval),features=bstLwIndicators(bars,alignedVideo),featureMaps={};
+      const barsWindow=bars.slice(fit.start,fit.end+1),features=bstLwIndicators(bars),featureMaps={};
       for(const [key,arr] of Object.entries(features))if(Array.isArray(arr))featureMaps[key]=new Map(arr.filter(q=>Number.isFinite(Number(q.value))).map(q=>[q.time,q.value]));
-      const native=req?.nativeStudiesPresent||{},defs=[...(req?.indicatorsEnabled!==false&&native.ma!==true?[['ema9','#FFD84D',2.8,''],['ema20','#24D8D0',2.6,'']]:[]),...(req?.indicatorsEnabled!==false&&native.bb!==true&&!req?.hideBb?[['bbUpper','#AFA0FF',1.45,''],['bbMid','#E3DCFF',1.25,'6 4'],['bbLower','#AFA0FF',1.45,'']]:[]),...(req?.indicatorsEnabled!==false?[['stBull','#36DDA0',1.9,''],['stBear','#FF7189',1.9,''],['zoneTop','#E4B85F',1.1,'5 4'],['zoneBottom','#E4B85F',1.1,'5 4'],['zoneMid','#F3D799',.95,'2 4']]:[])];
+      const native=req?.nativeStudiesPresent||{},defs=[...(req?.indicatorsEnabled!==false&&native.ma!==true?[['ema9','#FFD84D',2.8,''],['ema20','#24D8D0',2.6,'']]:[]),...(req?.indicatorsEnabled!==false&&native.bb!==true&&!req?.hideBb?[['bbUpper','#AFA0FF',1.45,''],['bbMid','#E3DCFF',1.25,'6 4'],['bbLower','#AFA0FF',1.45,'']]:[])];
       let indicatorPoints=0,indicatorLines=0;const indicatorPaths={};
       const candleGaps=groups.slice(1).map((g,i)=>g.cx-groups[i].cx).filter(x=>x>=3&&x<canvas.width*.25).sort((a,b)=>a-b);
       const medianSpacing=candleGaps.length?candleGaps[Math.floor(candleGaps.length/2)]:Math.max(8,canvas.width/Math.max(20,groups.length));
@@ -3727,16 +3718,19 @@
     const bars=interval>sourceInterval?bstLwAggregate(bars0,interval):bars0;
     if(bars.length<9){await bstLwClearOwned(chart);return {ok:false,reason:'INSUFFICIENT_BARS_FOR_EMA9',target,bars:bars.length,interval,api:f.label}};
     let state=bstLwOwned.get(chart);if(!state){state={series:{},lastMarks:[],root,interval,api:f.label};bstLwOwned.set(chart,state)}state.root=root;state.interval=interval;
-    const alignedVideo=bstLwResampleVideo(req?.videoSeries,interval,sourceInterval),features=bstLwIndicators(bars,alignedVideo),closeData=bars.map(b=>({time:b.t,value:b.c})),indicatorsEnabled=req?.indicatorsEnabled!==false,native=req?.nativeStudiesPresent||{};
-    const styles={ema9:{color:'#FFE04A',lineWidth:3.4,priceLineVisible:false,lastValueVisible:false,title:'EMA9'},ema20:{color:'#16E0D0',lineWidth:3.0,priceLineVisible:false,lastValueVisible:false,title:'EMA20'},bbUpper:{color:'#AFA0FF',lineWidth:1.9,priceLineVisible:false,lastValueVisible:false,title:'BB Upper'},bbMid:{color:'#E3DCFF',lineWidth:1.6,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'BB Middle'},bbLower:{color:'#AFA0FF',lineWidth:1.9,priceLineVisible:false,lastValueVisible:false,title:'BB Lower'},stBull:{color:'#43E0A0',lineWidth:2.3,priceLineVisible:false,lastValueVisible:false,title:'SuperTrend LR Bull'},stBear:{color:'#FF7A91',lineWidth:2.3,priceLineVisible:false,lastValueVisible:false,title:'SuperTrend LR Bear'},zoneTop:{color:'#D5B46A',lineWidth:1.35,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'Consolidation High'},zoneBottom:{color:'#D5B46A',lineWidth:1.35,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'Consolidation Low'},zoneMid:{color:'#D5B46A',lineWidth:1,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'Consolidation Mid'},markers:{color:'rgba(0,0,0,0)',lineVisible:false,lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'Bubinga markers'}};
+    const features=bstLwIndicators(bars),closeData=bars.map(b=>({time:b.t,value:b.c})),indicatorsEnabled=req?.indicatorsEnabled!==false,native=req?.nativeStudiesPresent||{};
+    const styles={ema9:{color:'#FFE04A',lineWidth:3.4,priceLineVisible:false,lastValueVisible:false,title:'EMA9'},ema20:{color:'#16E0D0',lineWidth:3.0,priceLineVisible:false,lastValueVisible:false,title:'EMA20'},bbUpper:{color:'#AFA0FF',lineWidth:1.9,priceLineVisible:false,lastValueVisible:false,title:'BB Upper'},bbMid:{color:'#E3DCFF',lineWidth:1.6,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'BB Middle'},bbLower:{color:'#AFA0FF',lineWidth:1.9,priceLineVisible:false,lastValueVisible:false,title:'BB Lower'},markers:{color:'rgba(0,0,0,0)',lineVisible:false,lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'Bubinga markers'}};
     const counts={};for(const k of ['ema9','ema20','bbUpper','bbMid','bbLower']){
       const group=k==='ema9'||k==='ema20'?'ma':'bb';
       if(!indicatorsEnabled||native[group]===true||(group==='bb'&&req?.hideBb)){try{const old=state.series[k];if(old)chart.removeSeries?.(old)}catch(_){}delete state.series[k];if(state.dataCache)delete state.dataCache[k];counts[k]=true;}
       else counts[k]=bstLwAddOrUpdate(chart,state,k,styles[k],features[k]);
     }
-    const videoData=features;
-    const videoCounts={};
-    for(const k of ['stBull','stBear','zoneTop','zoneBottom','zoneMid']){const d=videoData[k]||[];videoCounts[k]=d.some(q=>Number.isFinite(Number(q.value)))?bstLwAddOrUpdate(chart,state,k,styles[k],d):true;if(!d.some(q=>Number.isFinite(Number(q.value)))&&state.series[k]){try{chart.removeSeries?.(state.series[k])}catch(_){}delete state.series[k];delete state.dataCache?.[k];}}
+    // Remove legacy video-derived duplicate chart overlays. Strategy analysis
+    // remains intact; only the visible chart is kept to EMA9/20 and BB.
+    for(const k of ['stBull','stBear','zoneTop','zoneBottom','zoneMid']){
+      try{if(state.series[k])chart.removeSeries?.(state.series[k])}catch(_){}
+      delete state.series[k];delete state.dataCache?.[k];
+    }
     // Draw one confirmed resistance, one support and the two corresponding
     // pivot-to-current trend lines as native chart series. This keeps them
     // anchored through pan/zoom and avoids the separate Drawing API.
@@ -3782,7 +3776,7 @@
     }
     // Lightweight Charts v5 exposes series marker plugins rather than the v4
     // setMarkers method. Both paths use a dedicated extension-owned series.
-    const indicatorsOk=indicatorsEnabled?Object.entries(counts).every(([,v])=>v===true)&&videoCounts.stBull!==false&&videoCounts.stBear!==false&&videoCounts.zoneTop!==false&&videoCounts.zoneBottom!==false&&videoCounts.zoneMid!==false:true;
+    const indicatorsOk=indicatorsEnabled?Object.entries(counts).every(([,v])=>v===true):true;
     const marksOk=markers.length===0||markerCount===markers.length;
     let offscreenMarkerCount=0;try{const vr=chart.timeScale?.().getVisibleRange?.();if(vr){const from=bstLwTime(vr.from),to=bstLwTime(vr.to);if(Number.isFinite(from)&&Number.isFinite(to))offscreenMarkerCount=markers.filter(m=>m.time<from||m.time>to).length}}catch(_){}
     const ok=indicatorsOk&&marksOk;
