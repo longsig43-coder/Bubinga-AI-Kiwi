@@ -187,7 +187,7 @@ assert.ok(bridge.includes("if(dx<Math.max(8,spacing*2*rect.width/canvas.width))c
  assert.ok(guardInitStart>=0&&guardInitEnd>guardInitStart,'transparent switch guard initialization must be bounded');
  const guardInit=currencySwitcher.slice(guardInitStart,guardInitEnd);
  assert.ok(guardInit.includes('let ctx=null;'),'switch setup must use an explicitly initialized transaction context');
- assert.ok(guardInit.includes('try{guard.dispose()}catch(_){}'),'any setup failure after installing the mask must release it');
+ assert.ok(guardInit.includes('try{guard.dispose()}catch(cleanupError)'),'any setup failure after installing the mask must release it');
  assert.ok(guardInit.includes('catch(e){'),'post-mask setup must have a protected error path');
  // A temporary chart-root mismatch while switching currencies must not delete
  // all previously-owned chart series. Suspend them and restore after a match.
