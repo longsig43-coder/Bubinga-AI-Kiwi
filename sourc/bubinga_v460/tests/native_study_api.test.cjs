@@ -37,8 +37,8 @@ assert.ok(bridge.includes("const expected=action==='ma'?2:action==='bb'?1:action
 assert.ok(bridge.includes(":{ma:2,bb:1};"));
 assert.ok(bridge.includes("await removeKinds(f.c,'rsi')"));
 assert.ok(bridge.includes("await removeKinds(f.c,'stoch')"));
-assert.ok(panel.includes("const VERSION = '4.8.9'"));
-assert.ok(aiPanel.includes('AI詳細 4.8.9'));
+assert.ok(panel.includes("const VERSION = '4.9.0'"));
+assert.ok(aiPanel.includes('AI詳細 4.9.0'));
 
 // Chart operations are routed only to the iframe owning the visible chart.
 assert.ok(frameAgent.includes("const cmd=String(m.cmd||''),chartOwner=hasVisibleLightweightRoot532()"));
@@ -115,6 +115,13 @@ assert.ok(defsStart>=0&&defsEnd>defsStart);
 const defsBlock=bridge.slice(defsStart,defsEnd);
 assert.equal(defsBlock.includes('stBull'),false,'chart line set is limited to EMA and BB');
 assert.equal(defsBlock.includes('zoneTop'),false,'chart line set excludes consolidation zones');
+
+assert.ok(bridge.includes('const prominenceFloor=Math.max(3,medianBody*.22);'),'structure pivots must tolerate small but visible swings');
+assert.ok(bridge.includes("addFallbackPivots(groups,pivotHigh,'y0','high')"),'resistance trend pivots must have a visible-candle fallback');
+assert.ok(bridge.includes("addFallbackPivots(groups,pivotLow,'y1','low')"),'support trend pivots must have a visible-candle fallback');
+assert.ok(bridge.includes("||pivotHigh.slice().sort((a,b)=>a.y-b.y)[0]"),'resistance level must fall back to a visible confirmed high');
+assert.ok(bridge.includes("||pivotLow.slice().sort((a,b)=>b.y-a.y)[0]"),'support level must fall back to a visible confirmed low');
+assert.ok(bridge.includes("if(dx<Math.max(8,spacing*2*rect.width/canvas.width))continue"),'trend pairs must not be discarded by an overly strict spacing threshold');
 
 // Exercise axis mapping verification with aligned and deliberately shifted data.
  const axisStart=bridge.indexOf('function bstLwRasterVerifyAxisFit540(');
