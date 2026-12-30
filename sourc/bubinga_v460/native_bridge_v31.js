@@ -3279,7 +3279,7 @@
     // Throttle instead of debounce: continuous pan/zoom must refresh while the
     // gesture is still in progress, not only 650ms after the finger is lifted.
     if(bstLwResizeTimer540)return;
-    const delay=/wheel|pointer-move|touch-move|chart-gesture/.test(String(reason))?72:110;
+    const delay=/wheel|pointer|touch|chart-gesture/.test(String(reason))?72:110;
     bstLwResizeTimer540=setTimeout(()=>{
       bstLwResizeTimer540=0;if(!bstLwLastRequest540||document.hidden)return;
       const req={...bstLwLastRequest540,__layoutRefresh:Date.now(),__layoutReason:reason};
