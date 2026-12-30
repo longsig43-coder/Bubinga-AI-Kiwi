@@ -37,8 +37,8 @@ assert.ok(bridge.includes("const expected=action==='ma'?2:action==='bb'?1:action
 assert.ok(bridge.includes(":{ma:2,bb:1};"));
 assert.ok(bridge.includes("await removeKinds(f.c,'rsi')"));
 assert.ok(bridge.includes("await removeKinds(f.c,'stoch')"));
-assert.ok(panel.includes("const VERSION = '4.8.5'"));
-assert.ok(aiPanel.includes('AI詳細 4.8.5'));
+assert.ok(panel.includes("const VERSION = '4.8.6'"));
+assert.ok(aiPanel.includes('AI詳細 4.8.6'));
 
 // Chart operations are routed only to the iframe owning the visible chart.
 assert.ok(frameAgent.includes("const cmd=String(m.cmd||''),chartOwner=hasVisibleLightweightRoot532()"));
@@ -54,6 +54,24 @@ const parseTab = new Function('currencyName430','allowed421',tabHelperSource+'; 
 assert.equal(parseTab('BIN IDX 5秒以上 1.87'),'BIN IDX');
 assert.equal(parseTab('LATAM 5秒以上 1.91'),'LATAM');
 assert.equal(parseTab('GBP/JPY 5秒以上 1.87'),'GBP/JPY');
+
 assert.equal(parseTab('unknown label 1.87'),'');
+
+// Visual smoothing is geometric only: use shape-preserving cubic curves in both directions.
+const smoothStart=bridge.indexOf('function bstLwSmoothPath539(points,maxGapPx=Infinity){');
+const smoothEnd=bridge.indexOf('function bstLwVisibleMarkerIndex',smoothStart);
+assert.ok(smoothStart>=0&&smoothEnd>smoothStart,'monotone cubic SVG smoother must exist');
+const smoothFn=new Function(bridge.slice(smoothStart,smoothEnd)+'; return bstLwSmoothPath539;')();
+const smoothForward=smoothFn([{x:0,y:10},{x:10,y:18},{x:20,y:15},{x:30,y:26}],Infinity);
+const smoothReverse=smoothFn([{x:30,y:26},{x:20,y:15},{x:10,y:18},{x:0,y:10}],Infinity);
+assert.ok(smoothForward.includes('C')&&smoothReverse.includes('C'),'smooth path must use cubic curves for both band directions');
+assert.ok(bridge.includes('bstLwSmoothPath539(pts,smoothGap)'),'OHLC indicator lines must use cubic smoothing');
+assert.ok(bridge.includes('bstLwSmoothPath539(indicatorPaths.bbUpper,smoothGap)'),'Bollinger upper band fill must use the same smooth geometry');
+assert.ok(bridge.includes('Date.now()-old.at<720'),'pixel candle cache must refresh within 720ms');
+assert.ok(frameAgent.includes('Date.now()-lastLightweightAt540<650'),'unchanged/rapid overlay requests must be coalesced safely');
+assert.ok(frameAgent.includes('payload?.sourceBars.slice(-3)'),'fast overlay refresh key must include latest candle data');
+assert.ok(aiPanel.includes('setInterval(()=>requestLightweightOverlayFast527(false),1000)'),'live indicator refresh must run at 1-second cadence');
+assert.ok(aiPanel.includes('BubingaLivePreview.current(d,Date.now())'),'forming 1-minute candle must be used for low-latency right-edge updates');
+
 
 console.log('native_study_api: all tests passed');
