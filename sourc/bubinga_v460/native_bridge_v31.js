@@ -3269,14 +3269,22 @@
   }
   function bstLwScheduleRestore540(root,reason='layout-change'){
     if(!bstLwLastRequest540||document.hidden)return;
-    try{if(root){bstLwRepositionExisting540(root);for(const c of root.querySelectorAll('canvas'))bstLwRasterPixelCache.delete(c);bstLwRasterRenderCache.delete(root);}}
-    catch(_){}
-    if(bstLwResizeTimer540)clearTimeout(bstLwResizeTimer540);
+    try{
+      if(root){
+        bstLwRepositionExisting540(root);
+        for(const c of root.querySelectorAll('canvas'))bstLwRasterPixelCache.delete(c);
+        bstLwRasterRenderCache.delete(root);
+      }
+    }catch(_){}
+    // Throttle instead of debounce: continuous pan/zoom must refresh while the
+    // gesture is still in progress, not only 650ms after the finger is lifted.
+    if(bstLwResizeTimer540)return;
+    const delay=/wheel|pointer-move|touch-move|chart-gesture/.test(String(reason))?72:110;
     bstLwResizeTimer540=setTimeout(()=>{
       bstLwResizeTimer540=0;if(!bstLwLastRequest540||document.hidden)return;
       const req={...bstLwLastRequest540,__layoutRefresh:Date.now(),__layoutReason:reason};
       void bstLwDrainRequests540(req);
-    },650);
+    },delay);
   }
   function bstLwObserveRoots540(){
     try{
@@ -3317,10 +3325,16 @@
     }catch(_){}
   }
   function bstLwRasterInvalidateFromEvent540(ev){
-    try{const root=ev?.target?.closest?.('.tv-lightweight-charts');if(!root)return;bstLwScheduleRestore540(root,ev.type||'chart-gesture')}catch(_){}
+    try{
+      const root=ev?.target?.closest?.('.tv-lightweight-charts');if(!root)return;
+      if(ev.type==='pointermove'&&Number(ev.buttons||0)===0&&String(ev.pointerType||'')!=='touch')return;
+      bstLwScheduleRestore540(root,ev.type||'chart-gesture');
+    }catch(_){}
   }
   document.addEventListener('wheel',bstLwRasterInvalidateFromEvent540,{capture:true,passive:true});
+  document.addEventListener('pointermove',bstLwRasterInvalidateFromEvent540,{capture:true,passive:true});
   document.addEventListener('pointerup',bstLwRasterInvalidateFromEvent540,true);
+  document.addEventListener('touchmove',bstLwRasterInvalidateFromEvent540,{capture:true,passive:true});
   document.addEventListener('touchend',bstLwRasterInvalidateFromEvent540,{capture:true,passive:true});
   window.addEventListener('resize',()=>{try{for(const root of document.querySelectorAll('.tv-lightweight-charts'))bstLwScheduleRestore540(root,'window-resize');bstLwObserveRoots540()}catch(_){}},{passive:true});
   try{bstLwObserveRoots540()}catch(_){}
@@ -4012,7 +4026,8 @@
       const probe={time:Number(s?.time),resultOpen:Number(s?.signalOpen),resultHigh:Number(s?.signalHigh),resultLow:Number(s?.signalLow),resultClose:Number(s?.signalClose)};
       const above=(q,source,score,extra={})=>{
         const pad=Math.max((Number(q.h)-Number(q.l))*.32,Math.abs(Number(q.h))*.000008,1e-8);
-        return {time:q.t,price:q.h+pad,channel:'',source,score,...extra};
+        const isBuy=dir==='BUY';
+        return {time:q.t,price:isBuy?q.l-pad:q.h+pad,channel:isBuy?'low':'high',source,score,...extra};
       };
       let si=-1,bd=Infinity,st=bst3310TvSec(s?.time);if(Number.isFinite(st)){for(let i=0;i<src.length;i++){const d=Math.abs(src[i].t-st);if(d<bd){bd=d;si=i}}if(bd>70)si=-1;}
       if(si<0){let bs=Infinity;for(let i=Math.max(0,src.length-100);i<src.length;i++){const sc=bst3310OhlcScore(probe,src[i]);if(sc<bs){bs=sc;si=i}}if(bs>2.9)si=-1;}
@@ -4031,7 +4046,7 @@
     if(!Number.isFinite(t)||!Number.isFinite(p))return null;
     const range=Math.max(Number(s?.signalHigh)-Number(s?.signalLow),Math.abs(p)*.00001,1e-8);
     const gap=Math.max(range*.62,Math.abs(p)*.000012,1e-8);
-    const arrowPoint={time:t,price:p},labelPoint={time:t,price:p+gap};
+    const arrowPoint={time:t,price:p},labelPoint={time:t,price:dir==='BUY'?p-gap:p+gap};
     const label=wait?'◆ 見送り｜WAIT':(dir==='BUY'?'▲ HIGH':'▼ LOW')+(strong?'  ★ 強':medium?'  ◆ 中':'');
     const fontSize=strong?17:wait?15:15;
     const ids=[];
