@@ -648,8 +648,16 @@ function nativeChartHostEvidence535(target,assetId){
  const matches=active.filter(t=>{const n=t.toUpperCase().replace(/\s+/g,' ');return n===wanted||n.startsWith(wanted+' ')||n.startsWith(wanted+'\n')});
  const feed=globalThis.BST322_BUBINGA_FEED?.status?.()||{};
  const feedMatch=String(globalThis.BST322_BUBINGA_FEED?.getActiveSymbol?.()||'').trim().toUpperCase().replace(/\s+/g,' ')===wanted&&['選択中タブ','単独表示'].includes(feed.activeDetection);
- const verified=!!wanted&&rootCount===1&&(matches.length===1||(!active.length&&feedMatch));
- return {verified,source:verified?(matches.length===1?'HOST_ACTIVE_TAB_AND_SINGLE_CHART':'FEED_ACTIVE_SYMBOL_AND_SINGLE_CHART'):'UNVERIFIED',rootCount,activeTab:verified?wanted:'',activeTabText:matches[0]||'',assetId:String(assetId||'')};
+ // On mobile the host tab class and the iframe's chart-root count are not
+ // always exposed consistently. A fresh successful native chart report for
+ // the exact selected symbol is stronger evidence than DOM tab labels alone.
+ let observed=null;try{observed=nativeObservation420(target)?.match||null}catch(_){}
+ const observedMatch=!!(observed?.row?.ok===true&&currencyName430(observed.symbol)===wanted&&Date.now()-Number(observed.at||0)<60000);
+ const verified=!!wanted&&((rootCount===1&&(matches.length===1||(!active.length&&feedMatch)))||observedMatch);
+ const source=matches.length===1&&rootCount===1?'HOST_ACTIVE_TAB_AND_SINGLE_CHART':
+   feedMatch&&rootCount===1?'FEED_ACTIVE_SYMBOL_AND_SINGLE_CHART':
+   observedMatch?'FRESH_NATIVE_CHART_REPORT':'UNVERIFIED';
+ return {verified,source,rootCount,activeTab:verified?wanted:'',activeTabText:matches[0]||'',observedMatch,observedReason:observed?.row?.reason||'',assetId:String(assetId||'')};
 }
 function nativeLightweightPayload527(target){
  const d=getData(),asset=keyFor(target,d.assetId),raw=target===$('#symbol').value?(d.bars||[]):(cache[asset]||[]);
