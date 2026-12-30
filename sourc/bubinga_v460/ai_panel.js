@@ -631,33 +631,51 @@ function nativeLivePendingMark542(target,assetId,horizon){
    outcome:'PENDING',source:'live-analysis'};
 }
 function nativeChartHostEvidence535(target,assetId){
- // The mobile chart iframe sometimes renders the selected instrument name only
- // in the host page, while .mwc-chart-wrapper has no text at all. Verify the
- // active host tab and that there is exactly one visible Lightweight Charts
- // root across same-origin frames before authorizing that child frame to draw.
- const wanted=String(target||'').trim().toUpperCase().replace(/\s+/g,' ');
- let active=[],rootCount=0;
+ // Bubinga mobile renders its active asset tab inside the terminal iframe,
+ // while the AI panel itself runs in the outer document. Search accessible
+ // same-origin frame documents for the active tab and the actual chart root.
+ // A single active tab + at least one visible chart is reliable even when
+ // the same chart wrapper exposes duplicated plot roots/canvas layers.
+ const wanted=currencyName430(String(target||'').trim());
+ let active=[],rootCount=0,activeDocs=0;
  const seenDocs=new WeakSet();
  const visibleRoots=(doc,depth=0)=>{try{
-  if(!doc||seenDocs.has(doc)||depth>5)return;seenDocs.add(doc);
-  for(const e of doc.querySelectorAll('.tv-lightweight-charts')){const r=e.getBoundingClientRect(),cs=doc.defaultView.getComputedStyle(e);if(r.width>120&&r.height>100&&cs.display!=='none'&&cs.visibility!=='hidden'&&Number(cs.opacity||1)>.05)rootCount++;}
+  if(!doc||seenDocs.has(doc)||depth>6)return;seenDocs.add(doc);
+  let localActive=[];
+  try{
+   localActive=[...doc.querySelectorAll('.chart-tab-item.--active,[role="tab"][aria-selected="true"],[role="tab"][data-state="active"]')]
+    .map(e=>String(e.innerText||e.textContent||e.getAttribute?.('aria-label')||'').trim())
+    .filter(Boolean);
+  }catch(_){}
+  if(localActive.length){activeDocs++;active.push(...localActive);}
+  for(const e of doc.querySelectorAll('.tv-lightweight-charts')){
+   const r=e.getBoundingClientRect(),cs=doc.defaultView.getComputedStyle(e);
+   if(r.width>120&&r.height>100&&cs.display!=='none'&&cs.visibility!=='hidden'&&Number(cs.opacity||1)>.05)rootCount++;
+  }
   for(const fr of doc.querySelectorAll('iframe')){try{if(fr.contentDocument)visibleRoots(fr.contentDocument,depth+1)}catch(_){}}
  }catch(_){}};
  try{visibleRoots(document)}catch(_){}
- try{active=[...document.querySelectorAll('.chart-tab-item.--active')].map(e=>String(e.innerText||e.textContent||'').trim()).filter(Boolean)}catch(_){}
- const matches=active.filter(t=>{const n=t.toUpperCase().replace(/\s+/g,' ');return n===wanted||n.startsWith(wanted+' ')||n.startsWith(wanted+'\n')});
+ const normalizedActive=[...new Set(active.map(currencyName430).filter(Boolean))];
+ const matches=normalizedActive.filter(n=>n===wanted);
+ const uniqueActive=normalizedActive.length===1&&matches.length===1&&activeDocs>=1;
  const feed=globalThis.BST322_BUBINGA_FEED?.status?.()||{};
- const feedMatch=String(globalThis.BST322_BUBINGA_FEED?.getActiveSymbol?.()||'').trim().toUpperCase().replace(/\s+/g,' ')===wanted&&['選択中タブ','単独表示'].includes(feed.activeDetection);
- // On mobile the host tab class and the iframe's chart-root count are not
- // always exposed consistently. A fresh successful native chart report for
- // the exact selected symbol is stronger evidence than DOM tab labels alone.
+ const feedSymbol=currencyName430(globalThis.BST322_BUBINGA_FEED?.getActiveSymbol?.()||'');
+ const feedMatch=feedSymbol===wanted&&['選択中タブ','単独表示'].includes(feed.activeDetection);
  let observed=null;try{observed=nativeObservation420(target)?.match||null}catch(_){}
  const observedMatch=!!(observed?.row?.ok===true&&currencyName430(observed.symbol)===wanted&&Date.now()-Number(observed.at||0)<60000);
- const verified=!!wanted&&((rootCount===1&&(matches.length===1||(!active.length&&feedMatch)))||observedMatch);
- const source=matches.length===1&&rootCount===1?'HOST_ACTIVE_TAB_AND_SINGLE_CHART':
-   feedMatch&&rootCount===1?'FEED_ACTIVE_SYMBOL_AND_SINGLE_CHART':
+ const hostTabAndChart=uniqueActive&&rootCount>=1;
+ const verified=!!wanted&&(hostTabAndChart||(feedMatch&&rootCount>=1)||observedMatch);
+ const source=hostTabAndChart?'NESTED_ACTIVE_TAB_AND_VISIBLE_CHART':
+   feedMatch&&rootCount>=1?'FEED_ACTIVE_SYMBOL_AND_VISIBLE_CHART':
    observedMatch?'FRESH_NATIVE_CHART_REPORT':'UNVERIFIED';
- return {verified,source,rootCount,activeTab:verified?wanted:'',activeTabText:matches[0]||'',observedMatch,observedReason:observed?.row?.reason||'',assetId:String(assetId||'')};
+ return {
+  verified,source,rootCount,activeTab:verified?wanted:'',
+  activeTabText:active[0]||'',activeTabCount:normalizedActive.length,
+  activeTabUnique:uniqueActive,activeDocumentCount:activeDocs,
+  feedSymbol,feedDetection:String(feed.activeDetection||''),
+  observedMatch,observedReason:observed?.row?.reason||'',
+  assetId:String(assetId||'')
+ };
 }
 function nativeLightweightPayload527(target){
  const d=getData(),asset=keyFor(target,d.assetId),raw=target===$('#symbol').value?(d.bars||[]):(cache[asset]||[]);
