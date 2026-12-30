@@ -501,67 +501,46 @@ function nativeLines(){
  if(!d.assetId||d.offline)return empty;
  const r=lastResult&&analysisSymbol===name&&lastResult.count&&Array.isArray(lastResult.bars)&&Array.isArray(lastResult.series)?lastResult:null;
  if(!r)return empty;
- const sourceBars=[],features=[];
- const start=Math.max(0,r.bars.length-100);
+ const sourceBars=[],start=Math.max(0,r.bars.length-180);
  for(let i=start;i<r.bars.length;i++){
   const b=r.bars[i];
   if(!b||![b.t,b.o,b.h,b.l,b.c].every(Number.isFinite)||b.h<b.l)continue;
   sourceBars.push({t:b.t,o:b.o,h:b.h,l:b.l,c:b.c});
-  features.push(r.series[i]||{});
  }
- if(sourceBars.length<12)return {...empty,bars:sourceBars};
- const lines=[];
- const addSeries=(key,label,color,width=1.5)=>{
-  const points=[];
-  features.forEach((f,index)=>{const raw=f?.[key],price=Number(raw);if(raw!==null&&raw!==undefined&&raw!==''&&Number.isFinite(price))points.push({index,price});});
-  if(points.length>=3)lines.push({key:'bai-'+key,label,color,width,shape:'polyline',points:points.slice(-70),showLabel:false});
- };
- // Split Supertrend by direction so its color does not imply one trend across
- // a reversal point.
- let segment=[],segmentDir=0,segmentNo=0;
- const flushSuper=()=>{
-  if(segment.length>=3)lines.push({key:'bai-supertrend-'+segmentNo,label:'Supertrend',color:segmentDir>0?'#39e3a8':'#ff7898',width:2.2,shape:'polyline',points:segment.slice(-70),showLabel:false});
-  segment=[];segmentDir=0;segmentNo++;
- };
- features.forEach((f,index)=>{
-  const raw=f?.supertrend,price=Number(raw),dir=Number(f?.supertrendDir)>0?1:Number(f?.supertrendDir)<0?-1:0;
-  if(raw===null||raw===undefined||raw===''||!Number.isFinite(price)||!dir){flushSuper();return;}
-  if(segment.length&&dir!==segmentDir)flushSuper();
-  segmentDir=dir;segment.push({index,price});
- });
- flushSuper();
- const lastIndex=features.length-1,last=features[lastIndex];
- // Draw confirmed swing support/resistance even when the latest feature row
- // has no pivot level. Pivots use two bars on each side, so no future leak.
+ if(sourceBars.length<30)return {...empty,bars:sourceBars};
  const highs=[],lows=[];
- for(let i=2;i<sourceBars.length-2;i++){
-  const p=sourceBars[i],win=sourceBars.slice(i-2,i+3);
+ for(let i=3;i<sourceBars.length-3;i++){
+  const p=sourceBars[i],win=sourceBars.slice(i-3,i+4);
   if(p.h===Math.max(...win.map(x=>x.h))&&win.filter(x=>x.h===p.h).length===1)highs.push({index:i,price:p.h});
   if(p.l===Math.min(...win.map(x=>x.l))&&win.filter(x=>x.l===p.l).length===1)lows.push({index:i,price:p.l});
  }
+ const separatedPair=arr=>{
+  for(let j=arr.length-1;j>=1;j--){
+   for(let i=j-1;i>=0;i--)if(arr[j].index-arr[i].index>=14)return [arr[i],arr[j]];
+  }
+  return [];
+ };
+ const lines=[];
  const addTrend=(arr,key,label,color)=>{
-  const pair=arr.slice(-2);if(pair.length!==2)return;
-  const [a,b]=pair;if(b.index-a.index<3)return;
-  const midIndex=Math.floor((a.index+b.index)/2);
+  const pair=separatedPair(arr);if(pair.length!==2)return;
+  const [a,b]=pair,midIndex=Math.floor((a.index+b.index)/2);
   const midPrice=a.price+(b.price-a.price)*(midIndex-a.index)/(b.index-a.index);
-  lines.push({key,label,color,width:2.2,dashed:true,shape:'polyline',showLabel:true,
+  lines.push({key,label,color,width:2,dashed:true,shape:'polyline',showLabel:true,
    points:[{index:a.index,price:a.price},{index:midIndex,price:midPrice},{index:b.index,price:b.price}]});
  };
- addTrend(highs,'bai-trend-resistance','Trend Resistance','#ff718b');
- addTrend(lows,'bai-trend-support','Trend Support','#38d6a6');
- // Keep the two most recent confirmed swing levels on each side.
- highs.slice(-2).forEach((p,i)=>lines.push({key:'bai-resistance-'+i,label:'Resistance '+(i+1),color:'#e58a9d',width:1.5,shape:'horizontal_line',extendLeft:true,extendRight:true,showLabel:true,points:[{index:p.index,price:p.price}]}));
- lows.slice(-2).forEach((p,i)=>lines.push({key:'bai-support-'+i,label:'Support '+(i+1),color:'#3fc59b',width:1.5,shape:'horizontal_line',extendLeft:true,extendRight:true,showLabel:true,points:[{index:p.index,price:p.price}]}));
- for(const [field,key,label,color] of [
-  ['supportLevel','bai-support-current','Support (latest)','#3fc59b'],
-  ['resistanceLevel','bai-resistance-current','Resistance (latest)','#e58a9d']
- ]){
-  const raw=last?.[field],price=Number(raw);
-  if(raw!==null&&raw!==undefined&&raw!==''&&Number.isFinite(price))lines.push({key,label,color,width:1.5,shape:'horizontal_line',extendLeft:true,extendRight:true,showLabel:true,points:[{index:lastIndex,price}]});
- }
+ addTrend(highs,'bai-trend-resistance','Trend resistance','#ff718b');
+ addTrend(lows,'bai-trend-support','Trend support','#38d6a6');
+ const latest=sourceBars.length-1;
+ const nearestLevel=(arr,side)=>{
+  const candidates=arr.filter(p=>side==='resistance'?p.price>sourceBars[latest].c:p.price<sourceBars[latest].c);
+  if(!candidates.length)return null;
+  return candidates.reduce((best,p)=>!best||Math.abs(p.price-sourceBars[latest].c)<Math.abs(best.price-sourceBars[latest].c)?p:best,null);
+ };
+ const resistance=nearestLevel(highs,'resistance'),support=nearestLevel(lows,'support');
+ if(resistance)lines.push({key:'bai-resistance-main',label:'Resistance',color:'#ff718b',width:1.7,shape:'horizontal_line',extendLeft:true,extendRight:true,showLabel:true,points:[{index:resistance.index,price:resistance.price}]});
+ if(support)lines.push({key:'bai-support-main',label:'Support',color:'#38d6a6',width:1.7,shape:'horizontal_line',extendLeft:true,extendRight:true,showLabel:true,points:[{index:support.index,price:support.price}]});
  return {target:name,assetId:String(d.assetId),bars:sourceBars,lines};
 }
-
 
 // Send the currently qualified live signal through the native TradingView
 // shape API. The old release only sent the historical journal (TV_CANDLES)
@@ -722,36 +701,27 @@ let nativeStudiesEnabled=true,nativeStudyGeneration=0,nativeOverlaySignature545=
 const nativeLightweightResults527=new Map();
 const nativeStudyAttempts=new Map(),nativeStudyResults=new Map(),nativeStudyRuns=new Map();
 function requestNativeStudies(target,force=false){
- // TradingView-first: ask Bubinga's native chart facade to add its built-in
- // EMA and Bollinger studies. This is independent of signal/strict/win-rate
- // eligibility. A Lightweight Charts / Bubinga-OHLC fallback remains active
- // only for indicator groups that the native TradingView API cannot add.
  if(standalone||!nativeStudiesEnabled||!allowed421.has(target)||!globalThis.location?.origin)return;
  const now=Date.now(),last=nativeStudyAttempts.get(target)||0;
  if(!force&&now-last<18000)return;
  nativeStudyAttempts.set(target,now);
  const prev=nativeStudyResults.get(target)||{};
  const hostVerification=nativeChartHostEvidence535(target,getData().assetId);
- // A forced resync rechecks both groups. Existing TradingView studies are not
- // duplicated: native_bridge_v31.js first inspects getAllStudies() and reuses them.
  nativeStudyResults.set(target,{...prev,requestedAt:now,hostVerification,
    ma:force?'PENDING':(prev.ma===true?true:'PENDING'),
    bb:force?'PENDING':(prev.bb===true?true:'PENDING'),
-   rsi:force?'PENDING':(prev.rsi===true?true:'PENDING'),
-   stoch:force?'PENDING':(prev.stoch===true?true:'PENDING'),
-   all:force?'PENDING':(prev.all===true?true:'PENDING')});
+   rsi:'DISABLED',stoch:'DISABLED',all:'DISABLED'});
  const status=$('#nativeStudyStatus');
- if(status)status.textContent=target+'：EMA・BB・RSI・ストキャスを本体チャートへ追加・確認中…';
+ if(status)status.textContent=target+'：Bubinga標準EMA9/20・BBのみ自動追加中（RSI・ストキャスOFF）';
  const send=action=>{try{window.postMessage({__BST31_CMD:true,cmd:'STUDY',action,target,hostVerification},location.origin)}catch(_){}};
  const generation=++nativeStudyGeneration;
- const dispatchMissing=()=>{
+ const dispatch=()=>{
    if(generation!==nativeStudyGeneration||$('#symbol')?.value!==target||!nativeStudiesEnabled||document.hidden)return;
-   const state=nativeStudyResults.get(target)||{};
-   if(state.all!==true)send('all');
+   send('remove-rsi');send('remove-stoch');
+   setTimeout(()=>{if(generation!==nativeStudyGeneration||$('#symbol')?.value!==target)return;send('ma');send('bb')},650);
  };
- // Initial attempt plus bounded retries while the chart iframe/Vue widget mounts.
- dispatchMissing();
- [2400,5600,9200].forEach(delay=>setTimeout(dispatchMissing,delay));
+ dispatch();
+ [4200,9000].forEach(delay=>setTimeout(dispatch,delay));
 }
 // v4.5.20: retry native overlays after both initial chart discovery and asset switches.
 // Re-apply studies and resend native chart marks/lines after the new pane exists.
