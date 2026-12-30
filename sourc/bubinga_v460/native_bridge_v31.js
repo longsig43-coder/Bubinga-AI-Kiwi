@@ -3331,7 +3331,7 @@
     return [req?.target,canvas.width,canvas.height,Math.round(rect.left),Math.round(rect.top),Math.round(rect.width),Math.round(rect.height),req?.indicatorsEnabled,req?.nativeStudiesPresent?.ma,req?.nativeStudiesPresent?.bb,tail,marks,pixels,extra].join('~');
   }
   function bstLwRasterReadGroups(canvas){
-    const old=bstLwRasterPixelCache.get(canvas);if(old&&Date.now()-old.at<10000&&canvas.width===old.width&&canvas.height===old.height)return old.groups;
+    const old=bstLwRasterPixelCache.get(canvas);if(old&&Date.now()-old.at<720&&canvas.width===old.width&&canvas.height===old.height)return old.groups;
     try{const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return null;const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;const groups=bstLwRasterColumnsFromPixels(canvas.width,canvas.height,data);bstLwRasterPixelCache.set(canvas,{at:Date.now(),width:canvas.width,height:canvas.height,groups});return groups}catch(e){return null}
   }
   // v4.5.43: if OHLC-to-pixel matching cannot be proven, indicators are still
@@ -3339,25 +3339,56 @@
   // EMA/BB are affine-invariant: smoothing close-Y pixels produces the same
   // screen geometry as smoothing close prices. This avoids inventing a price
   // scale or refusing all indicators because the feed history has gaps.
+  // Smooth only the SVG geometry, never the EMA/BB values. PCHIP-style
+  // monotone cubic interpolation removes candle-to-candle corners without
+  // overshoot, false peaks, or extra signal latency. Works in either direction.
   function bstLwSmoothPath539(points,maxGapPx=Infinity){
     if(!Array.isArray(points)||points.length<2)return '';
-    const p=points.filter(q=>Number.isFinite(q?.x)&&Number.isFinite(q?.y));if(p.length<2)return '';
-    const chunks=[];let chunk=[];for(const q of p){if(chunk.length&&q.x-chunk[chunk.length-1].x>maxGapPx){if(chunk.length>1)chunks.push(chunk);chunk=[];}chunk.push(q)}if(chunk.length>1)chunks.push(chunk);
-    const path=[];for(const part of chunks){
-      path.push(`M ${part[0].x.toFixed(2)} ${part[0].y.toFixed(2)}`);
-      for(let i=0;i<part.length-1;i++){
-        const a=part[i],b=part[i+1],prev=part[i-1]||a,next=part[i+2]||b,dx=b.x-a.x;
-        let c1x=a.x+(b.x-prev.x)/6,c2x=b.x-(next.x-a.x)/6;
-        let c1y=a.y+(b.y-prev.y)/6,c2y=b.y-(next.y-a.y)/6;
-        c1x=Math.max(a.x+dx*.18,Math.min(a.x+dx*.48,c1x));
-        c2x=Math.max(a.x+dx*.52,Math.min(b.x-dx*.18,c2x));
-        // No overshoot: rounded corners stay within neighbouring price samples.
-        const lo=Math.min(a.y,b.y),hi=Math.max(a.y,b.y),pad=Math.min(2.5,Math.abs(b.y-a.y)*.08);
-        c1y=Math.max(lo-pad,Math.min(hi+pad,c1y));c2y=Math.max(lo-pad,Math.min(hi+pad,c2y));
-        path.push(`C ${c1x.toFixed(2)} ${c1y.toFixed(2)} ${c2x.toFixed(2)} ${c2y.toFixed(2)} ${b.x.toFixed(2)} ${b.y.toFixed(2)}`);
+    const clean=points.filter(q=>Number.isFinite(q?.x)&&Number.isFinite(q?.y));
+    if(clean.length<2)return '';
+    const chunks=[];let part=[],direction=0;
+    for(const q of clean){
+      if(part.length){
+        const dx=q.x-part[part.length-1].x,dir=Math.sign(dx);
+        if(!dir)continue;
+        if((direction&&dir!==direction)||Math.abs(dx)>maxGapPx){
+          if(part.length>1)chunks.push(part);
+          part=[];direction=0;
+        }
+        if(!direction)direction=dir;
       }
+      part.push(q);
     }
-    return path.join(' ');
+    if(part.length>1)chunks.push(part);
+    const makeChunk=pts=>{
+      const n=pts.length,dir=Math.sign(pts[n-1].x-pts[0].x)||1;
+      const h=[],delta=[],tangent=new Array(n).fill(0);
+      for(let i=0;i<n-1;i++){h[i]=Math.max(1e-6,Math.abs(pts[i+1].x-pts[i].x));delta[i]=(pts[i+1].y-pts[i].y)/h[i];}
+      tangent[0]=delta[0];tangent[n-1]=delta[n-2];
+      for(let i=1;i<n-1;i++){
+        const a=delta[i-1],b=delta[i];
+        if(a===0||b===0||a*b<0){tangent[i]=0;continue;}
+        const w1=2*h[i]+h[i-1],w2=h[i]+2*h[i-1];
+        tangent[i]=(w1+w2)/(w1/a+w2/b);
+      }
+      const cmds=[`M ${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`];
+      for(let i=0;i<n-1;i++){
+        const a=pts[i],b=pts[i+1],step=h[i],slope=delta[i];
+        let m0=tangent[i],m1=tangent[i+1];
+        if(Math.abs(slope)<1e-10){m0=0;m1=0;}
+        else{
+          let alpha=m0/slope,beta=m1/slope;
+          if(alpha<0){m0=0;alpha=0;}if(beta<0){m1=0;beta=0;}
+          const norm=alpha*alpha+beta*beta;
+          if(norm>9){const scale=3/Math.sqrt(norm);m0=scale*alpha*slope;m1=scale*beta*slope;}
+        }
+        const c1x=a.x+dir*step/3,c2x=b.x-dir*step/3;
+        const c1y=a.y+m0*step/3,c2y=b.y-m1*step/3;
+        cmds.push(`C ${c1x.toFixed(2)} ${c1y.toFixed(2)} ${c2x.toFixed(2)} ${c2y.toFixed(2)} ${b.x.toFixed(2)} ${b.y.toFixed(2)}`);
+      }
+      return cmds.join(' ');
+    };
+    return chunks.map(makeChunk).join(' ');
   }
   function bstLwVisibleMarkerIndex(rows,visibleStart,anchorIndex,time,priceHint,priceField,interval){
     const t=bstLwTime(time);if(!Number.isFinite(t)||!Array.isArray(rows)||visibleStart<0||anchorIndex>=rows.length||visibleStart>anchorIndex)return -1;
@@ -3423,8 +3454,10 @@
       }
       // A very light BB fill improves readability without hiding the candles.
       if(drawBb&&paths.BB上限?.length>=2&&paths.BB下限?.length>=2){
-        const top=paths.BB上限,bottom=paths.BB下限,band=`M ${top.map(p=>`${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(' L ')} L ${bottom.slice().reverse().map(p=>`${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(' L ')} Z`;
-        bstLwRasterSvgEl('path',{d:band,fill:'#A99AFF','fill-opacity':'.075',stroke:'none'},svg);
+        const top=bstLwSmoothPath539(paths.BB上限,medianSpacing*1.8*rect.width/canvas.width);
+        const bottom=bstLwSmoothPath539(paths.BB下限.slice().reverse(),medianSpacing*1.8*rect.width/canvas.width);
+        const band=top&&bottom?top+' '+bottom+' Z':'';
+        if(band)bstLwRasterSvgEl('path',{d:band,fill:'#A99AFF','fill-opacity':'.065',stroke:'none'},svg);
         const bandEl=svg.lastElementChild;if(bandEl&&svg.firstChild!==bandEl)svg.insertBefore(bandEl,svg.firstChild);
       }
       const structure=bstLwPixelStructure(svg,rect,canvas,ordered);
@@ -3531,8 +3564,20 @@
       const barsWindow=bars.slice(fit.start,fit.end+1),alignedVideo=bstLwResampleVideo(req?.videoSeries,interval,sourceInterval),features=bstLwIndicators(bars,alignedVideo),featureMaps={};
       for(const [key,arr] of Object.entries(features))if(Array.isArray(arr))featureMaps[key]=new Map(arr.filter(q=>Number.isFinite(Number(q.value))).map(q=>[q.time,q.value]));
       const native=req?.nativeStudiesPresent||{},defs=[...(req?.indicatorsEnabled!==false&&native.ma!==true?[['ema9','#FFD84D',2.8,''],['ema20','#24D8D0',2.6,'']]:[]),...(req?.indicatorsEnabled!==false&&native.bb!==true&&!req?.hideBb?[['bbUpper','#AFA0FF',1.45,''],['bbMid','#E3DCFF',1.25,'6 4'],['bbLower','#AFA0FF',1.45,'']]:[]),...(req?.indicatorsEnabled!==false?[['stBull','#36DDA0',1.9,''],['stBear','#FF7189',1.9,''],['zoneTop','#E4B85F',1.1,'5 4'],['zoneBottom','#E4B85F',1.1,'5 4'],['zoneMid','#F3D799',.95,'2 4']]:[])];
-      let indicatorPoints=0,indicatorLines=0;
-      if(req?.indicatorsEnabled!==false){for(const [key,color,width,dash] of defs){const pts=[];for(let i=fit.start;i<=fit.end;i++){const b=bars[i],v=featureMaps[key].get(b.t);if(!Number.isFinite(v))continue;const x=xOf(i),y=yOf(v);if(Number.isFinite(x)&&Number.isFinite(y)&&y>-80&&y<rect.height+80)pts.push(`${x.toFixed(2)},${y.toFixed(2)}`)}if(pts.length>=2){const points=pts.join(' ');bstLwRasterSvgEl('polyline',{points,fill:'none',stroke:'#061522','stroke-width':width+1.35,'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':dash||'','vector-effect':'non-scaling-stroke',opacity:.78},svg);bstLwRasterSvgEl('polyline',{points,fill:'none',stroke:color,'stroke-width':width,'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':dash||'','vector-effect':'non-scaling-stroke',opacity:key.startsWith('bb')?.9:1},svg);indicatorLines++;indicatorPoints+=pts.length}}}
+      let indicatorPoints=0,indicatorLines=0;const indicatorPaths={};
+      const candleGaps=groups.slice(1).map((g,i)=>g.cx-groups[i].cx).filter(x=>x>=3&&x<canvas.width*.25).sort((a,b)=>a-b);
+      const medianSpacing=candleGaps.length?candleGaps[Math.floor(candleGaps.length/2)]:Math.max(8,canvas.width/Math.max(20,groups.length));
+      const smoothGap=medianSpacing*2.15*rect.width/canvas.width;
+      if(req?.indicatorsEnabled!==false){for(const [key,color,width,dash] of defs){
+        const pts=[];for(let i=fit.start;i<=fit.end;i++){const b=bars[i],v=featureMaps[key].get(b.t);if(!Number.isFinite(v))continue;const x=xOf(i),y=yOf(v);if(Number.isFinite(x)&&Number.isFinite(y)&&y>-80&&y<rect.height+80)pts.push({x,y});}
+        const d=bstLwSmoothPath539(pts,smoothGap);
+        if(d){indicatorPaths[key]=pts;bstLwRasterSvgEl('path',{d,fill:'none',stroke:'#061522','stroke-width':width+1.35,'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':dash||'','vector-effect':'non-scaling-stroke',opacity:.78},svg);bstLwRasterSvgEl('path',{d,fill:'none',stroke:color,'stroke-width':width,'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':dash||'','vector-effect':'non-scaling-stroke',opacity:key.startsWith('bb')?.9:1},svg);indicatorLines++;indicatorPoints+=pts.length;}
+      }}
+      if(indicatorPaths.bbUpper?.length>=2&&indicatorPaths.bbLower?.length>=2){
+        const top=bstLwSmoothPath539(indicatorPaths.bbUpper,smoothGap);
+        const bottom=bstLwSmoothPath539(indicatorPaths.bbLower.slice().reverse(),smoothGap);
+        if(top&&bottom){const band=top+' '+bottom+' Z';bstLwRasterSvgEl('path',{d:band,fill:'#A99AFF','fill-opacity':'.055',stroke:'none','pointer-events':'none'},svg);const el=svg.lastElementChild;if(el&&svg.firstChild!==el)svg.insertBefore(el,svg.firstChild);}
+      }
       const structureData=bstLwBuildStructureSeries(barsWindow),structureMeta=structureData.meta||{};
       const trendHigh=structureMeta.trendResistancePair?[structureMeta.trendResistancePair.a,structureMeta.trendResistancePair.b].map(p=>({x:xOf(p.index+fit.start),y:yOf(p.price)})):[];
       const trendLow=structureMeta.trendSupportPair?[structureMeta.trendSupportPair.a,structureMeta.trendSupportPair.b].map(p=>({x:xOf(p.index+fit.start),y:yOf(p.price)})):[];
