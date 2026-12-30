@@ -37,8 +37,8 @@ assert.ok(bridge.includes("const expected=action==='ma'?2:action==='bb'?1:action
 assert.ok(bridge.includes(":{ma:2,bb:1};"));
 assert.ok(bridge.includes("await removeKinds(f.c,'rsi')"));
 assert.ok(bridge.includes("await removeKinds(f.c,'stoch')"));
-assert.ok(panel.includes("const VERSION = '4.8.6'"));
-assert.ok(aiPanel.includes('AI詳細 4.8.6'));
+assert.ok(panel.includes("const VERSION = '4.8.7'"));
+assert.ok(aiPanel.includes('AI詳細 4.8.7'));
 
 // Chart operations are routed only to the iframe owning the visible chart.
 assert.ok(frameAgent.includes("const cmd=String(m.cmd||''),chartOwner=hasVisibleLightweightRoot532()"));
@@ -73,5 +73,40 @@ assert.ok(frameAgent.includes('payload.sourceBars.slice(-3)'),'fast overlay refr
 assert.ok(aiPanel.includes('setInterval(()=>requestLightweightOverlayFast527(false),1000)'),'live indicator refresh must run at 1-second cadence');
 assert.ok(aiPanel.includes('BubingaLivePreview.current(d,Date.now())'),'forming 1-minute candle must be used for low-latency right-edge updates');
 
+
+
+ // Chart pan/zoom must invalidate and reproject the overlay during the gesture.
+ const restoreStart=bridge.indexOf('function bstLwScheduleRestore540(root,reason=');
+ const restoreEnd=bridge.indexOf('function bstLwObserveRoots540()',restoreStart);
+ assert.ok(restoreStart>=0&&restoreEnd>restoreStart,'chart restore scheduler must exist');
+ const restoreBlock=bridge.slice(restoreStart,restoreEnd);
+ assert.ok(restoreBlock.includes('if(bstLwResizeTimer540)return;'),'gesture redraw must be throttled, not debounced until gesture ends');
+ assert.ok(restoreBlock.includes('?72:110'),'gesture redraw target is under 100ms');
+ assert.ok(bridge.includes("document.addEventListener('pointermove',bstLwRasterInvalidateFromEvent540"),'mouse/touch drag motion must invalidate chart overlay');
+ assert.ok(bridge.includes("document.addEventListener('touchmove',bstLwRasterInvalidateFromEvent540"),'touch pan/pinch must invalidate chart overlay');
+ assert.ok(bridge.includes("document.addEventListener('wheel',bstLwRasterInvalidateFromEvent540"),'wheel zoom must invalidate chart overlay');
+
+ // The active direction arrow is below the current candle for BUY and above for SELL.
+ const pointStart=bridge.indexOf('function bst3321SignalPoint(s,tvBars,sourceBars){');
+ const pointEnd=bridge.indexOf('async function bst31CreateSignal',pointStart);
+ assert.ok(pointStart>=0&&pointEnd>pointStart);
+ const pointBlock=bridge.slice(pointStart,pointEnd);
+ assert.ok(pointBlock.includes("isBuy?q.l-pad:q.h+pad"),'BUY/HIGH must anchor below candle; SELL/LOW above candle');
+ const createStart=bridge.indexOf('async function bst31CreateSignal(chart,s,pt=null){');
+ const createEnd=bridge.indexOf('async function bst3324OwnedSignalExists',createStart);
+ const createBlock=bridge.slice(createStart,createEnd);
+ assert.ok(createBlock.includes("dir==='BUY'?p-gap:p+gap"),'signal caption must stay on the same side as the arrow');
+
+ // The panel only emits a live arrow when the next-entry window and live candle are verified.
+ const liveStart=aiPanel.indexOf('function nativeSignalPayload(displayDirection){');
+ const liveEnd=aiPanel.indexOf('function nativeMonitorMarks527',liveStart);
+ assert.ok(liveStart>=0&&liveEnd>liveStart);
+ const liveBlock=aiPanel.slice(liveStart,liveEnd);
+ assert.ok(liveBlock.includes('entryAt===currentStart'),'signal must be tied to the current entry candle');
+ assert.ok(liveBlock.includes('now-currentStart<=windowMs'),'signal must be limited to the live entry window');
+ assert.ok(liveBlock.includes('markerBar.t!==currentStart'),'signal must not use stale or unrelated candles');
+ assert.ok(liveBlock.includes('current:true,result:\'PENDING\''),'current signal must use the unique live-marker slot');
+ assert.ok(liveBlock.includes('BubingaLivePreview.current(d,now)'),'current signal needs a fresh live candle');
+ assert.ok(aiPanel.includes('setInterval(()=>requestLiveSignalFast527(false),1000)'),'live signal eligibility must be reevaluated every second');
 
 console.log('native_study_api: all tests passed');
