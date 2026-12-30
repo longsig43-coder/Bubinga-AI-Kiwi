@@ -1621,9 +1621,8 @@
     }catch(_){}
   }
   async function bstMenuOpen778(){
-    // Never open Bubinga's visible indicator picker automatically.
-    // A previously-open menu may be read, but this routine never clicks toolbar.
-    return bstMenuRoot778();
+    // API-only insertion: never open or focus the visible Bubinga picker.
+    return null;
   }
   function bstMenuDismiss778(){
     try{
@@ -1687,42 +1686,15 @@
     }catch(_){return null;}
   }
   async function bstNativeMenuAddOne778(target,kind,index){
-    const cacheKey=String(target||'ACTIVE')+':'+kind+':'+index;
-    if(bstNativeMenuAdded778.has(cacheKey))return {ok:true,already:true,label:bstNativeMenuAdded778.get(cacheKey)};
-    const alias=kind==='ma'?['EMA','指数平滑移動平均','指数移動平均','Moving Average Exponential','Exponential Moving Average']:
-      kind==='bb'?['ボリンジャー','Bollinger Bands']:
-      kind==='rsi'?['RSI','相対力指数','Relative Strength Index']:
-      ['ストキャスティクス','Stochastic','Stoch'];
-    let last='INDICATOR_MENU_NOT_FOUND',trace=[];
-    for(const query of alias){
-      const menu=await bstMenuOpen778();
-      if(!menu){last='INDICATOR_SEARCH_FIELD_NOT_FOUND';trace.push({query,step:'OPEN',ok:false});break;}
-      if(!bstMenuSetSearch778(menu.input,query)){last='SEARCH_INPUT_REJECTED';trace.push({query,step:'INPUT',ok:false,source:menu.source});continue;}
-      await bstMenuWait778(520);
-      let current=bstMenuRoot778()||menu;
-      let label=bstMenuClickResult778(current.root,kind);
-      if(!label){
-        await bstMenuWait778(700);
-        current=bstMenuRoot778()||menu;
-        label=bstMenuClickResult778(current.root,kind);
-      }
-      trace.push({query,step:'RESULT',ok:!!label,source:current.source||menu.source});
-      if(label){
-        bstNativeMenuAdded778.set(cacheKey,label);
-        await bstMenuWait778(550);
-        return {ok:true,label,query,index,method:'BUBINGA_STANDARD_MENU',menuSource:menu.source,
-          resultTrace:trace,selection:'MENU_ROW_CLICKED'};
-      }
-      last='STANDARD_INDICATOR_RESULT_NOT_FOUND:'+query;
-    }
-    return {ok:false,reason:last,kind,index,resultTrace:trace};
+    return {ok:false,reason:'NATIVE_API_ONLY_MENU_DISABLED',target,kind,index};
   }
   async function bstNativeMenuAdd778(target,action){
-    // The UI fallback is deliberately disabled. The main handler uses the
-    // chart API only; when unavailable, fail without opening a menu/keyboard.
+    // Never open Bubinga's indicator list in the foreground. The main handler
+    // first tries the native chart API. If unavailable, fail closed without
+    // clicking the toolbar or focusing the search field.
     bstMenuDismiss778();
-    return {ok:false,method:'BUBINGA_STANDARD_MENU',reason:'NATIVE_API_UNAVAILABLE_MENU_SUPPRESSED',
-      target,action,detail:'標準メニューは開かず、チャートAPIのみで追加します。'};
+    return {ok:false,method:'MENU_SUPPRESSED',reason:'NATIVE_API_UNAVAILABLE_MENU_SUPPRESSED',
+      target,action,detail:'一覧を開かず、標準チャートAPIのみで追加します。'};
   }
   document.addEventListener('bst-native-request-204',async()=>{
     try{
@@ -1815,6 +1787,12 @@
           let beforePaneCount=NaN;
           if((action==='rsi'||action==='stoch')&&typeof f.c.getPanes==='function'){
             try{const pp=await Promise.resolve(f.c.getPanes()||[]);beforePaneCount=Array.isArray(pp)?pp.length:NaN}catch(_){}
+          }
+          // Keep only EMA and Bollinger Bands in the default set. Remove
+          // RSI and Stochastic studies left by earlier builds from this chart.
+          if(action==='all'){
+            try{await removeKinds(f.c,'rsi')}catch(_){}
+            try{await removeKinds(f.c,'stoch')}catch(_){}
           }
           const result=await preset(f.c,rawAction,f.owner||null);
           const expected=action==='ma'?2:action==='bb'?1:action==='rsi'?1:action==='stoch'?1:5;
