@@ -12,7 +12,7 @@ assert.match(bridge, /createOne\\(chart,nm,\\{length:len\\},ov\\)/);
 assert.match(bridge, /getStudyInputs\\('Bollinger Bands'\\)/);
 assert.match(bridge, /inputMode:'named-object'/);
 assert.match(bridge, /how:'study-list'/);
-assert.doesNotMatch(bridge, /createOne\\(chart,nm,\\[len,'close',0\\]/);
+assert.equal(bridge.includes("createOne(chart,nm,[len,'close',0]"), false);
 
 // The visible Bubinga picker must never be opened by an automatic sync.
 const openStart = bridge.indexOf('async function bstMenuOpen778(){');
