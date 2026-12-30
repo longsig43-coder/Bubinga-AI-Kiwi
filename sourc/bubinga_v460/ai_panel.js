@@ -1736,7 +1736,7 @@ if(!standalone){
   }catch(_){}
  }
  setInterval(requestChartNow,8000);
- setInterval(()=>requestLightweightOverlayFast527(false),1300);
+ setInterval(()=>requestLightweightOverlayFast527(false),1000);
  setTimeout(()=>{requestChartNow();requestLightweightOverlayFast527(true)},1400);
  if(!standalone)setTimeout(()=>{const target=$('#symbol')?.value;if(target&&nativeStudiesEnabled&&!document.hidden)requestNativeStudies(target,true)},2100);
   if(!standalone)try{chrome.storage.local.get(['bai_native_draw_v520'],r=>{if(typeof r.bai_native_draw_v520==='boolean'){nativeOptIn=r.bai_native_draw_v520;$('#nativeDraw').checked=nativeOptIn;}notifyUnifiedNativeState(nativeOptIn,nativeOptIn?'本体チャートへの方向矢印表示はONです。○×の結果マーカーは使用しません。':'本体チャートへの方向矢印表示はOFFです。');requestChartNow(true);});}catch(_){}
