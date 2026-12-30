@@ -2795,21 +2795,6 @@
     const map=new Map();for(const b of bars){const t=Math.floor(b.t/seconds)*seconds;let x=map.get(t);if(!x){x={t,o:b.o,h:b.h,l:b.l,c:b.c,v:Number.isFinite(Number(b.v))?Number(b.v):0};map.set(t,x)}else{x.h=Math.max(x.h,b.h);x.l=Math.min(x.l,b.l);x.c=b.c;x.v+=Number.isFinite(Number(b.v))?Number(b.v):0}}
     return [...map.values()].sort((a,b)=>a.t-b.t);
   }
-  function bstLwResampleVideo(video,interval,sourceInterval){
-    if(!video||!Number.isFinite(interval)||!Number.isFinite(sourceInterval)||interval<=sourceInterval*1.05)return video||{};
-    const out={...video};
-    for(const key of ['stBull','stBear','zoneTop','zoneBottom','zoneMid']){
-      const rows=Array.isArray(video[key])?video[key]:[],groups=new Map();
-      for(const q of rows){const t=Number(q?.time),v=Number(q?.value);if(!Number.isFinite(t))continue;const bucket=Math.floor(t/interval)*interval;let g=groups.get(bucket);if(!g){g={time:bucket,value:NaN};groups.set(bucket,g);}if(!Number.isFinite(v))continue;
-        if(key==='zoneTop')g.value=Number.isFinite(g.value)?Math.max(g.value,v):v;
-        else if(key==='zoneBottom')g.value=Number.isFinite(g.value)?Math.min(g.value,v):v;
-        else g.value=v;
-      }
-      out[key]=[...groups.values()].sort((a,b)=>a.time-b.time).map(q=>Number.isFinite(q.value)?q:{time:q.time});
-    }
-    out.signals=(Array.isArray(video.signals)?video.signals:[]).map(q=>({...q,entry:Math.floor(Number(q.entry)/interval)*interval})).filter(q=>Number.isFinite(q.entry));
-    return out;
-  }
   function bstLwIndicators(bars){
     // Keep this renderer focused on EMA9/20 and Bollinger Bands. Video-derived
     // SuperTrend/zone overlays duplicated other panel lines and are not drawn.
