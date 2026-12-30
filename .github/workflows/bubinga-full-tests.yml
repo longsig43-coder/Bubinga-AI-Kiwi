@@ -1,5 +1,6 @@
-# v4.9.0: lower visible-candle pivot thresholds and add robust resistance/support level and trendline fallbacks.
-# v4.9.0: restore visible-candle-body EMA/BB fallback when strict price-axis calibration is unavailable; remove unused ST-LR/zone overlays.
+# v4.9.1: ensure transparent currency picker mask always disposes on setup failure; suspend rather than delete native chart overlays while replacement chart mounts.
+# v4.9.1: lower visible-candle pivot thresholds and add robust resistance/support level and trendline fallbacks.
+# v4.9.1: restore visible-candle-body EMA/BB fallback when strict price-axis calibration is unavailable; remove unused ST-LR/zone overlays.
 
 
 
@@ -35,10 +36,10 @@ jobs:
       - name: Build Kiwi extension ZIP
         run: |
           cd sourc/bubinga_v460
-          zip -r ../../Bubinga_AI_Kiwi_v4.9.0.zip . -x "./tests/*" "./package.json" "./package-lock.json"
+          zip -r ../../Bubinga_AI_Kiwi_v4.9.1.zip . -x "./tests/*" "./package.json" "./package-lock.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: Bubinga_AI_Kiwi_v4.9.0
-          path: Bubinga_AI_Kiwi_v4.9.0.zip
+          name: Bubinga_AI_Kiwi_v4.9.1
+          path: Bubinga_AI_Kiwi_v4.9.1.zip
           if-no-files-found: error
           retention-days: 30
