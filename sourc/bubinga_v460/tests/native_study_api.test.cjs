@@ -23,6 +23,14 @@ assert.match(panel, /const VERSION = '4.8.2'/,
 
 assert.match(bridge, /bstNativeMenuAdd778/,
   'standard Bubinga indicator menu fallback must exist');
+assert.match(bridge, /function bstMenuConceal778\(menu\)/,
+  'Bubinga indicator drawer must be concealed while native studies are selected');
+assert.match(bridge, /setProperty\('filter','opacity\(0\)'/,
+  'native indicator drawer must remain measurable but visually hidden');
+assert.match(bridge, /menu\.input\?\.blur\(\)/,
+  'mobile indicator search must be blurred to avoid opening the on-screen keyboard');
+assert.match(bridge, /action==='all'\?\['ma','bb'\]/,
+  'automatic native additions must be limited to EMA and Bollinger Bands');
 assert.match(bridge, /BUBINGA_STANDARD_MENU/,
   'menu fallback results must be tagged as standard Bubinga indicators');
 assert.match(bridge, /スクリプト名/,
