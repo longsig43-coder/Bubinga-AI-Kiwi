@@ -2773,6 +2773,22 @@
       return {ok:true,bars:best.bars,label:best.label,seriesType:best.typeHint,count:best.bars.length,quoteClose,quoteGap:best.quoteGap,candidates:candidates.length,scanned};
     }catch(e){return {ok:false,reason:'NATIVE_CANDLE_READ_ERROR',detail:String(e?.message||e).slice(0,120)}}
   }
+  function bstLwSetOwnedVisible540(chart,visible){
+    try{
+      const state=bstLwOwned.get(chart);if(!state)return 0;let changed=0;
+      for(const series of Object.values(state.series||{})){
+        try{if(typeof series?.applyOptions==='function'){series.applyOptions({visible:!!visible});changed++;}}catch(_){}
+      }
+      try{if(!visible)state.markerPlugin?.setMarkers?.([])}catch(_){}
+      if(!visible){state.markerApplied=false;state.lastMarkerSignature='';}
+      return changed;
+    }catch(_){return 0}
+  }
+  function bstLwSetFoundOwnedVisible540(found,visible){
+    let changed=0;
+    for(const item of found?.charts||[])if(item?.chart)changed+=bstLwSetOwnedVisible540(item.chart,visible);
+    return changed;
+  }
   async function bstLwClearOwned(chart){
     try{const state=bstLwOwned.get(chart);if(!state)return 0;let removed=0;
       for(const series of Object.values(state.series||{})){try{series?.setMarkers?.([])}catch(_){}try{if(series&&typeof chart.removeSeries==='function'){chart.removeSeries(series);removed++}}catch(_){}}
@@ -3718,7 +3734,16 @@
       if(fallback.ok||fallback.overlayPreserved)return {...fallback,apiCandidates:found.charts.length,roots:found.roots,scanned:found.scanned,apiReason:'LIGHTWEIGHT_API_DISCOVERY_TEMPORARILY_UNAVAILABLE'};
       return {...fallback,reason:fallback.reason||'LIGHTWEIGHT_ROOT_NOT_FOUND',apiCandidates:found.charts.length,roots:found.roots,scanned:found.scanned,bars:sourceBars.length};
     }
-    if(!matched.length){let cleared=0;for(const q of found.charts)if(q.root)cleared+=await bstLwClearOwned(q.chart);const fallback=bstLwRasterFallback(req,found,sourceBars,items,target);return {...fallback,apiCandidates:found.charts.length,roots:found.roots,scanned:found.scanned,cleared,apiReason:'LIGHTWEIGHT_API_NOT_EXPOSED'}};
+    if(!matched.length){
+      // During a currency switch Bubinga briefly tears down/rebuilds its chart
+      // facade. Do not delete owned series from every chart on a transient
+      // target mismatch; hide only extension-owned lines until the new target
+      // is verified. The next matched request reuses and refreshes these series.
+      const suspended=bstLwSetFoundOwnedVisible540(found,false);
+      const fallback=bstLwRasterFallback(req,found,sourceBars,items,target);
+      return {...fallback,apiCandidates:found.charts.length,roots:found.roots,scanned:found.scanned,
+        suspended,apiReason:'CHART_SWITCH_TRANSITION',preservedOwnedSeries:true};
+    }
     const f=matched[0],chart=f.chart,root=f.root;
     const nativeCandleRead=bstLwNativeSeriesBars540(chart,root);
     const nativeCandleBars=nativeCandleRead?.ok?bstLwNormalizeBars(nativeCandleRead.bars):[];
@@ -3726,11 +3751,11 @@
     // time values and history loaded by this visible chart. Feed OHLC remains fallback.
     const useNativeCandles=nativeCandleBars.length>=20&&(nativeCandleRead.quoteClose!=null||nativeCandleBars.length>=sourceBars.length);
     const bars0=useNativeCandles?nativeCandleBars:sourceBars;
-    if(!bars0.length){await bstLwClearOwned(chart);return {ok:false,reason:'SOURCE_BARS_EMPTY',target,api:f.label,nativeCandleRead}};
+    if(!bars0.length){bstLwSetOwnedVisible540(chart,false);return {ok:false,reason:'SOURCE_BARS_TEMPORARILY_EMPTY',target,api:f.label,nativeCandleRead,preservedOwnedSeries:true};}
     const interval=bstLwInterval(root,bars0,interval0),sourceInterval=interval0;
-    if(interval+0.5<sourceInterval){await bstLwClearOwned(chart);return {ok:false,reason:'SOURCE_INTERVAL_TOO_COARSE',target,interval,sourceInterval,api:f.label}};
+    if(interval+0.5<sourceInterval){bstLwSetOwnedVisible540(chart,false);return {ok:false,reason:'SOURCE_INTERVAL_TEMPORARILY_COARSE',target,interval,sourceInterval,api:f.label,preservedOwnedSeries:true};}
     const bars=interval>sourceInterval?bstLwAggregate(bars0,interval):bars0;
-    if(bars.length<9){await bstLwClearOwned(chart);return {ok:false,reason:'INSUFFICIENT_BARS_FOR_EMA9',target,bars:bars.length,interval,api:f.label}};
+    if(bars.length<9){bstLwSetOwnedVisible540(chart,false);return {ok:false,reason:'BARS_TEMPORARILY_INSUFFICIENT',target,bars:bars.length,interval,api:f.label,preservedOwnedSeries:true};}
     let state=bstLwOwned.get(chart);if(!state){state={series:{},lastMarks:[],root,interval,api:f.label};bstLwOwned.set(chart,state)}state.root=root;state.interval=interval;
     const features=bstLwIndicators(bars),closeData=bars.map(b=>({time:b.t,value:b.c})),indicatorsEnabled=req?.indicatorsEnabled!==false,native=req?.nativeStudiesPresent||{};
     const styles={ema9:{color:'#FFE04A',lineWidth:3.4,priceLineVisible:false,lastValueVisible:false,title:'EMA9'},ema20:{color:'#16E0D0',lineWidth:3.0,priceLineVisible:false,lastValueVisible:false,title:'EMA20'},bbUpper:{color:'#AFA0FF',lineWidth:1.9,priceLineVisible:false,lastValueVisible:false,title:'BB Upper'},bbMid:{color:'#E3DCFF',lineWidth:1.6,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'BB Middle'},bbLower:{color:'#AFA0FF',lineWidth:1.9,priceLineVisible:false,lastValueVisible:false,title:'BB Lower'},markers:{color:'rgba(0,0,0,0)',lineVisible:false,lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'Bubinga markers'}};
@@ -3790,6 +3815,9 @@
     }
     // Lightweight Charts v5 exposes series marker plugins rather than the v4
     // setMarkers method. Both paths use a dedicated extension-owned series.
+    // A verified new-symbol chart is ready: restore the extension-owned
+    // series after any temporary switch-transition suspension.
+    bstLwSetOwnedVisible540(chart,true);
     const indicatorsOk=indicatorsEnabled?Object.entries(counts).every(([,v])=>v===true):true;
     const marksOk=markers.length===0||markerCount===markers.length;
     let offscreenMarkerCount=0;try{const vr=chart.timeScale?.().getVisibleRange?.();if(vr){const from=bstLwTime(vr.from),to=bstLwTime(vr.to);if(Number.isFinite(from)&&Number.isFinite(to))offscreenMarkerCount=markers.filter(m=>m.time<from||m.time>to).length}}catch(_){}
