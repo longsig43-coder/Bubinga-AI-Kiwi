@@ -69,7 +69,7 @@ assert.ok(bridge.includes('bstLwSmoothPath539(pts,smoothGap)'),'OHLC indicator l
 assert.ok(bridge.includes('bstLwSmoothPath539(indicatorPaths.bbUpper,smoothGap)'),'Bollinger upper band fill must use the same smooth geometry');
 assert.ok(bridge.includes('Date.now()-old.at<720'),'pixel candle cache must refresh within 720ms');
 assert.ok(frameAgent.includes('now-lastLightweightAt540<650'),'unchanged/rapid overlay requests must be coalesced safely');
-assert.ok(frameAgent.includes('payload?.sourceBars.slice(-3)'),'fast overlay refresh key must include latest candle data');
+assert.ok(frameAgent.includes('payload.sourceBars.slice(-3)'),'fast overlay refresh key must include latest candle data');
 assert.ok(aiPanel.includes('setInterval(()=>requestLightweightOverlayFast527(false),1000)'),'live indicator refresh must run at 1-second cadence');
 assert.ok(aiPanel.includes('BubingaLivePreview.current(d,Date.now())'),'forming 1-minute candle must be used for low-latency right-edge updates');
 
