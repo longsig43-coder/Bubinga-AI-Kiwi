@@ -1,6 +1,6 @@
 name: Bubinga full regression and package
-# v4.8.4: automatic indicator synchronization no longer opens Bubinga's visible indicator picker; native chart API only.
-# v4.8.4: Native chart commands run only in the iframe that owns the visible Lightweight Charts root; unrelated frames can no longer overwrite the native-indicator result.
+# v4.8.5: fix false 5-study verification; default preset is EMA9/20 + BB only, with RSI/Stoch cleanup and no picker UI.
+# v4.8.5: Native chart commands run only in the iframe that owns the visible Lightweight Charts root; unrelated frames can no longer overwrite the native-indicator result.
 # v4.6.3: rebuild from the latest indicator-overlay fixes.
 
 on:
@@ -30,10 +30,10 @@ jobs:
       - name: Build Kiwi extension ZIP
         run: |
           cd sourc/bubinga_v460
-          zip -r ../../Bubinga_AI_Kiwi_v4.8.4.zip . -x "./tests/*" "./package.json" "./package-lock.json"
+          zip -r ../../Bubinga_AI_Kiwi_v4.8.5.zip . -x "./tests/*" "./package.json" "./package-lock.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: Bubinga_AI_Kiwi_v4.8.4
-          path: Bubinga_AI_Kiwi_v4.8.4.zip
+          name: Bubinga_AI_Kiwi_v4.8.5
+          path: Bubinga_AI_Kiwi_v4.8.5.zip
           if-no-files-found: error
           retention-days: 30
