@@ -53,8 +53,8 @@ assert.match(frameAgent, /if\(cmd==='LINES'\)\{if\(chartOwner\)/,
 assert.match(frameAgent, /if\(cmd==='SIGNAL'\)\{if\(chartOwner\)/,
   'signal drawing must not be attempted in unrelated nested frames');
 assert.match(aiPanel, /observedMatch=!!\(observed\?\.row\?\.ok===true&&currencyName430\(observed\.symbol\)===wanted/, 'fresh matching chart reports must verify the active mobile chart when host tab DOM metadata is missing');
-assert.match(aiPanel, /visibleRoots\(doc,depth=0\)/, 'active chart tab and visible chart roots must be scanned across same-origin iframe documents');
-assert.match(aiPanel, /activeTabUnique=normalizedActive\.length===1&&matches\.length===1&&activeDocs>=1/, 'exactly one active asset tab must be verified before standard study insertion');
+assert.match(aiPanel, /visibleRoots=\(doc,depth=0\)/, 'active chart tab and visible chart roots must be scanned across same-origin iframe documents');
+assert.match(aiPanel, /uniqueActive=normalizedActive\.length===1&&matches\.length===1&&activeDocs>=1/, 'exactly one active asset tab must be verified before standard study insertion');
 assert.match(panel, /const ind=tv\|\|lw;/,
   'native indicator failure must not be hidden by the lightweight fallback status');
 assert.match(aiPanel, /Bubinga標準メニュー選択済み：/,
