@@ -37,8 +37,8 @@ assert.ok(bridge.includes("const expected=action==='ma'?2:action==='bb'?1:action
 assert.ok(bridge.includes(":{ma:2,bb:1};"));
 assert.ok(bridge.includes("await removeKinds(f.c,'rsi')"));
 assert.ok(bridge.includes("await removeKinds(f.c,'stoch')"));
-assert.ok(panel.includes("const VERSION = '4.8.7'"));
-assert.ok(aiPanel.includes('AI詳細 4.8.7'));
+assert.ok(panel.includes("const VERSION = '4.8.8'"));
+assert.ok(aiPanel.includes('AI詳細 4.8.8'));
 
 // Chart operations are routed only to the iframe owning the visible chart.
 assert.ok(frameAgent.includes("const cmd=String(m.cmd||''),chartOwner=hasVisibleLightweightRoot532()"));
@@ -59,7 +59,7 @@ assert.equal(parseTab('unknown label 1.87'),'');
 
 // Visual smoothing is geometric only: use shape-preserving cubic curves in both directions.
 const smoothStart=bridge.indexOf('function bstLwSmoothPath539(points,maxGapPx=Infinity){');
-const smoothEnd=bridge.indexOf('function bstLwVisibleMarkerIndex',smoothStart);
+const smoothEnd=bridge.indexOf('function bstLwRasterDraw(req,root',smoothStart);
 assert.ok(smoothStart>=0&&smoothEnd>smoothStart,'monotone cubic SVG smoother must exist');
 const smoothFn=new Function(bridge.slice(smoothStart,smoothEnd)+'; return bstLwSmoothPath539;')();
 const smoothForward=smoothFn([{x:0,y:10},{x:10,y:18},{x:20,y:15},{x:30,y:26}],Infinity);
@@ -75,16 +75,49 @@ assert.ok(aiPanel.includes('BubingaLivePreview.current(d,Date.now())'),'forming 
 
 
 
- // Chart pan/zoom must invalidate and reproject the overlay during the gesture.
+ // Unverified pixel-only fallback code is intentionally removed.
+ assert.equal(bridge.includes('function bstLwRasterDrawPixelIndicators'),false);
+ assert.equal(bridge.includes('function bstLwPixelStructure'),false);
+ assert.equal(bridge.includes('function bstLwVisibleMarkerIndex'),false);
+ assert.equal(bridge.includes('bstLwRasterDrawPixelIndicators('),false);
+ assert.equal(bridge.includes("selected=canvasCandidates.filter(x=>x.groups.length>=5)"),false);
+ assert.ok(bridge.includes("reason:'PRICE_TIME_ALIGNMENT_FAILED'"),'misaligned overlays must fail closed');
+ assert.ok(bridge.includes('bstLwRasterVerifyAxisFit540(rawAxis,canvas,bars,groups,quoteClose)'),'axis fit must be checked against actual candle bodies');
+ assert.ok(bridge.includes("source:'PRICE_AXIS_LABELS_VERIFIED'"),'axis mapping must be independently verified');
+ assert.ok(bridge.includes("data-bst488-calibrated-overlay"),'only current calibrated overlays may survive reinjection');
+
+ // Exercise axis mapping verification with aligned and deliberately shifted data.
+ const axisStart=bridge.indexOf('function bstLwRasterVerifyAxisFit540(');
+ const axisEnd=bridge.indexOf('function bstLwRasterSvgEl',axisStart);
+ assert.ok(axisStart>=0&&axisEnd>axisStart,'axis fit verifier must exist');
+ const axisVerify=new Function(bridge.slice(axisStart,axisEnd)+'; return bstLwRasterVerifyAxisFit540;')();
+ const axisBars=[],axisGroups=[],axisIntercept=3300,axisSlope=-3000;
+ for(let i=0;i<12;i++){
+   const o=1+i*.004,c=o+(i%2===0?.002:-.002),hi=Math.max(o,c)+.001,lo=Math.min(o,c)-.001;
+   const bullish=c>=o,top=Math.max(o,c),bottom=Math.min(o,c);
+   axisBars.push({t:1000+i*60,o,h:hi,l:lo,c});
+   axisGroups.push({bodyMode:'BODY',bodyDir:bullish?'HIGH':'LOW',dir:bullish?'HIGH':'LOW',
+     bodyY0:axisIntercept+axisSlope*top,bodyY1:axisIntercept+axisSlope*bottom});
+ }
+ const axisFit={start:0,end:11,intercept:axisIntercept,slope:axisSlope,median:1,mean:1,r2:.99,directionMatch:1};
+ assert.ok(axisVerify(axisFit,{height:400},axisBars,axisGroups,axisBars.at(-1).c),'accurate axis mapping must pass');
+ assert.equal(axisVerify({...axisFit,intercept:axisIntercept+300},{height:400},axisBars,axisGroups,axisBars.at(-1).c),null,'shifted axis mapping must be rejected');
+
+ // During drag/pinch hide the raster layer; read canvas pixels once after release.
  const restoreStart=bridge.indexOf('function bstLwScheduleRestore540(root,reason=');
  const restoreEnd=bridge.indexOf('function bstLwObserveRoots540()',restoreStart);
  assert.ok(restoreStart>=0&&restoreEnd>restoreStart,'chart restore scheduler must exist');
  const restoreBlock=bridge.slice(restoreStart,restoreEnd);
- assert.ok(restoreBlock.includes('if(bstLwResizeTimer540)return;'),'gesture redraw must be throttled, not debounced until gesture ends');
- assert.ok(restoreBlock.includes('?72:110'),'gesture redraw target is under 100ms');
- assert.ok(bridge.includes("document.addEventListener('pointermove',bstLwRasterInvalidateFromEvent540"),'mouse/touch drag motion must invalidate chart overlay');
- assert.ok(bridge.includes("document.addEventListener('touchmove',bstLwRasterInvalidateFromEvent540"),'touch pan/pinch must invalidate chart overlay');
- assert.ok(bridge.includes("document.addEventListener('wheel',bstLwRasterInvalidateFromEvent540"),'wheel zoom must invalidate chart overlay');
+ assert.ok(restoreBlock.includes('if(bstLwActiveGestures540.has(root))return;'));
+ assert.ok(restoreBlock.includes('bstLwRasterPixelCache.delete(canvas)'));
+ assert.ok(bridge.includes("document.addEventListener('pointerdown',bstLwRasterInvalidateFromEvent540"));
+ assert.ok(bridge.includes("document.addEventListener('pointermove',bstLwRasterInvalidateFromEvent540"));
+ assert.ok(bridge.includes("document.addEventListener('pointerup',bstLwRasterInvalidateFromEvent540"));
+ assert.ok(bridge.includes("document.addEventListener('touchstart',bstLwRasterInvalidateFromEvent540"));
+ assert.ok(bridge.includes("document.addEventListener('touchmove',bstLwRasterInvalidateFromEvent540"));
+ assert.ok(bridge.includes("bstLwScheduleRestore540(root,'gesture-end',100,false)"));
+ assert.ok(bridge.includes("bstLwScheduleRestore540(root,'wheel-zoom',135,true)"));
+ assert.ok(bridge.includes('Never read the full canvas during a live drag'));
 
  // The active direction arrow is below the current candle for BUY and above for SELL.
  const pointStart=bridge.indexOf('function bst3321SignalPoint(s,tvBars,sourceBars){');
