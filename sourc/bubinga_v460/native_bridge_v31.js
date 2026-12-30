@@ -3077,6 +3077,37 @@
       return {start,end,slope,intercept,median,mean,r2,directionMatch,score:median+mean,source:'PRICE_AXIS_LABELS'};
     }catch(_){return null}
   }
+  function bstLwRasterVerifyAxisFit540(fit,canvas,bars,groups,quoteClose){
+    try{
+      if(!fit||!canvas||!Number.isFinite(quoteClose)||!Array.isArray(bars)||!Array.isArray(groups)||
+         groups.length<9||fit.start<0||fit.end>=bars.length||fit.end-fit.start+1!==groups.length)return null;
+      const errors=[],directions=[];
+      for(let i=0;i<groups.length;i++){
+        const b=bars[fit.start+i],g=groups[i];
+        if(!b||g?.bodyMode!=='BODY'||![g.bodyY0,g.bodyY1,b.o,b.c].every(Number.isFinite))continue;
+        const bullish=b.c>=b.o;
+        if(g.dir==='HIGH'||g.dir==='LOW')directions.push((bullish?'HIGH':'LOW')===g.dir?1:0);
+        const yOpen=bullish?g.bodyY1:g.bodyY0,yClose=bullish?g.bodyY0:g.bodyY1;
+        errors.push(Math.abs(fit.intercept+fit.slope*b.o-yOpen));
+        errors.push(Math.abs(fit.intercept+fit.slope*b.c-yClose));
+      }
+      if(errors.length<16)return null;
+      errors.sort((a,b)=>a-b);
+      const median=errors[Math.floor(errors.length/2)],mean=errors.reduce((a,b)=>a+b,0)/errors.length;
+      const directionMatch=directions.length?directions.reduce((a,b)=>a+b,0)/directions.length:0;
+      const canvasHeight=canvas.height||1;
+      const medianLimit=Math.max(12,canvasHeight*.018),meanLimit=Math.max(21,canvasHeight*.03);
+      if(median>medianLimit||mean>meanLimit||(directions.length>=8&&directionMatch<.55))return null;
+      const lastBar=bars[fit.end],lastGroup=groups.at(-1);
+      if(!lastBar||lastGroup?.bodyMode!=='BODY')return null;
+      const lastClosePixel=lastBar.c>=lastBar.o?lastGroup.bodyY0:lastGroup.bodyY1;
+      const projectedQuoteY=fit.intercept+fit.slope*quoteClose;
+      const anchorErrorPx=Math.abs(projectedQuoteY-lastClosePixel);
+      if(!Number.isFinite(anchorErrorPx)||anchorErrorPx>Math.max(14,canvasHeight*.02))return null;
+      return {...fit,median,mean,directionMatch,anchorErrorPx,source:'PRICE_AXIS_LABELS_VERIFIED',
+        score:median+mean+anchorErrorPx};
+    }catch(_){return null;}
+  }
   function bstLwRasterSvgEl(tag,attrs,parent){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs||{}))e.setAttribute(k,String(v));parent.appendChild(e);return e}
   function bstLwRasterRootHeaderMatches540(root,target){
     try{const wanted=bst31Norm(target);if(!wanted)return false;
@@ -3124,28 +3155,6 @@
       drawTrend(lowTrend,'#38d6a6','TS');
       return {lines:levels+trends,levels,trends};
     }catch(_){return {lines:0,levels:0,trends:0};}
-  }
-  function bstLwPixelStructure(svg,rect,canvas,groups){
-    const highs=[],lows=[],ordered=(Array.isArray(groups)?groups:[]).filter(g=>g&&Number.isFinite(g.cx)).slice().sort((a,b)=>a.cx-b.cx);
-    for(let i=2;i<ordered.length-2;i++){
-      const w=ordered.slice(i-2,i+3),g=ordered[i],hi=Math.min(...w.map(q=>q.y0)),lo=Math.max(...w.map(q=>q.y1));
-      if(g.y0===hi&&w.filter(q=>q.y0===hi).length===1)highs.push({x:g.cx*rect.width/canvas.width,y:g.y0*rect.height/canvas.height,index:i});
-      if(g.y1===lo&&w.filter(q=>q.y1===lo).length===1)lows.push({x:g.cx*rect.width/canvas.width,y:g.y1*rect.height/canvas.height,index:i});
-    }
-    const last=ordered.at(-1),currentY=last?(last.bodyMode==='BODY'?(last.bodyDir==='HIGH'?last.bodyY0:last.bodyY1):(last.y0+last.y1)/2)*rect.height/canvas.height:NaN;
-    const minGap=Math.max(16,rect.height*.035);
-    const highLevel=highs.filter(p=>Number.isFinite(currentY)&&currentY-p.y>=minGap).sort((a,b)=>(currentY-a.y)-(currentY-b.y))[0]||null;
-    const lowLevel=lows.filter(p=>Number.isFinite(currentY)&&p.y-currentY>=minGap).sort((a,b)=>(a.y-currentY)-(b.y-currentY))[0]||null;
-    const trendPair=(arr)=>{
-      const recent=arr.slice(-9),pairs=[];
-      for(let i=0;i<recent.length-1;i++)for(let j=i+1;j<recent.length;j++){
-        const a=recent[i],b=recent[j],dx=b.x-a.x;if(dx<Math.max(10,rect.width*.12))continue;
-        pairs.push({a,b,score:dx-Math.abs(b.y-a.y)*.12});
-      }
-      pairs.sort((a,b)=>b.score-a.score);
-      return pairs.length?[pairs[0].a,pairs[0].b]:[];
-    };
-    return bstLwDrawStructureSvg(svg,rect.width,rect.height,trendPair(highs),trendPair(lows),highLevel,lowLevel);
   }
   function bstLwAtr540(bars,period=20){
     const rows=Array.isArray(bars)?bars:[],values=[];
@@ -3404,129 +3413,6 @@
     };
     return chunks.map(makeChunk).join(' ');
   }
-  function bstLwVisibleMarkerIndex(rows,visibleStart,anchorIndex,time,priceHint,priceField,interval){
-    const t=bstLwTime(time);if(!Number.isFinite(t)||!Array.isArray(rows)||visibleStart<0||anchorIndex>=rows.length||visibleStart>anchorIndex)return -1;
-    let lo=visibleStart,hi=anchorIndex+1;while(lo<hi){const mid=(lo+hi)>>1;if(rows[mid].t<t)lo=mid+1;else hi=mid;}
-    let best=-1,score=Infinity;
-    for(let j=Math.max(visibleStart,lo-2);j<Math.min(anchorIndex+1,lo+3);j++){
-      const b=rows[j],dt=Math.abs(b.t-t);if(dt>interval*1.05)continue;
-      const nearLive=t>=rows[anchorIndex].t-interval*3,hasPrice=Number.isFinite(Number(priceHint));
-      let priceGap=0,priceTol=Infinity;
-      if(hasPrice){priceGap=Math.abs(Number(priceHint)-Number(b[priceField||'c']));priceTol=Math.max(Math.abs(b.h-b.l)*1.45,Math.abs(Number(priceHint))*.000003,1e-8);}
-      if(dt>interval*.55&&(!nearLive||!hasPrice||priceGap>priceTol*1.6))continue;
-      const v=dt/Math.max(1,interval)+(hasPrice?Math.min(5,priceGap/Math.max(priceTol,1e-12))*.16:0);
-      if(v<score){score=v;best=j;}
-    }
-    return best;
-  }
-  function bstLwRasterDrawPixelIndicators(req,root,canvas,groups,interval,sourceInterval,bars=[]){
-    try{
-      const native=req?.nativeStudiesPresent||{},drawMa=req?.indicatorsEnabled!==false&&native.ma!==true,drawBb=req?.indicatorsEnabled!==false&&native.bb!==true&&!req?.hideBb;
-      if(!drawMa&&!drawBb){bstLwRasterClear(root);return {ok:true,indicatorsOk:true,marksOk:false,mode:native.ma||native.bb?'TRADINGVIEW_NATIVE_STUDIES':'INDICATORS_DISABLED',api:'native-study-or-disabled',target:String(req?.target||''),bars:0,candlesDetected:groups.length,bodyCandles:0,indicatorLines:0,indicatorPoints:0,markerCount:0,requestedMarks:Array.isArray(req?.marks)?req.marks.length:0,nativeStudiesPresent:{ma:native.ma===true,bb:native.bb===true},reason:native.ma||native.bb?'NATIVE_STUDIES_OWN_INDICATORS':'INDICATORS_DISABLED'};}
-      const rect=canvas.getBoundingClientRect();if(rect.width<80||rect.height<100)return {ok:false,reason:'CANDLE_CANVAS_RECT_INVALID'};
-      const signature=bstLwRasterSignature({...req,sourceBars:[]},canvas,groups,rect,'PIXEL_SPACE_SMOOTH543');
-      const cached=bstLwRasterRenderCache.get(root);if(cached&&cached.signature===signature&&cached.svg?.isConnected)return {...cached.result,cached:true};
-      const ordered=groups.filter(g=>g&&Number.isFinite(g.cx)).slice().sort((a,b)=>a.cx-b.cx);
-      const gaps=[];for(let i=1;i<ordered.length;i++){const dx=ordered[i].cx-ordered[i-1].cx;if(dx>=3&&dx<canvas.width*.25)gaps.push(dx)}
-      gaps.sort((a,b)=>a-b);const medianSpacing=gaps.length?gaps[Math.floor(gaps.length/2)]:Math.max(8,canvas.width/Math.max(20,ordered.length));
-      const anchors=ordered.filter(g=>g.bodyMode==='BODY'&&Number.isFinite(g.bodyY0)&&Number.isFinite(g.bodyY1)&&g.bodyY1>=g.bodyY0&&g.bodyStrength>=.48)
-        .map(g=>({x:g.cx,y:g.bodyDir==='HIGH'?g.bodyY0:g.bodyY1,dir:g.bodyDir,confidence:g.bodyStrength,interpolated:false}));
-      const samples=[];let interpolated=0;
-      for(const g of ordered){
-        const direct=anchors.find(a=>Math.abs(a.x-g.cx)<.01);
-        if(direct){samples.push(direct);continue;}
-        let left=null,right=null;for(const a of anchors){if(a.x<g.cx)left=a;else if(a.x>g.cx){right=a;break;}}
-        const span=left&&right?right.x-left.x:Infinity;
-        if(left&&right&&span<=medianSpacing*2.25){
-          const ratio=(g.cx-left.x)/span;samples.push({x:g.cx,y:left.y+(right.y-left.y)*ratio,dir:g.dir,confidence:.25,interpolated:true});interpolated++;
-        }
-      }
-      samples.sort((a,b)=>a.x-b.x);
-      const required=drawMa||drawBb?20:9,anchorRatio=ordered.length?anchors.length/ordered.length:0;
-      if(samples.length<required||anchors.length<Math.max(9,Math.ceil(Math.min(ordered.length,required)*.7))||anchorRatio<.50){
-        return {ok:false,reason:'INSUFFICIENT_RELIABLE_BODY_ANCHORS',candlesDetected:groups.length,bodyCandles:anchors.length,usableCandles:samples.length,bodyAnchorRatio:Number(anchorRatio.toFixed(3)),interpolatedCandles:interpolated,requiredForEMA9:9,requiredForEMA20AndBB:20,medianCandleSpacingPx:Number(medianSpacing.toFixed(2))};
-      }
-      const closeY=samples.map((s,i)=>{
-        if(!s.interpolated&&s.confidence>=.78)return s.y;
-        const window=samples.slice(Math.max(0,i-2),Math.min(samples.length,i+3)).map(q=>q.y).sort((a,b)=>a-b);
-        const med=window[Math.floor(window.length/2)];const dev=window.map(v=>Math.abs(v-med)).sort((a,b)=>a-b),mad=dev[Math.floor(dev.length/2)]||0;
-        const limit=Math.max(5,3*1.4826*mad);return Math.abs(s.y-med)>limit?med:s.y;
-      });
-      const ema=period=>{const out=[],k=2/(period+1);let value=closeY[0];for(let i=0;i<closeY.length;i++){value=i?value+(closeY[i]-value)*k:closeY[i];if(i>=period-1)out.push({i,value})}return out};
-      const ema9=ema(9),ema20=ema(20),bbUpper=[],bbMid=[],bbLower=[];
-      for(let i=19;i<closeY.length;i++){const window=closeY.slice(i-19,i+1),mean=window.reduce((a,b)=>a+b,0)/20,variance=window.reduce((a,b)=>a+(b-mean)**2,0)/20,sd=Math.sqrt(variance);bbUpper.push({i,value:mean-2*sd});bbMid.push({i,value:mean});bbLower.push({i,value:mean+2*sd})}
-      const parent=document.body||document.documentElement;if(!parent)return {ok:false,reason:'FRAME_BODY_NOT_READY'};
-      let svg=bstLwRasterSvgByRoot.get(root);if(!svg||!svg.isConnected){svg=bstLwRasterSvgEl('svg',{},parent);svg.setAttribute('data-bst539-pixel-indicators','1');svg.__bstLwOwner540=root;bstLwRasterSvgByRoot.set(root,svg)}bstLwRasterCanvasByRoot.set(root,canvas);
-      svg.replaceChildren();svg.setAttribute('viewBox',`0 0 ${rect.width} ${rect.height}`);svg.setAttribute('preserveAspectRatio','none');
-      Object.assign(svg.style,{position:'fixed',left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px',overflow:'visible',pointerEvents:'none',zIndex:'2147483000',display:'block'});
-      const xOf=i=>samples[i].x*rect.width/canvas.width,yOf=y=>y*rect.height/canvas.height;
-      const defs=[...(drawMa?[['EMA9',ema9,'#FFE04A',3.2,''],['EMA20',ema20,'#16E0D0',2.9,'']]:[]),...(drawBb?[['BB上限',bbUpper,'#AFA0FF',1.8,''],['BB中央',bbMid,'#E3DCFF',1.55,'6 4'],['BB下限',bbLower,'#AFA0FF',1.8,'']]:[])];
-      let indicatorPoints=0,indicatorLines=0;const lineCounts={},paths={};
-      for(const [key,data,color,width,dash] of defs){
-        const pts=data.map(p=>({x:xOf(p.i),y:yOf(p.value)})).filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.y>-60&&p.y<rect.height+60);
-        lineCounts[key]=pts.length;if(pts.length>=2){const d=bstLwSmoothPath539(pts,medianSpacing*1.8*rect.width/canvas.width);if(d){paths[key]=pts;bstLwRasterSvgEl('path',{d,fill:'none',stroke:'#061522','stroke-width':width+1.45,'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':dash,'vector-effect':'non-scaling-stroke',opacity:.78},svg);bstLwRasterSvgEl('path',{d,fill:'none',stroke:color,'stroke-width':width,'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':dash,'vector-effect':'non-scaling-stroke',opacity:key.startsWith('bb')?.88:1},svg);indicatorLines++;indicatorPoints+=pts.length}}
-      }
-      // A very light BB fill improves readability without hiding the candles.
-      if(drawBb&&paths.BB上限?.length>=2&&paths.BB下限?.length>=2){
-        const top=bstLwSmoothPath539(paths.BB上限,medianSpacing*1.8*rect.width/canvas.width);
-        const bottom=bstLwSmoothPath539(paths.BB下限.slice().reverse(),medianSpacing*1.8*rect.width/canvas.width);
-        const band=top&&bottom?top+' '+bottom+' Z':'';
-        if(band)bstLwRasterSvgEl('path',{d:band,fill:'#A99AFF','fill-opacity':'.065',stroke:'none'},svg);
-        const bandEl=svg.lastElementChild;if(bandEl&&svg.firstChild!==bandEl)svg.insertBefore(bandEl,svg.firstChild);
-      }
-      const structure=bstLwPixelStructure(svg,rect,canvas,ordered);
-      // Recent journal markers can still be projected when the global OHLC-to-pixel
-      // regression is unavailable. Anchor the visible candle sequence to the live
-      // quote and only place events close to the newest visible bars.
-      let markerCount=0,entryCount=0,resultCount=0,markerAlignment='NO_LIVE_TAIL_ANCHOR';
-      const rows=Array.isArray(bars)?bars:[];
-      let quoteClose=NaN;for(let e=root,n=0;e&&n<10;e=e.parentElement,n++){const tx=String(e.innerText||e.textContent||'');const m=tx.match(/\bC\s*([-+]?\d[\d,]*(?:\.\d+)?)/i);if(m){quoteClose=Number(m[1].replace(/,/g,''));break}}
-      let anchorIndex=-1,anchorGap=Infinity;
-      if(rows.length&&Number.isFinite(quoteClose)){
-        const recent=rows.slice(-4),range=Math.max(1e-9,...recent.map(b=>b.h-b.l)),tol=Math.max(Math.abs(quoteClose)*.00003,range*1.5,1e-8);
-        for(let j=Math.max(0,rows.length-4);j<rows.length;j++){const gap=Math.abs(rows[j].c-quoteClose);if(gap<anchorGap){anchorGap=gap;anchorIndex=j}}
-        if(anchorGap>tol)anchorIndex=-1;
-      }
-      if(anchorIndex>=0&&ordered.length>=5){
-        const visibleStart=Math.max(0,anchorIndex-(ordered.length-1));
-        const available=anchorIndex-visibleStart+1,groupOffset=Math.max(0,ordered.length-available),byBar=new Map();
-        const nearestIndex=(time,priceHint,priceField)=>bstLwVisibleMarkerIndex(rows,visibleStart,anchorIndex,time,priceHint,priceField,interval);
-        for(const m of (Array.isArray(req?.marks)?req.marks:[]).slice(-48)){
-          const result=String(m?.result||''),resolved=result==='○'||result==='×'||result==='△';
-          const t=resolved?(m.end??m.entry):m.entry,price=resolved?(m.exitPrice??m.endOhlc?.c??m.exit):(m.entryPrice??m.entryOhlc?.o??m.entryOhlc?.open),field=resolved?'c':'o';
-          const idx=nearestIndex(t,price,field),vi=idx-visibleStart+groupOffset;
-          if(idx<0||vi<0||vi>=ordered.length)continue;
-          const existing=byBar.get(vi);if(existing?.resolved&&!resolved)continue;
-          if(!existing||resolved||!existing.resolved)byBar.set(vi,{m,result,resolved});
-        }
-        const drawMark=(x,y,label,color)=>{
-          if(!Number.isFinite(x)||!Number.isFinite(y)||y<-22||y>rect.height+22)return false;
-          const g=bstLwRasterSvgEl('g',{},svg);
-          bstLwRasterSvgEl('circle',{cx:x,cy:y,r:7.2,fill:'#071A2B','fill-opacity':'.98',stroke:color,'stroke-width':2.0},g);
-          bstLwRasterSvgEl('text',{x,y:y+.35,'text-anchor':'middle','dominant-baseline':'central',fill:color,'font-size':label.length>1?9:11,'font-weight':'800','font-family':'Arial,sans-serif'},g).textContent=label;return true;
-        };
-        for(const [vi,item] of byBar){
-          const g=ordered[vi];if(!g)continue;
-          if(item.resolved){
-            const result=item.result,priceY=result==='○'?(Number.isFinite(g.bodyY0)?g.bodyY0:g.y0)-10:(Number.isFinite(g.bodyY1)?g.bodyY1:g.y1)+10;
-            if(drawMark(g.cx*rect.width/canvas.width,priceY*rect.height/canvas.height,result,result==='○'?'#42ECA0':result==='×'?'#FF5975':'#D5DEEB')){markerCount++;resultCount++}
-          }else{
-            const dir=String(item.m?.dir||'').toUpperCase();if(!['HIGH','LOW'].includes(dir))continue;
-            const py=dir==='HIGH'?(Number.isFinite(g.bodyY1)?g.bodyY1:g.y1)+10:(Number.isFinite(g.bodyY0)?g.bodyY0:g.y0)-10;
-            if(drawMark(g.cx*rect.width/canvas.width,py*rect.height/canvas.height,dir==='HIGH'?'▲':'▼',dir==='HIGH'?'#35E6A1':'#FF8192')){markerCount++;entryCount++}
-          }
-        }
-        markerAlignment='LIVE_RIGHT_EDGE_OHLC';
-      }
-      const legend=bstLwRasterSvgEl('g',{},svg);bstLwRasterSvgEl('rect',{x:5,y:5,width:150,height:24,rx:6,fill:'#061522','fill-opacity':'.91',stroke:'#8DA4BA','stroke-opacity':'.55'},legend);
-      bstLwRasterSvgEl('text',{x:11,y:21,fill:'#FFE04A','font-size':10,'font-weight':800,'font-family':'Arial,sans-serif'},legend).textContent='EMA9';
-      bstLwRasterSvgEl('text',{x:53,y:21,fill:'#16E0D0','font-size':10,'font-weight':800,'font-family':'Arial,sans-serif'},legend).textContent='EMA20';
-      bstLwRasterSvgEl('text',{x:111,y:21,fill:'#E3DCFF','font-size':10,'font-weight':800,'font-family':'Arial,sans-serif'},legend).textContent='BB';
-      const requiredLines=(drawMa?2:0)+(drawBb?3:0),ok=indicatorLines===requiredLines;
-      const result={ok,indicatorsOk:ok,marksOk:markerCount>0||!Array.isArray(req?.marks)||req.marks.length===0,mode:'PIXEL_SPACE_INDICATORS_SMOOTH',api:'visible-candle-body-pixels',target:String(req?.target||''),root:{width:Math.round(rect.width),height:Math.round(rect.height)},bars:0,totalBars:rows.length,interval,sourceInterval,candlesDetected:groups.length,bodyCandles:anchors.length,usableCandles:samples.length,bodyAnchorRatio:Number(anchorRatio.toFixed(3)),interpolatedCandles:interpolated,medianCandleSpacingPx:Number(medianSpacing.toFixed(2)),projection:{method:'CANDLE_BODY_CLOSE_PIXEL_SPACE',scale:'chart-native-screen-linear',priceTimeAlignmentRequired:false,visualSmoothing:'CATMULL_ROM_NO_OVERSHOOT',outlierCorrection:'LOW_CONFIDENCE_HAMPEL'},indicatorLines,indicatorPoints,indicatorCounts:lineCounts,structureLines:structure.lines,structureLevels:structure.levels,trendLines:structure.trends,nativeStudiesPresent:{ma:native.ma===true,bb:native.bb===true},markerCount,entryCount,resultCount,requestedMarks:Array.isArray(req?.marks)?req.marks.length:0,markerAlignment,reason:!ok?'PIXEL_INDICATOR_LINES_INCOMPLETE':markerCount===0&&Array.isArray(req?.marks)&&req.marks.length?'RECENT_MARKERS_NOT_IN_VISIBLE_TAIL':''};
-      bstLwRasterRenderCache.set(root,{signature,svg,result});return result;
-    }catch(e){return {ok:false,reason:'PIXEL_INDICATOR_OVERLAY_ERROR',error:String(e?.message||e).slice(0,140)}}
-  }
   function bstLwRasterDraw(req,root,bars,items,interval,sourceInterval){
     try{
       // Cross-check the feed's latest prices against the live chart OHLC label
@@ -3541,38 +3427,51 @@
       const liveTolerance=Math.max(Math.abs(quoteClose||0)*.00003,recentRange*1.5,1e-8);
       const liveQuoteMatches=Number.isFinite(quoteClose)&&recentBars.some(b=>Math.abs(b.c-quoteClose)<=liveTolerance);
       for(const canvas of canvases.slice(0,2)){
-        const groups=bstLwRasterReadGroups(canvas);if(!groups)continue;
-        let fit=null;
-        // Try a verified newest-OHLC tail fit before the global historical search.
-        // It still works when zoom/pan leaves only a short visible candle window.
+        const groups=bstLwRasterReadGroups(canvas);if(!groups||groups.length<5)continue;
+        let fit=null,fitMode='OHLC_PIXEL_REGRESSION';
+        // First prefer a full OHLC-to-pixel match. This is the only path for
+        // scrolled historical windows and gives exact candle/time alignment.
         if(liveQuoteMatches&&groups.length>=5&&bars.length>=groups.length){
           const tailStart=bars.length-groups.length,tail=bars.slice(tailStart),tailFit=bstLwRasterFitWindow(tail,groups);
           if(tailFit){
             const last=groups[groups.length-1];
-            const anchorY=last.bodyMode==='BODY'&&Number.isFinite(last.bodyY0)&&Number.isFinite(last.bodyY1)?(last.bodyY0+last.bodyY1)/2:(last.y0+last.y1)/2;
+            const anchorY=last.bodyMode==='BODY'&&Number.isFinite(last.bodyY0)&&Number.isFinite(last.bodyY1)
+              ?(last.bodyY0+last.bodyY1)/2:(last.y0+last.y1)/2;
             const quoteY=tailFit.intercept+tailFit.slope*quoteClose;
-            const liveEdgeTolerance=Math.max(24,canvas.height*.055);
-            if(Number.isFinite(quoteY)&&Math.abs(quoteY-anchorY)<=liveEdgeTolerance){
+            if(Number.isFinite(quoteY)&&Math.abs(quoteY-anchorY)<=Math.max(18,canvas.height*.035)){
               fit={...tailFit,start:tailStart+tailFit.start,end:tailStart+tailFit.end,source:'LIVE_RIGHT_EDGE_OHLC',score:tailFit.score};
             }
           }
         }
-        if(!fit)fit=groups.length>=5?bstLwRasterFitWindow(bars,groups):null;
-        canvasCandidates.push({canvas,groups,fit});
-        if(fit&&(!selected||fit.score<selected.fit.score))selected={canvas,groups,fit};
+        if(!fit){fit=bstLwRasterFitWindow(bars,groups);if(fit)fitMode='OHLC_PIXEL_REGRESSION';}
+        // Axis labels are allowed only for the live right edge and only after
+        // the scale is checked against several actual candle bodies + live close.
+        if(!fit&&liveQuoteMatches){
+          const rawAxis=bstLwRasterFitFromAxis(root,canvas,bars,groups);
+          const verifiedAxis=bstLwRasterVerifyAxisFit540(rawAxis,canvas,bars,groups,quoteClose);
+          if(verifiedAxis){fit=verifiedAxis;fitMode='PRICE_AXIS_LABELS_VERIFIED';}
+        }
+        canvasCandidates.push({canvas,groups,fit,fitMode});
+        if(fit&&(!selected||fit.score<selected.fit.score))selected={canvas,groups,fit,fitMode};
       }
       if(!selected){
-        selected=canvasCandidates.filter(x=>x.groups.length>=5).sort((a,b)=>b.groups.length-a.groups.length)[0]||null;
+        const bestGroups=Math.max(0,...canvasCandidates.map(x=>x.groups.length));
+        if(!bestGroups)return {ok:false,reason:'CANDLE_PIXELS_NOT_FOUND',bars:bars.length,candidates:0};
+        bstLwRasterClear(root);
+        return {ok:false,reason:'PRICE_TIME_ALIGNMENT_FAILED',alignmentRequired:true,bars:bars.length,
+          candles:bestGroups,liveQuoteMatches,axisFitRejected:true,
+          canvasCandidates:canvasCandidates.map(x=>({width:x.canvas.width,height:x.canvas.height,groups:x.groups.length,fit:false}))};
       }
-      if(!selected||selected.groups.length<5)return {ok:false,reason:'CANDLE_PIXELS_NOT_FOUND',bars:bars.length,candidates:Math.max(0,...canvasCandidates.map(x=>x.groups.length)),canvasCandidates:canvasCandidates.map(x=>({width:x.canvas.width,height:x.canvas.height,groups:x.groups.length,fit:!!x.fit}))};
-      const {canvas,groups}=selected;let fit=selected.fit||bstLwRasterFitWindow(bars,groups);const bodyFit=fit?{matchedStart:fit.start,matchedEnd:fit.end,median:fit.median,mean:fit.mean,r2:fit.r2,directionMatch:fit.directionMatch}:null;let axisFit=null;if(!fit){axisFit=bstLwRasterFitFromAxis(root,canvas,bars,groups);fit=axisFit;}if(!fit){const pixelResult=bstLwRasterDrawPixelIndicators(req,root,canvas,groups,interval,sourceInterval,bars);if(pixelResult.ok)return {...pixelResult,apiCandidates:0,roots:1,scanned:0,alignmentFallback:'PRICE_TIME_ALIGNMENT_FAILED',alignmentDetails:{bars:bars.length,candles:groups.length,bodyFit,axisFit:!!axisFit},marksNotDrawnReason:pixelResult.markerCount>0?'':'MARKER_TIME_ALIGNMENT_UNAVAILABLE'};return {ok:false,reason:'PRICE_TIME_ALIGNMENT_FAILED',bars:bars.length,candles:groups.length,bodyCandles:pixelResult.bodyCandles||0,canvas:{width:canvas.width,height:canvas.height,cssWidth:Math.round(canvas.getBoundingClientRect().width),cssHeight:Math.round(canvas.getBoundingClientRect().height)},bodyFit,axisFit:!!axisFit,axisFallback:'NO_VERIFIED_PRICE_AXIS_OR_BODY_FIT',pixelFallbackReason:pixelResult.reason||'',pixelFallbackDetails:pixelResult};}
+      const {canvas,groups,fit,fitMode}=selected;
+      const bodyFit={matchedStart:fit.start,matchedEnd:fit.end,median:fit.median,mean:fit.mean,
+        r2:fit.r2,directionMatch:fit.directionMatch,anchorErrorPx:fit.anchorErrorPx,fitMode};
       const rect=canvas.getBoundingClientRect();if(rect.width<80||rect.height<100)return {ok:false,reason:'CANDLE_CANVAS_RECT_INVALID'};
       const signature=bstLwRasterSignature({...req,sourceBars:bars,marks:items},canvas,groups,rect,'OHLC:'+fit.start+':'+fit.end+':'+Number(fit.slope).toPrecision(8)+':'+Number(fit.intercept).toPrecision(8));
       const cached=bstLwRasterRenderCache.get(root);if(cached&&cached.signature===signature&&cached.svg?.isConnected)return {...cached.result,cached:true};
       const parent=document.body||document.documentElement;if(!parent)return {ok:false,reason:'FRAME_BODY_NOT_READY'};
       let svg=bstLwRasterSvgByRoot.get(root);if(!svg||!svg.isConnected){svg=bstLwRasterSvgEl('svg',{},parent);svg.setAttribute('data-bst528-raster-overlay','1');svg.__bstLwOwner540=root;bstLwRasterSvgByRoot.set(root,svg)}bstLwRasterCanvasByRoot.set(root,canvas);
       svg.replaceChildren();svg.setAttribute('viewBox',`0 0 ${rect.width} ${rect.height}`);svg.setAttribute('preserveAspectRatio','none');
-      Object.assign(svg.style,{position:'fixed',left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px',overflow:'visible',pointerEvents:'none',zIndex:'2147483000',display:'block'});
+      Object.assign(svg.style,{position:'fixed',left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px',overflow:'visible',pointerEvents:'none',zIndex:'2147483000',display:'block',visibility:'visible'});
       const xOf=i=>groups[i-fit.start].cx*rect.width/canvas.width;
       const yOf=price=>(fit.intercept+fit.slope*price)*rect.height/canvas.height;
       const barsWindow=bars.slice(fit.start,fit.end+1),alignedVideo=bstLwResampleVideo(req?.videoSeries,interval,sourceInterval),features=bstLwIndicators(bars,alignedVideo),featureMaps={};
