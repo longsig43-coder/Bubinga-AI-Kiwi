@@ -3446,13 +3446,19 @@
   // available. On Bubinga's normal linear price axis, affine transforms
   // commute with EMA and Bollinger calculations, so the paths stay attached
   // to the actual candle centers without guessing a second chart scale.
+  function bstLwPixelCloseFromCandle540(group){
+    if(group?.bodyMode!=='BODY')return NaN;
+    if(group.bodyDir==='HIGH'&&Number.isFinite(group.bodyY0))return group.bodyY0;
+    if(group.bodyDir==='LOW'&&Number.isFinite(group.bodyY1))return group.bodyY1;
+    return NaN;
+  }
   function bstLwRasterDrawBodyAligned540(req,root,candidate,items,interval,sourceInterval,fitFailure){
     try{
       const canvas=candidate?.canvas,groups=candidate?.groups||[];
       if(!canvas||!canvas.isConnected||groups.length<24)return {ok:false,reason:'VISIBLE_BODY_GROUPS_INSUFFICIENT',candles:groups.length,fitFailure};
       const bodies=groups.map(g=>{
         if(g?.bodyMode!=='BODY'||!Number.isFinite(g.cx)||!Number.isFinite(g.bodyY0)||!Number.isFinite(g.bodyY1))return null;
-        const closeY=g.bodyDir==='HIGH'?g.bodyY0:g.bodyY1;
+        const closeY=bstLwPixelCloseFromCandle540(g);
         if(!Number.isFinite(closeY)||closeY<0||closeY>=canvas.height)return null;
         return {x:g.cx,y:closeY,range:Math.max(1,g.y1-g.y0),bodyStrength:Number(g.bodyStrength)||0};
       });
@@ -3478,12 +3484,13 @@
         const variance=w.reduce((a,p)=>a+(p.y-mean)**2,0)/20,sd=Math.sqrt(Math.max(0,variance)),p=closePoints[i];
         middle.push({x:p.x,y:mean});upper.push({x:p.x,y:mean-2*sd});lower.push({x:p.x,y:mean+2*sd});
       }
-      const definitions=[
-        ['EMA9',ema9,'#FFD84D',2.8,''],
-        ['EMA20',ema20,'#24D8D0',2.6,''],
-        ['BB上限',upper,'#AFA0FF',1.5,''],
-        ['BB中央',middle,'#E3DCFF',1.25,'6 4'],
-        ['BB下限',lower,'#AFA0FF',1.5,'']
+      const native=req?.nativeStudiesPresent||{},definitions=[
+        ...(req?.indicatorsEnabled!==false&&native.ma!==true?[
+          ['EMA9',ema9,'#FFD84D',2.8,''],['EMA20',ema20,'#24D8D0',2.6,'']
+        ]:[]),
+        ...(req?.indicatorsEnabled!==false&&native.bb!==true&&!req?.hideBb?[
+          ['BB上限',upper,'#AFA0FF',1.5,''],['BB中央',middle,'#E3DCFF',1.25,'6 4'],['BB下限',lower,'#AFA0FF',1.5,'']
+        ]:[])
       ];
       const parent=document.body||document.documentElement;if(!parent)return {ok:false,reason:'FRAME_BODY_NOT_READY'};
       const signature=[String(req?.target||''),canvas.width,canvas.height,Math.round(rect.left),Math.round(rect.top),
@@ -3508,7 +3515,7 @@
             'stroke-linejoin':'round','stroke-dasharray':dash,'vector-effect':'non-scaling-stroke',opacity:1},svg);
           indicatorLines++;indicatorPoints+=points.length;
         }
-        if(upper.length>=2&&lower.length>=2){
+        if(native.bb!==true&&!req?.hideBb&&upper.length>=2&&lower.length>=2){
           const top=bstLwSmoothPath539(upper,maxGap),bottom=bstLwSmoothPath539(lower.slice().reverse(),maxGap);
           if(top&&bottom){const band=bstLwRasterSvgEl('path',{d:top+' '+bottom+' Z',fill:'#A99AFF','fill-opacity':'.055',stroke:'none'},svg);if(svg.firstChild!==band)svg.insertBefore(band,svg.firstChild);}
         }
@@ -3521,8 +3528,8 @@
         const win=groups.slice(i-3,i+4),left=groups.slice(Math.max(0,i-12),i),right=groups.slice(i+1,Math.min(groups.length,i+13));
         if(left.length<4||right.length<4)continue;
         const localHigh=win.every((q,j)=>j===3||g.y0<=q.y0),localLow=win.every((q,j)=>j===3||g.y1>=q.y1);
-        if(localHigh){const prominence=Math.min(...left.map(q=>q.y1),...right.map(q=>q.y1))-g.y0;if(prominence>Math.max(8,bstLwRasterMedian540(groups.map(q=>q.y1-q.y0))*.65))pivotHigh.push({x:cssX(g.cx),y:cssY(g.y0),prominence,index:i});}
-        if(localLow){const prominence=g.y1-Math.max(...left.map(q=>q.y0),...right.map(q=>q.y0));if(prominence>Math.max(8,bstLwRasterMedian540(groups.map(q=>q.y1-q.y0))*.65))pivotLow.push({x:cssX(g.cx),y:cssY(g.y1),prominence,index:i});}
+        if(localHigh){const prominence=Math.min(...left.map(q=>q.y0),...right.map(q=>q.y0))-g.y0;if(prominence>Math.max(8,bstLwRasterMedian540(groups.map(q=>q.y1-q.y0))*.65))pivotHigh.push({x:cssX(g.cx),y:cssY(g.y0),prominence,index:i});}
+        if(localLow){const prominence=g.y1-Math.max(...left.map(q=>q.y1),...right.map(q=>q.y1));if(prominence>Math.max(8,bstLwRasterMedian540(groups.map(q=>q.y1-q.y0))*.65))pivotLow.push({x:cssX(g.cx),y:cssY(g.y1),prominence,index:i});}
       }
       const last=valid.at(-1),currentY=cssY(last.y);
       const nearestHigh=pivotHigh.filter(p=>p.y<currentY).sort((a,b)=>Math.abs(currentY-a.y)-Math.abs(currentY-b.y))[0];
