@@ -130,12 +130,19 @@
   let lastLightweightAt540=0,lastLightweightKey540='';
   async function applyLightweightOverlay527(payload){
     if(!hasVisibleLightweightRoot532())return null;
-    const key=[payload?.target,payload?.indicatorsEnabled,payload?.nativeStudiesPresent?.ma,payload?.nativeStudiesPresent?.bb,payload?.sourceInterval].join('|');
-    // Indicator overlay geometry does not need a full Canvas read every 4.5s.
-    // Force immediately for symbol/setting changes; otherwise refresh at most
-    // every 12s. ResizeObserver in the chart frame can still restore it sooner.
-    if(key===lastLightweightKey540&&Date.now()-lastLightweightAt540<12000)return null;
-    lastLightweightKey540=key;lastLightweightAt540=Date.now();
+    const tail=(Array.isArray(payload?.sourceBars)?payload.sourceBars.slice(-3):[])
+      .map(b=>[b?.t,b?.o,b?.h,b?.l,b?.c].join(':')).join('|');
+    const live=String(payload?.liveQuote??'');
+    const marks=(Array.isArray(payload?.marks)?payload.marks.slice(-6):[])
+      .map(m=>[m?.entry,m?.dir,m?.result,m?.prob].join(':')).join('|');
+    const video=JSON.stringify(payload?.videoSeries?.latest||{});
+    const key=[payload?.target,payload?.indicatorsEnabled,payload?.nativeStudiesPresent?.ma,
+      payload?.nativeStudiesPresent?.bb,payload?.sourceInterval,tail,live,marks,video].join('|');
+    // Coalesce unchanged candles but refresh a changed live candle at ~1 Hz.
+    // ResizeObserver and chart gesture handlers remain the immediate layout path.
+    const now=Date.now();
+    if(key===lastLightweightKey540||now-lastLightweightAt540<650)return null;
+    lastLightweightKey540=key;lastLightweightAt540=now;
     const r=await requestEvent('bst31-lightweight-overlay-request','data-bst31-lightweight-overlay-result','bst31-lightweight-overlay-result',{'data-bst31-lightweight-overlay':payload},10000);
     if(r?.reason==='LIGHTWEIGHT_ROOT_NOT_FOUND')return null;
     post('LIGHTWEIGHT_OVERLAY_STATUS',{target:payload?.target,result:r});
