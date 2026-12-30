@@ -1,9 +1,10 @@
-# v4.8.8: remove uncalibrated pixel-only overlays; require verified OHLC/price-axis mapping; throttle pan/pinch redraw until gesture end.
-# v4.8.8: immediate overlay reproject during chart gestures; live entry arrows on the active candle only during the verified entry window.
-# v4.8.8: monotone cubic line rendering and 1-second live overlay updates.
+# v4.8.9: restore visible-candle-body EMA/BB fallback when strict price-axis calibration is unavailable; remove unused ST-LR/zone overlays.
+
+
+
 name: Bubinga full regression and package
-# v4.8.8: fix false 5-study verification; default preset is EMA9/20 + BB only, with RSI/Stoch cleanup and no picker UI.
-# v4.8.8: Native chart commands run only in the iframe that owns the visible Lightweight Charts root; unrelated frames can no longer overwrite the native-indicator result.
+
+
 # v4.6.3: rebuild from the latest indicator-overlay fixes.
 
 on:
@@ -33,10 +34,10 @@ jobs:
       - name: Build Kiwi extension ZIP
         run: |
           cd sourc/bubinga_v460
-          zip -r ../../Bubinga_AI_Kiwi_v4.8.8.zip . -x "./tests/*" "./package.json" "./package-lock.json"
+          zip -r ../../Bubinga_AI_Kiwi_v4.8.9.zip . -x "./tests/*" "./package.json" "./package-lock.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: Bubinga_AI_Kiwi_v4.8.8
-          path: Bubinga_AI_Kiwi_v4.8.8.zip
+          name: Bubinga_AI_Kiwi_v4.8.9
+          path: Bubinga_AI_Kiwi_v4.8.9.zip
           if-no-files-found: error
           retention-days: 30
