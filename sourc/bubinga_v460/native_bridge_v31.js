@@ -1621,14 +1621,32 @@
     }catch(_){}
   }
   async function bstMenuOpen778(){
-    let clicked=false;
-    for(let attempt=0;attempt<7;attempt++){
+    // Never open Bubinga's visible indicator picker automatically.
+    // A previously-open menu may be read, but this routine never clicks toolbar.
+    return bstMenuRoot778();
+  }
+  function bstMenuDismiss778(){
+    try{
+      document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true,cancelable:true}));
+      window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true,cancelable:true}));
+    }catch(_){}
+    try{
       const menu=bstMenuRoot778();
-      if(menu){bstMenuConceal778(menu);return menu;}
-      if(!clicked){clicked=bstMenuClickIndicator778();}
-      await bstMenuWait778([180,300,450,650,850,1000,1000][attempt]);
-    }
-    const menu=bstMenuRoot778();if(menu)bstMenuConceal778(menu);return menu;
+      if(menu?.root){
+        let node=menu.root,best=menu.root,depth=0;
+        while(node&&depth++<10){
+          const r=node.getBoundingClientRect?.();
+          const label=bstMenuNorm778(node.innerText||node.textContent||'');
+          if(r&&r.width>=Math.min(180,(innerWidth||600)*.45)&&r.height>=Math.max(220,(innerHeight||800)*.2)&&
+            (/インジケーター|indicators?/i.test(label)||/スクリプト名|script name/i.test(menu.hint||'')))best=node;
+          node=node.parentElement||node.getRootNode?.().host||null;
+        }
+        best.style.setProperty('display','none','important');
+        best.style.setProperty('visibility','hidden','important');
+        best.style.setProperty('pointer-events','none','important');
+        best.setAttribute('aria-hidden','true');
+      }
+    }catch(_){}
   }
   function bstMenuSetSearch778(input,value){
     try{
@@ -1700,41 +1718,16 @@
     return {ok:false,reason:last,kind,index,resultTrace:trace};
   }
   async function bstNativeMenuAdd778(target,action){
-    // Do not add studies to an arbitrary chart frame. The AI host must prove
-    // that the requested asset is the single visible, active chart.
-    let hostProof={};try{hostProof=JSON.parse(document.documentElement.getAttribute('data-bst-native-host-verification-664')||'{}')}catch(_){}
-    const want=bstMenuNorm778(target).toUpperCase(),active=bstMenuNorm778(hostProof.activeTab||'').toUpperCase();
-    if(target&&!(hostProof.verified===true&&active===want&&(Number(hostProof.rootCount)===1||hostProof.observedMatch===true||(hostProof.activeTabUnique===true&&Number(hostProof.rootCount)>=1))))
-      return {ok:false,method:'BUBINGA_STANDARD_MENU',reason:'MENU_HOST_TARGET_UNVERIFIED',target,hostProof};
-    const menuAlready=!!bstMenuRoot778();
-    const toolbarData=bstMenuIndicatorElements778();
-    const hasToolbar=toolbarData.nodes.length===1;
-    if(!menuAlready&&!hasToolbar){
-      let buttonDiag={};try{buttonDiag=JSON.parse(document.documentElement.getAttribute('data-bst-indicator-button-diag-778')||'{}')}catch(_){}
-      return {ok:false,method:'BUBINGA_STANDARD_MENU',reason:toolbarData.nodes.length?'AMBIGUOUS_INDICATOR_BUTTON':'INDICATOR_BUTTON_NOT_FOUND',buttonDiag,toolbarNodes:toolbarData.scanned};
-    }
-    const groups=action==='all'?['ma','bb','rsi','stoch']:[action];
-    const result=[];
-    for(const group of groups){
-      const count=group==='ma'?2:1;
-      for(let i=0;i<count;i++){
-        const r=await bstNativeMenuAddOne778(target,group,i);
-        result.push({group,...r});
-        if(!r.ok)break;
-      }
-    }
-    const expected=groups.reduce((n,g)=>n+(g==='ma'?2:1),0);
-    const count=g=>result.filter(x=>x.group===g&&x.ok).length;
-    const coreOk=groups.includes('ma')&&groups.includes('bb')?count('ma')>=2&&count('bb')>=1:
-      groups.includes('ma')?count('ma')>=2:groups.includes('bb')?count('bb')>=1:result.every(x=>x.ok);
-    const ok=coreOk;
-    let buttonDiag={};try{buttonDiag=JSON.parse(document.documentElement.getAttribute('data-bst-indicator-button-diag-778')||'{}')}catch(_){}
-    return {ok,method:'BUBINGA_STANDARD_MENU',target,added:result.filter(x=>x.ok&&!x.already).length,expected,coreVerified:coreOk,
-      counts:{ma:count('ma'),bb:count('bb'),rsi:count('rsi'),stoch:count('stoch')},results:result,buttonDiag,
-      reason:ok?(result.every(x=>x.ok)?'MENU_ITEMS_SELECTED':'CORE_MENU_ITEMS_SELECTED_OPTIONAL_PARTIAL'):'MENU_SELECTION_INCOMPLETE'};
+    // The UI fallback is deliberately disabled. The main handler uses the
+    // chart API only; when unavailable, fail without opening a menu/keyboard.
+    bstMenuDismiss778();
+    return {ok:false,method:'BUBINGA_STANDARD_MENU',reason:'NATIVE_API_UNAVAILABLE_MENU_SUPPRESSED',
+      target,action,detail:'標準メニューは開かず、チャートAPIのみで追加します。'};
   }
   document.addEventListener('bst-native-request-204',async()=>{
     try{
+      // Close any leftover indicator drawer from a previous extension build.
+      bstMenuDismiss778();
       // On mobile Bubinga, content scripts run in several nested documents.
       // Only the frame that owns the chart root / large canvas should perform
       // the broad createStudy discovery. This prevents non-chart frames from
