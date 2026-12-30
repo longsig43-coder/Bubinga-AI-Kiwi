@@ -18,7 +18,7 @@ assert.match(bridge, /how:'study-list'/,
   'native EMA/BB study creation must be read-back verified');
 assert.doesNotMatch(bridge, /createOne\(chart,nm,\[len,'close',0\]/,
   'legacy incorrect EMA positional input must not return');
-assert.match(panel, /const VERSION = '4.7.8'/,
+assert.match(panel, /const VERSION = '4.7.9'/,
   'integrated panel version must match the extension package');
 
 assert.match(bridge, /bstNativeMenuAdd778/,
@@ -37,6 +37,7 @@ assert.match(bridge, /保存\|レイアウト\|layout\|save\|settings\|設定/,
   'Save/Layout toolbar controls must be excluded from indicator clicks');
 assert.match(bridge, /MENU_HOST_TARGET_UNVERIFIED/,
   'menu fallback must refuse an unverified or ambiguous chart target');
+assert.match(bridge, /Number\(hostProof\.rootCount\)===1\|\|hostProof\.observedMatch===true/, 'fresh exact-symbol native chart evidence must be accepted when mobile exposes multiple chart roots');
 assert.match(bridge, /if\(!removingEarly\)\{/,
   'chart-owning iframe must be allowed to operate the Bubinga indicator menu');
 assert.doesNotMatch(bridge, /if\(!removingEarly&&window\.top===window\)\{/,
