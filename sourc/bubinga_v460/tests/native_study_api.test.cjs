@@ -37,8 +37,8 @@ assert.ok(bridge.includes("const expected=action==='ma'?2:action==='bb'?1:action
 assert.ok(bridge.includes(":{ma:2,bb:1};"));
 assert.ok(bridge.includes("await removeKinds(f.c,'rsi')"));
 assert.ok(bridge.includes("await removeKinds(f.c,'stoch')"));
-assert.ok(panel.includes("const VERSION = '4.8.8'"));
-assert.ok(aiPanel.includes('AI詳細 4.8.8'));
+assert.ok(panel.includes("const VERSION = '4.8.9'"));
+assert.ok(aiPanel.includes('AI詳細 4.8.9'));
 
 // Chart operations are routed only to the iframe owning the visible chart.
 assert.ok(frameAgent.includes("const cmd=String(m.cmd||''),chartOwner=hasVisibleLightweightRoot532()"));
@@ -86,7 +86,37 @@ assert.ok(aiPanel.includes('BubingaLivePreview.current(d,Date.now())'),'forming 
  assert.ok(bridge.includes("source:'PRICE_AXIS_LABELS_VERIFIED'"),'axis mapping must be independently verified');
  assert.ok(bridge.includes("data-bst488-calibrated-overlay"),'only current calibrated overlays may survive reinjection');
 
- // Exercise axis mapping verification with aligned and deliberately shifted data.
+ // When strict OHLC/price-axis calibration is unavailable, draw from the
+// actual visible candle bodies in the same canvas coordinate system.
+assert.ok(bridge.includes('function bstLwRasterDrawBodyAligned540('),'visible candle aligned fallback must exist');
+assert.ok(bridge.includes("canvasCandidates.filter(x=>x.bodyCount>=24&&x.bodyRatio>=.52)"),'fallback must require enough confidently detected candle bodies');
+assert.ok(bridge.includes("bstLwRasterDrawBodyAligned540(req,root,best,items,interval,sourceInterval,'PRICE_TIME_ALIGNMENT_FAILED')"),'failed strict alignment must try the visible candle coordinate fallback');
+assert.ok(bridge.includes(".slice(0,6);"),'scan up to six canvas layers to find the real candle layer');
+assert.ok(bridge.includes("mode:'VISIBLE_CANDLE_BODY_PIXEL_ALIGNED'"),'fallback must publish a distinct diagnostic mode');
+assert.ok(bridge.includes("method:'VISIBLE_CANDLE_BODY_AFFINE'"),'fallback must identify its affine candle-coordinate projection');
+assert.ok(bridge.includes("svg.setAttribute('data-bst489-candle-overlay','1')"),'the candle-aligned overlay must be tagged for cleanup/reposition');
+const bodyCloseStart=bridge.indexOf('function bstLwPixelCloseFromCandle540(group){');
+const bodyCloseEnd=bridge.indexOf('function bstLwRasterDrawBodyAligned540',bodyCloseStart);
+assert.ok(bodyCloseStart>=0&&bodyCloseEnd>bodyCloseStart,'candle close pixel mapper must exist');
+const bodyCloseFn=new Function(bridge.slice(bodyCloseStart,bodyCloseEnd)+'; return bstLwPixelCloseFromCandle540;')();
+assert.equal(bodyCloseFn({bodyMode:'BODY',bodyDir:'HIGH',bodyY0:112,bodyY1:128}),112,'bull candle close is the upper body edge');
+assert.equal(bodyCloseFn({bodyMode:'BODY',bodyDir:'LOW',bodyY0:212,bodyY1:229}),229,'bear candle close is the lower body edge');
+assert.ok(Number.isNaN(bodyCloseFn({bodyMode:'WICK',bodyDir:'HIGH',y0:10,y1:30})),'ambiguous wick groups must be rejected');
+const featureStart=bridge.indexOf('function bstLwIndicators(bars){');
+const featureEnd=bridge.indexOf('function bstLwTime(value)',featureStart);
+assert.ok(featureStart>=0&&featureEnd>featureStart,'EMA/BB-only calculation block must exist');
+const featureBlock=bridge.slice(featureStart,featureEnd);
+assert.equal(featureBlock.includes('stBull'),false,'unused SuperTrend overlay calculation is removed');
+assert.equal(featureBlock.includes('zoneTop'),false,'unused Consolidation Zone overlay calculation is removed');
+assert.equal(bridge.includes('bstLwResampleVideo'),false,'unused video overlay resampler is removed');
+const defsStart=bridge.indexOf('const native=req?.nativeStudiesPresent||{},defs=[');
+const defsEnd=bridge.indexOf(';\n      let indicatorPoints=0',defsStart);
+assert.ok(defsStart>=0&&defsEnd>defsStart);
+const defsBlock=bridge.slice(defsStart,defsEnd);
+assert.equal(defsBlock.includes('stBull'),false,'chart line set is limited to EMA and BB');
+assert.equal(defsBlock.includes('zoneTop'),false,'chart line set excludes consolidation zones');
+
+// Exercise axis mapping verification with aligned and deliberately shifted data.
  const axisStart=bridge.indexOf('function bstLwRasterVerifyAxisFit540(');
  const axisEnd=bridge.indexOf('function bstLwRasterSvgEl',axisStart);
  assert.ok(axisStart>=0&&axisEnd>axisStart,'axis fit verifier must exist');
