@@ -1691,7 +1691,7 @@
     // that the requested asset is the single visible, active chart.
     let hostProof={};try{hostProof=JSON.parse(document.documentElement.getAttribute('data-bst-native-host-verification-664')||'{}')}catch(_){}
     const want=bstMenuNorm778(target).toUpperCase(),active=bstMenuNorm778(hostProof.activeTab||'').toUpperCase();
-    if(target&&!(hostProof.verified===true&&Number(hostProof.rootCount)===1&&active===want))
+    if(target&&!(hostProof.verified===true&&active===want&&(Number(hostProof.rootCount)===1||hostProof.observedMatch===true)))
       return {ok:false,method:'BUBINGA_STANDARD_MENU',reason:'MENU_HOST_TARGET_UNVERIFIED',target,hostProof};
     const menuAlready=!!bstMenuRoot778();
     const toolbarData=bstMenuIndicatorElements778();
