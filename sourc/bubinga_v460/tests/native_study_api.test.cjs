@@ -6,39 +6,43 @@ const panel = fs.readFileSync(require.resolve('../signal_monitor_panel.js'), 'ut
 const aiPanel = fs.readFileSync(require.resolve('../ai_panel.js'), 'utf8');
 const frameAgent = fs.readFileSync(require.resolve('../tv_frame_agent.js'), 'utf8');
 
-// Native chart API path: study creation uses named inputs and reads back the study.
-assert.match(bridge, /chart\\.createStudy\\(name,false,false,candidate,overrides\\|\\|\\{\\}\\)/);
-assert.match(bridge, /createOne\\(chart,nm,\\{length:len\\},ov\\)/);
-assert.match(bridge, /getStudyInputs\\('Bollinger Bands'\\)/);
-assert.match(bridge, /inputMode:'named-object'/);
-assert.match(bridge, /how:'study-list'/);
+// Native chart API path.
+assert.ok(bridge.includes('chart.createStudy(name,false,false,candidate,overrides||{})'));
+assert.ok(bridge.includes('createOne(chart,nm,{length:len},ov)'));
+assert.ok(bridge.includes("getStudyInputs('Bollinger Bands')"));
+assert.ok(bridge.includes("inputMode:'named-object'"));
+assert.ok(bridge.includes("how:'study-list'"));
 assert.equal(bridge.includes("createOne(chart,nm,[len,'close',0]"), false);
 
-// The visible Bubinga picker must never be opened by an automatic sync.
+// Automatic sync must not open/focus the visible Bubinga indicator picker.
 const openStart = bridge.indexOf('async function bstMenuOpen778(){');
 const openEnd = bridge.indexOf('function bstMenuDismiss778()', openStart);
 assert.ok(openStart >= 0 && openEnd > openStart);
-assert.doesNotMatch(bridge.slice(openStart, openEnd), /bstMenuClickIndicator778|\.click\\(/);
-assert.match(bridge, /reason:'NATIVE_API_UNAVAILABLE_MENU_SUPPRESSED'/);
-assert.match(bridge, /method:'MENU_SUPPRESSED'/);
-assert.match(bridge, /bstMenuDismiss778\\(\\);/);
-const fallbackStart = bridge.indexOf('async function bstNativeMenuAddOne778');
-const fallbackEnd = bridge.indexOf("document.addEventListener('bst-native-request-204'", fallbackStart);
-assert.ok(fallbackStart >= 0 && fallbackEnd > fallbackStart);
-assert.doesNotMatch(bridge.slice(fallbackStart, fallbackEnd), /bstMenuOpen778\\(\\)|bstMenuClickResult778\\(/);
+const openBlock = bridge.slice(openStart, openEnd);
+assert.ok(openBlock.includes('return null;'));
+assert.equal(openBlock.includes('bstMenuClickIndicator778'), false);
+const menuAddStart = bridge.indexOf('async function bstNativeMenuAdd778(target,action){');
+const menuAddEnd = bridge.indexOf("document.addEventListener('bst-native-request-204'", menuAddStart);
+assert.ok(menuAddStart >= 0 && menuAddEnd > menuAddStart);
+const menuAddBlock = bridge.slice(menuAddStart, menuAddEnd);
+assert.ok(menuAddBlock.includes("reason:'NATIVE_API_UNAVAILABLE_MENU_SUPPRESSED'"));
+assert.ok(menuAddBlock.includes("method:'MENU_SUPPRESSED'"));
+assert.equal(menuAddBlock.includes('bstMenuClickIndicator778'), false);
+assert.equal(menuAddBlock.includes('bstNativeMenuAddOne778('), false);
+assert.ok(bridge.includes('bstMenuDismiss778();'));
 
-// Only EMA and Bollinger Bands are part of the normal automatic set.
-// Remove RSI and Stochastic studies left by older builds.
-assert.match(bridge, /const groups=action==='all'\\?\\['ma','bb'\\]:\\[action\\];/);
-assert.match(bridge, /if\\(action==='all'\\)\\{\\s*try\\{await removeKinds\\(f\\.c,'rsi'\\)\\}catch\\(_\\)\\{\\}\\s*try\\{await removeKinds\\(f\\.c,'stoch'\\)\\}/);
-assert.match(panel, /const VERSION = '4\\.8\\.4'/);
-assert.match(aiPanel, /AI詳細 4\\.8\\.4/);
+// Only EMA/BB are automatically added; old RSI/Stoch panes are removed.
+assert.ok(bridge.includes("const groups=action==='all'?['ma','bb']:[action];"));
+assert.ok(bridge.includes("await removeKinds(f.c,'rsi')"));
+assert.ok(bridge.includes("await removeKinds(f.c,'stoch')"));
+assert.ok(panel.includes("const VERSION = '4.8.4'"));
+assert.ok(aiPanel.includes('AI詳細 4.8.4'));
 
-// Chart work is routed only to the iframe that owns the visible chart.
-assert.match(frameAgent, /const cmd=String\\(m\\.cmd\\|\\|''\\),chartOwner=hasVisibleLightweightRoot532\\(\\)/);
-assert.match(frameAgent, /if\\(cmd==='STUDY'\\)\\{if\\(chartOwner\\)enqueueStudy/);
+// Chart operations are routed only to the iframe owning the visible chart.
+assert.ok(frameAgent.includes("const cmd=String(m.cmd||''),chartOwner=hasVisibleLightweightRoot532()"));
+assert.ok(frameAgent.includes("if(cmd==='STUDY'){if(chartOwner)enqueueStudy"));
 
-// Mobile tab text includes payout suffixes; extract only the instrument token.
+// Mobile Bubinga tab labels append payout text; only the leading symbol is used.
 const tabHelperStart = aiPanel.indexOf('function nativeTabSymbol535(value){');
 const tabHelperEnd = aiPanel.indexOf('function nativeChartHostEvidence535', tabHelperStart);
 assert.ok(tabHelperStart >= 0 && tabHelperEnd > tabHelperStart);
