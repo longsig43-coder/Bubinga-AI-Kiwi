@@ -3274,7 +3274,14 @@
     }catch(_){}
   }
   function bstLwCleanupOrphanOverlays540(){
-    try{for(const svg of document.querySelectorAll('svg[data-bst539-pixel-indicators],svg[data-bst528-raster-overlay]')){const owner=svg.__bstLwOwner540;if(owner&&!owner.isConnected)svg.remove();}}catch(_){}
+    try{
+      for(const svg of document.querySelectorAll('svg[data-bst539-pixel-indicators],svg[data-bst528-raster-overlay],svg[data-bst488-calibrated-overlay]')){
+        const owner=svg.__bstLwOwner540;
+        // Only the current calibrated renderer may survive reinjection. Old
+        // pixel-only or untracked overlays are removed rather than left offset.
+        if(!svg.hasAttribute('data-bst488-calibrated-overlay')||(owner&&!owner.isConnected))svg.remove();
+      }
+    }catch(_){}
   }
   const bstLwActiveGestures540=new WeakSet();
   let bstLwActiveGestureRoot540=null;
@@ -3499,7 +3506,7 @@
       const signature=bstLwRasterSignature({...req,sourceBars:bars,marks:items},canvas,groups,rect,'OHLC:'+fit.start+':'+fit.end+':'+Number(fit.slope).toPrecision(8)+':'+Number(fit.intercept).toPrecision(8));
       const cached=bstLwRasterRenderCache.get(root);if(cached&&cached.signature===signature&&cached.svg?.isConnected)return {...cached.result,cached:true};
       const parent=document.body||document.documentElement;if(!parent)return {ok:false,reason:'FRAME_BODY_NOT_READY'};
-      let svg=bstLwRasterSvgByRoot.get(root);if(!svg||!svg.isConnected){svg=bstLwRasterSvgEl('svg',{},parent);svg.setAttribute('data-bst528-raster-overlay','1');svg.__bstLwOwner540=root;bstLwRasterSvgByRoot.set(root,svg)}bstLwRasterCanvasByRoot.set(root,canvas);
+      let svg=bstLwRasterSvgByRoot.get(root);if(!svg||!svg.isConnected){svg=bstLwRasterSvgEl('svg',{},parent);svg.setAttribute('data-bst488-calibrated-overlay','1');svg.__bstLwOwner540=root;bstLwRasterSvgByRoot.set(root,svg)}bstLwRasterCanvasByRoot.set(root,canvas);
       svg.replaceChildren();svg.setAttribute('viewBox',`0 0 ${rect.width} ${rect.height}`);svg.setAttribute('preserveAspectRatio','none');
       Object.assign(svg.style,{position:'fixed',left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px',overflow:'visible',pointerEvents:'none',zIndex:'2147483000',display:'block',visibility:'visible'});
       const xOf=i=>groups[i-fit.start].cx*rect.width/canvas.width;
@@ -3552,6 +3559,10 @@
     const exactRoots=roots.filter(root=>bstLwRasterRootHeaderMatches540(root,target));
     const root=exactRoots.length===1?exactRoots[0]:(roots.length===1&&bstLwRasterSymbolMatches(roots[0],target,req?.hostVerification)?roots[0]:null);
     if(!root)return {ok:false,reason:roots.length>1?'RASTER_ROOT_NOT_UNIQUE':(roots.length?'RASTER_SYMBOL_NOT_VERIFIED':'RASTER_ROOT_NOT_FOUND'),target,roots:roots.length,matchedRoots:exactRoots.length,apiCandidates:found.charts.length,bars:bars0.length,hostVerification:req?.hostVerification||null};
+    if(bstLwActiveGestures540.has(root)){
+      bstLwSetGestureOverlay540(root,false);
+      return {ok:false,reason:'CHART_GESTURE_IN_PROGRESS',overlayPreserved:!!bstLwRasterSvgByRoot.get(root)?.isConnected,target};
+    }
     if(!bars0.length){bstLwRasterClear(root);return {ok:false,reason:'SOURCE_BARS_EMPTY',target,roots:roots.length};}
     const interval=bstLwInterval(root,bars0,Number(req?.sourceInterval)||60),sourceInterval=Number(req?.sourceInterval)||60;
     if(interval+0.5<sourceInterval){bstLwRasterClear(root);return {ok:false,reason:'SOURCE_INTERVAL_TOO_COARSE',target,interval,sourceInterval,bars:bars0.length};}
@@ -3559,7 +3570,7 @@
     if(bars.length<9){bstLwRasterClear(root);return {ok:false,reason:'INSUFFICIENT_BARS_FOR_EMA9',target,bars:bars.length,requiredForEMA9:9,requiredForEMA20AndBB:20,interval};}
     const result=bstLwRasterDraw(req,root,bars,items,interval,sourceInterval);
     if(!result.ok){
-      const transient=new Set(['PRICE_TIME_ALIGNMENT_FAILED','CANDLE_PIXELS_NOT_FOUND','INSUFFICIENT_RELIABLE_BODY_ANCHORS','RASTER_CANDLE_CANVAS_NOT_FOUND','CANDLE_CANVAS_RECT_INVALID']);
+      const transient=new Set(['CANDLE_CANVAS_RECT_INVALID']);
       const existing=bstLwRasterSvgByRoot.get(root);
       if(transient.has(String(result.reason||''))&&existing?.isConnected){bstLwRepositionExisting540(root);return {...result,overlayPreserved:true,overlayRecovery:'WAITING_FOR_STABLE_RESIZE_FRAME'};}
       bstLwRasterClear(root);
