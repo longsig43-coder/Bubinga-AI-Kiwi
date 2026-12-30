@@ -549,32 +549,42 @@ function nativeLines(){
 function nativeSignalPayload(displayDirection){
  const name=$('#symbol').value,d=getData(),r=lastResult&&analysisSymbol===name?lastResult:null;
  const empty={target:name,signal:null,sourceBars:[]};
- // A neutral WAIT badge is useful even while the model is waiting for enough
- // history. Never draw on offline data or when the visible asset is uncertain.
- if(standalone||!nativeOptIn||!d.assetId||d.offline||!r||!Array.isArray(r.bars)||r.bars.length<12||currencyLiveGuard430(name,d).blocked)return empty;
+ // Only draw an arrow during the real entry window and on a verified forming candle.
+ if(standalone||!nativeOptIn||!d.assetId||d.offline||!r||!Array.isArray(r.bars)||
+    r.bars.length<12||currencyLiveGuard430(name,d).blocked)return empty;
+ const now=Date.now(),stepMs=(Number(d.intervalSeconds)||60)*1000;
+ const windowMs=Math.min(10000,stepMs*.2),currentStart=Math.floor(now/stepMs)*stepMs;
  const hasModelData=r.checks?.data===true&&!!r.pred;
  const requested=String(displayDirection||r.signal||'WAIT').toUpperCase();
  const direction=hasModelData&&['HIGH','LOW'].includes(requested)?requested:'WAIT';
- const asOf=Number(r.asOf),bars=r.bars.filter(b=>b&&[b.t,b.o,b.h,b.l,b.c].every(Number.isFinite));
- if(!bars.length)return empty;
- let decision=bars.at(-1);
- if(Number.isFinite(asOf)){
-  const nearest=bars.reduce((best,b)=>Math.abs(b.t-asOf)<Math.abs(best.t-asOf)?b:best,bars[0]);
-  if(Math.abs(nearest.t-asOf)>90000)return empty;
-  decision=nearest;
- }
- const sourceBars=bars.slice(-240).map(b=>({t:b.t,o:b.o,h:b.h,l:b.l,c:b.c}));
- const pad=Math.max((decision.h-decision.l)*.28,Math.abs(decision.h)*.000008,1e-8);
- const quality=hasModelData?String(r.pred.strengthLabel||'待機'):'待機';
- return {target:name,sourceBars,signal:{
-  dir:direction==='HIGH'?'BUY':direction==='LOW'?'SELL':'WAIT',time:decision.t,price:decision.h+pad,
-  signalOpen:decision.o,signalHigh:decision.h,signalLow:decision.l,signalClose:decision.c,
-  prob:hasModelData?Number(r.pred.confidencePct)||0:0,quality,
-  weightedScore:hasModelData?Number(r.pred.weightedScore)||0:0,agreement:hasModelData?Number(r.pred.agreeCount)||0:0,
-  reason:direction==='WAIT'?String(r.reasons?.[0]||(hasModelData?'方向条件未成立':'履歴・価格の確認中')).slice(0,60):''
+ const entryAt=Number(r.entryAt);
+ const inEntryWindow=direction!=='WAIT'&&Number.isFinite(entryAt)&&entryAt===currentStart&&
+   now>=currentStart&&now-currentStart<=windowMs&&r.checks?.data===true;
+ // Use only the quote-confirmed forming 1m candle; never place on stale history.
+ const live=stepMs===60000?BubingaLivePreview.current(d,now):null;
+ const markerBar=live?.bar;
+ if(!inEntryWindow||!markerBar||
+    ![markerBar.t,markerBar.o,markerBar.h,markerBar.l,markerBar.c].every(Number.isFinite)||
+    markerBar.t!==currentStart||markerBar.h<markerBar.l)return empty;
+ const bars=r.bars.filter(b=>b&&[b.t,b.o,b.h,b.l,b.c].every(Number.isFinite)&&b.h>=b.l)
+   .slice(-239).map(b=>({t:b.t,o:b.o,h:b.h,l:b.l,c:b.c}));
+ const tail=bars.at(-1);
+ if(tail&&tail.t===markerBar.t){
+  bars[bars.length-1]={...tail,h:Math.max(tail.h,markerBar.h),l:Math.min(tail.l,markerBar.l),c:markerBar.c};
+ }else if(!tail||(markerBar.t>tail.t&&markerBar.t-tail.t<=stepMs*1.5)){
+  bars.push({t:markerBar.t,o:markerBar.o,h:markerBar.h,l:markerBar.l,c:markerBar.c});
+ }else return empty;
+ const pad=Math.max((markerBar.h-markerBar.l)*.28,Math.abs(markerBar.c)*.000008,1e-8);
+ const buy=direction==='HIGH',quality=String(r.pred.strengthLabel||'待機');
+ return {target:name,sourceBars:bars,signal:{
+  dir:buy?'BUY':'SELL',time:markerBar.t,price:buy?markerBar.l-pad:markerBar.h+pad,
+  signalOpen:markerBar.o,signalHigh:markerBar.h,signalLow:markerBar.l,signalClose:markerBar.c,
+  prob:Number(r.pred.confidencePct)||0,quality,
+  weightedScore:Number(r.pred.weightedScore)||0,agreement:Number(r.pred.agreeCount)||0,
+  current:true,result:'PENDING',entryAtMs:currentStart,entryWindowSec:windowMs/1000,
+  reason:'次足受付可能時間・データ確認済み'
  }};
 }
-
 function nativeMonitorMarks527(target,assetId,horizon){
  // The visible Signal Desk keeps its authoritative journal in a separate engine
  // from legacy AI panel mark store. Read that snapshot directly; otherwise
@@ -1735,9 +1745,22 @@ if(!standalone){
    window.postMessage({__BST31_CMD:true,cmd:'LIGHTWEIGHT_OVERLAY',payload},location.origin);
   }catch(_){}
  }
+ let fastSignalSignature527='';
+ function requestLiveSignalFast527(force=false){
+  if(standalone||document.hidden||!globalThis.location?.origin)return;
+  const target=$('#symbol')?.value;if(!target||!allowed421.has(target))return;
+  try{
+   const payload=nativeSignalPayload(nativeDisplaySignal430),sig=payload.signal;
+   const signature=JSON.stringify([target,sig?.dir||'WAIT',sig?.time||0,sig?.price||0,sig?.prob||0,sig?.quality||'',sig?.reason||'']);
+   if(!force&&signature===fastSignalSignature527)return;
+   fastSignalSignature527=signature;
+   window.postMessage({__BST31_CMD:true,cmd:'SIGNAL',payload},location.origin);
+  }catch(_){}
+ }
  setInterval(requestChartNow,8000);
  setInterval(()=>requestLightweightOverlayFast527(false),1000);
- setTimeout(()=>{requestChartNow();requestLightweightOverlayFast527(true)},1400);
+ setInterval(()=>requestLiveSignalFast527(false),1000);
+ setTimeout(()=>{requestChartNow();requestLightweightOverlayFast527(true);requestLiveSignalFast527(true)},1400);
  if(!standalone)setTimeout(()=>{const target=$('#symbol')?.value;if(target&&nativeStudiesEnabled&&!document.hidden)requestNativeStudies(target,true)},2100);
   if(!standalone)try{chrome.storage.local.get(['bai_native_draw_v520'],r=>{if(typeof r.bai_native_draw_v520==='boolean'){nativeOptIn=r.bai_native_draw_v520;$('#nativeDraw').checked=nativeOptIn;}notifyUnifiedNativeState(nativeOptIn,nativeOptIn?'本体チャートへの方向矢印表示はONです。○×の結果マーカーは使用しません。':'本体チャートへの方向矢印表示はOFFです。');requestChartNow(true);});}catch(_){}
  try{chrome.storage.local.get(['bai_candles'],r=>{for(const [k,v]of Object.entries(r.bai_candles||{})){try{const older=A.normalize(v);cache[k]=mergeCompatible419(older,cache[k]||[]);}catch(_){}}tick++;render();});setInterval(()=>chrome.storage.local.set({bai_candles:Object.fromEntries(Object.entries(cache).filter(([k])=>k!=='imported'))}),60000);}catch(_){}
