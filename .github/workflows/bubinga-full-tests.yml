@@ -1,7 +1,8 @@
-# v4.8.6: monotone cubic line rendering and 1-second live overlay updates.
+# v4.8.7: immediate overlay reproject during chart gestures; live entry arrows on the active candle only during the verified entry window.
+# v4.8.7: monotone cubic line rendering and 1-second live overlay updates.
 name: Bubinga full regression and package
-# v4.8.6: fix false 5-study verification; default preset is EMA9/20 + BB only, with RSI/Stoch cleanup and no picker UI.
-# v4.8.6: Native chart commands run only in the iframe that owns the visible Lightweight Charts root; unrelated frames can no longer overwrite the native-indicator result.
+# v4.8.7: fix false 5-study verification; default preset is EMA9/20 + BB only, with RSI/Stoch cleanup and no picker UI.
+# v4.8.7: Native chart commands run only in the iframe that owns the visible Lightweight Charts root; unrelated frames can no longer overwrite the native-indicator result.
 # v4.6.3: rebuild from the latest indicator-overlay fixes.
 
 on:
@@ -31,10 +32,10 @@ jobs:
       - name: Build Kiwi extension ZIP
         run: |
           cd sourc/bubinga_v460
-          zip -r ../../Bubinga_AI_Kiwi_v4.8.6.zip . -x "./tests/*" "./package.json" "./package-lock.json"
+          zip -r ../../Bubinga_AI_Kiwi_v4.8.7.zip . -x "./tests/*" "./package.json" "./package-lock.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: Bubinga_AI_Kiwi_v4.8.6
-          path: Bubinga_AI_Kiwi_v4.8.6.zip
+          name: Bubinga_AI_Kiwi_v4.8.7
+          path: Bubinga_AI_Kiwi_v4.8.7.zip
           if-no-files-found: error
           retention-days: 30
