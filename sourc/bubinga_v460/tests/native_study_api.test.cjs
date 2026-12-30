@@ -194,7 +194,7 @@ assert.ok(bridge.includes("if(dx<Math.max(8,spacing*2*rect.width/canvas.width))c
  assert.ok(bridge.includes('function bstLwSetOwnedVisible540(chart,visible){'),'owned chart series need reversible visibility suspension');
  const applyStart=bridge.indexOf('async function bstLwApply(req){');
  const noMatchStart=bridge.indexOf('if(!matched.length){',applyStart);
- const noMatchEnd=bridge.indexOf('const f=matched[0],chart=root',noMatchStart);
+ const noMatchEnd=bridge.indexOf('const f=matched[0],chart=f.chart,root=f.root;',noMatchStart);
  assert.ok(applyStart>=0&&noMatchStart>applyStart&&noMatchEnd>noMatchStart);
  const noMatchBlock=bridge.slice(noMatchStart,noMatchEnd);
  assert.ok(noMatchBlock.includes('bstLwSetFoundOwnedVisible540(found,false)'),'switch transition must suspend old extension overlays');
