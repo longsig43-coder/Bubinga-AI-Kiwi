@@ -827,9 +827,20 @@ async function withTransparentList(operation,work,{target=null,requireUnchanged=
  if(typeof window.__b51Stealth?.begin!=='function')throw Error('透明化の準備ができていません。ページを再読み込みしてください');
  const root=tab.e.getRootNode(),existing=assertListScope(root),started=Date.now();
  const guard=window.__b51Stealth.begin({root,host,onAbort:()=>{cancelled=true;status('透明一覧への手動操作を検出したため中止します')}});
- const activePicker=(globalThis.BAI_CURRENCY_PICKER||window.BAI_CURRENCY_PICKER).inspect(root,{host}).activeGroups[0]||null;
- const ctx={root,guard,started,openRequested:existing.length>0,pendingOpen:false,openDeadline:0,listObserved:existing.length>0,adoptedOpenList:existing.length>0,cleanupActions:[],extensionOcclusion:false,pickerEnvelope:activePicker?.envelope||existing[0]?.closest('.am-assets-section')||null,observedPickerScope:existing.length?plain(lastPickerScope):null,opener:tab.e.querySelector('.chart-tab-asset')};
- stealthActive=ctx;
+ // Once the transparent mask is installed, every subsequent setup step must
+ // be guarded. If picker diagnostics throw here, the old code skipped the
+ // later finally block and left the terminal covered indefinitely.
+ let ctx=null;
+ try{
+  let activePicker=null;
+  try{activePicker=(globalThis.BAI_CURRENCY_PICKER||window.BAI_CURRENCY_PICKER).inspect(root,{host}).activeGroups[0]||null;}
+  catch(e){note('一覧補助診断を省略：'+String(e?.message||e).slice(0,120));}
+  ctx={root,guard,started,openRequested:existing.length>0,pendingOpen:false,openDeadline:0,listObserved:existing.length>0,adoptedOpenList:existing.length>0,cleanupActions:[],extensionOcclusion:false,pickerEnvelope:activePicker?.envelope||existing[0]?.closest('.am-assets-section')||null,observedPickerScope:existing.length?plain(lastPickerScope):null,opener:tab.e.querySelector('.chart-tab-asset')};
+  stealthActive=ctx;
+ }catch(e){
+  try{guard.dispose()}catch(cleanupError){note('透明化の緊急解除に失敗：'+String(cleanupError?.message||cleanupError).slice(0,120));}
+  throw e;
+ }
  let failure=null,closed=true,maskAtFailure=null,maskBeforeCleanup=null,maskAfterCleanup=null,verifiedChart=null,value,completionStatus='';
  // Evidence must be copied before any cleanup refresh can clear coverage or
  // the site can remove its rows. Reading diagnostics never refreshes the mask.
