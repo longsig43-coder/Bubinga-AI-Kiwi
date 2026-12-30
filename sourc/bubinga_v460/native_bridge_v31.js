@@ -3508,26 +3508,48 @@
       // Structure lines are derived from the same visible candle pixels. This
       // route never projects feed prices onto an unverified vertical scale.
       const pivotHigh=[],pivotLow=[];
-      for(let i=3;i<groups.length-3;i++){
+      const bodyHeights=groups.map(q=>Math.max(1,Number(q.y1)-Number(q.y0))).filter(Number.isFinite);
+      const medianBody=bstLwRasterMedian540(bodyHeights);
+      const prominenceFloor=Math.max(3,medianBody*.22);
+      for(let i=2;i<groups.length-2;i++){
         const g=groups[i];if(!Number.isFinite(g?.y0)||!Number.isFinite(g?.y1))continue;
-        const win=groups.slice(i-3,i+4),left=groups.slice(Math.max(0,i-12),i),right=groups.slice(i+1,Math.min(groups.length,i+13));
-        if(left.length<4||right.length<4)continue;
-        const localHigh=win.every((q,j)=>j===3||g.y0<=q.y0),localLow=win.every((q,j)=>j===3||g.y1>=q.y1);
-        if(localHigh){const prominence=Math.min(...left.map(q=>q.y0),...right.map(q=>q.y0))-g.y0;if(prominence>Math.max(8,bstLwRasterMedian540(groups.map(q=>q.y1-q.y0))*.65))pivotHigh.push({x:cssX(g.cx),y:cssY(g.y0),prominence,index:i});}
-        if(localLow){const prominence=g.y1-Math.max(...left.map(q=>q.y1),...right.map(q=>q.y1));if(prominence>Math.max(8,bstLwRasterMedian540(groups.map(q=>q.y1-q.y0))*.65))pivotLow.push({x:cssX(g.cx),y:cssY(g.y1),prominence,index:i});}
+        const win=groups.slice(i-2,i+3),left=groups.slice(Math.max(0,i-10),i),right=groups.slice(i+1,Math.min(groups.length,i+11));
+        if(left.length<3||right.length<3)continue;
+        const localHigh=win.every((q,j)=>j===2||g.y0<=q.y0);
+        const localLow=win.every((q,j)=>j===2||g.y1>=q.y1);
+        if(localHigh){const prominence=Math.min(...left.map(q=>q.y0),...right.map(q=>q.y0))-g.y0;if(prominence>=prominenceFloor)pivotHigh.push({x:cssX(g.cx),y:cssY(g.y0),prominence,index:i});}
+        if(localLow){const prominence=g.y1-Math.max(...left.map(q=>q.y1),...right.map(q=>q.y1));if(prominence>=prominenceFloor)pivotLow.push({x:cssX(g.cx),y:cssY(g.y1),prominence,index:i});}
       }
+      // A flat/ranging chart may not satisfy the prominence threshold. Keep
+      // two separated confirmed extrema as a conservative visual fallback.
+      const addFallbackPivots=(source,target,edge,mode)=>{
+        if(target.length>=2)return;
+        const pool=groups.map((g,i)=>({g,i,score:Number(g?.[edge]),x:cssX(g?.cx),y:cssY(g?.[edge])}))
+          .filter(p=>Number.isFinite(p.score)&&Number.isFinite(p.x)&&Number.isFinite(p.y));
+        pool.sort((a,b)=>mode==='high'?a.score-b.score:b.score-a.score);
+        for(const p of pool){
+          if(target.some(q=>Math.abs(q.x-p.x)<Math.max(12,spacing*2)))continue;
+          target.push({x:p.x,y:p.y,prominence:Math.max(prominenceFloor,medianBody),index:p.i});
+          if(target.length>=2)break;
+        }
+        target.sort((a,b)=>a.x-b.x);
+      };
+      addFallbackPivots(groups,pivotHigh,'y0','high');
+      addFallbackPivots(groups,pivotLow,'y1','low');
       const last=valid.at(-1),currentY=cssY(last.y);
-      const nearestHigh=pivotHigh.filter(p=>p.y<currentY).sort((a,b)=>Math.abs(currentY-a.y)-Math.abs(currentY-b.y))[0];
-      const nearestLow=pivotLow.filter(p=>p.y>currentY).sort((a,b)=>Math.abs(currentY-a.y)-Math.abs(currentY-b.y))[0];
+      const nearestHigh=pivotHigh.filter(p=>p.y<currentY).sort((a,b)=>Math.abs(currentY-a.y)-Math.abs(currentY-b.y))[0]
+        ||pivotHigh.slice().sort((a,b)=>a.y-b.y)[0];
+      const nearestLow=pivotLow.filter(p=>p.y>currentY).sort((a,b)=>Math.abs(currentY-a.y)-Math.abs(currentY-b.y))[0]
+        ||pivotLow.slice().sort((a,b)=>b.y-a.y)[0];
       const choosePair=arr=>{
-        const chosen=arr.slice(-8);if(chosen.length<2)return [];
-        let best=null;
+        if(arr.length<2)return [];
+        const chosen=arr.slice(-12);let best=null;
         for(let i=0;i<chosen.length-1;i++)for(let j=i+1;j<chosen.length;j++){
-          const a=chosen[i],b=chosen[j],dx=b.x-a.x;if(dx<spacing*5*rect.width/canvas.width)continue;
-          const score=(a.prominence+b.prominence)+dx*.015;
+          const a=chosen[i],b=chosen[j],dx=b.x-a.x;if(dx<Math.max(8,spacing*2*rect.width/canvas.width))continue;
+          const score=(a.prominence+b.prominence)+dx*.01;
           if(!best||score>best.score)best={a,b,score};
         }
-        return best?[best.a,best.b]:[];
+        return best?[best.a,best.b]:chosen.slice(0,2);
       };
       const highs=choosePair(pivotHigh),lows=choosePair(pivotLow);
       const structure=bstLwDrawStructureSvg(svg,rect.width,rect.height,
