@@ -55,6 +55,17 @@ assert.match(frameAgent, /if\(cmd==='SIGNAL'\)\{if\(chartOwner\)/,
 assert.match(aiPanel, /observedMatch=!!\(observed\?\.row\?\.ok===true&&currencyName430\(observed\.symbol\)===wanted/, 'fresh matching chart reports must verify the active mobile chart when host tab DOM metadata is missing');
 assert.match(aiPanel, /visibleRoots=\(doc,depth=0\)/, 'active chart tab and visible chart roots must be scanned across same-origin iframe documents');
 assert.match(aiPanel, /uniqueActive=normalizedActive\.length===1&&matches\.length===1&&activeDocs>=1/, 'exactly one active asset tab must be verified before standard study insertion');
+const tabHelperStart=aiPanel.indexOf('function nativeTabSymbol535(value){');
+const tabHelperEnd=aiPanel.indexOf('function nativeChartHostEvidence535',tabHelperStart);
+assert.ok(tabHelperStart>=0&&tabHelperEnd>tabHelperStart,'mobile active-tab symbol parser must exist');
+const tabHelperSource=aiPanel.slice(tabHelperStart,tabHelperEnd);
+const normalizeName = s => /^BIN\\s*IDX$/i.test(String(s).trim()) ? 'BIN IDX' : String(s).trim().toUpperCase();
+const parseTab = new Function('currencyName430','allowed421',tabHelperSource+'; return nativeTabSymbol535;')(normalizeName,new Set(['BIN IDX','ASIA','LATAM','EUR/JPY','GBP/JPY']));
+assert.equal(parseTab('BIN IDX 5秒以上 1.87'),'BIN IDX','BIN IDX tab text must ignore payout suffix');
+assert.equal(parseTab('LATAM 5秒以上 1.91'),'LATAM','LATAM tab text must ignore payout suffix');
+assert.equal(parseTab('GBP/JPY 5秒以上 1.87'),'GBP/JPY','FX pair tab text must ignore payout suffix');
+assert.equal(parseTab('unknown label 1.87'),'','unrecognized tab labels must not be accepted as assets');
+
 assert.match(panel, /const ind=tv\|\|lw;/,
   'native indicator failure must not be hidden by the lightweight fallback status');
 assert.match(aiPanel, /Bubinga標準メニュー選択済み：/,
