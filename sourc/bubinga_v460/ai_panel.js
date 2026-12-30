@@ -630,12 +630,21 @@ function nativeLivePendingMark542(target,assetId,horizon){
    entryPrice:Number.isFinite(entryBar?.o)?entryBar.o:null,entryOhlc:entryBar?{t:entryBar.t/1000,o:entryBar.o,h:entryBar.h,l:entryBar.l,c:entryBar.c}:null,
    outcome:'PENDING',source:'live-analysis'};
 }
+function nativeTabSymbol535(value){
+ const raw=String(value||'').normalize('NFKC').replace(/\\s+/g,' ').trim().toUpperCase();
+ if(!raw)return '';
+ // Bubinga tab labels append payout/price text, e.g. "BIN IDX 5秒以上 1.87".
+ // Match the instrument token at the beginning; do not compare the whole tab.
+ const index=raw.match(/^(BIN\\s*IDX|ASIA|LATAM|CRYPTO\\s*IDX)(?=\\s|$)/i);
+ if(index)return currencyName430(index[1]);
+ const pair=raw.match(/^([A-Z]{3}\\s*\\/\\s*[A-Z]{3})(?:\\s*\\(OTC\\))?(?=\\s|$)/i);
+ if(pair)return currencyName430(pair[1]);
+ return allowed421.has(currencyName430(raw))?currencyName430(raw):'';
+}
 function nativeChartHostEvidence535(target,assetId){
- // Bubinga mobile renders its active asset tab inside the terminal iframe,
- // while the AI panel itself runs in the outer document. Search accessible
- // same-origin frame documents for the active tab and the actual chart root.
- // A single active tab + at least one visible chart is reliable even when
- // the same chart wrapper exposes duplicated plot roots/canvas layers.
+ // Mobile Bubinga places the active asset tab and chart root inside a same-
+ // origin terminal iframe. Search each accessible document and normalize only
+ // the leading symbol token, because the tab text also contains payout text.
  const wanted=currencyName430(String(target||'').trim());
  let active=[],rootCount=0,activeDocs=0;
  const seenDocs=new WeakSet();
@@ -653,9 +662,9 @@ function nativeChartHostEvidence535(target,assetId){
    if(r.width>120&&r.height>100&&cs.display!=='none'&&cs.visibility!=='hidden'&&Number(cs.opacity||1)>.05)rootCount++;
   }
   for(const fr of doc.querySelectorAll('iframe')){try{if(fr.contentDocument)visibleRoots(fr.contentDocument,depth+1)}catch(_){}}
- }catch(_){}};
+ }catch(_){ }};
  try{visibleRoots(document)}catch(_){}
- const normalizedActive=[...new Set(active.map(currencyName430).filter(Boolean))];
+ const normalizedActive=[...new Set(active.map(nativeTabSymbol535).filter(Boolean))];
  const matches=normalizedActive.filter(n=>n===wanted);
  const uniqueActive=normalizedActive.length===1&&matches.length===1&&activeDocs>=1;
  const feed=globalThis.BST322_BUBINGA_FEED?.status?.()||{};
@@ -672,7 +681,7 @@ function nativeChartHostEvidence535(target,assetId){
   verified,source,rootCount,activeTab:verified?wanted:'',
   activeTabText:active[0]||'',activeTabCount:normalizedActive.length,
   activeTabUnique:uniqueActive,activeDocumentCount:activeDocs,
-  feedSymbol,feedDetection:String(feed.activeDetection||''),
+  normalizedActive,feedSymbol,feedDetection:String(feed.activeDetection||''),
   observedMatch,observedReason:observed?.row?.reason||'',
   assetId:String(assetId||'')
  };
