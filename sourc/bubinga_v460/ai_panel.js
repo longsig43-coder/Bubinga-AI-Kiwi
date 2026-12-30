@@ -1686,7 +1686,7 @@ if(!standalone){
     const structureText=structureLines>0?' / 支持・抵抗 '+structureLevels+'本・トレンド '+trendLines+'本':'';
     const candleSummary=Number(result.nativeCandleBars||0)>0?' / 本体ローソク足 '+Number(result.nativeCandleBars)+'本を照合':'';
     const detail=nativeLabel?(nativeLabel+(result.ok?' / Lightweight系列・動画参考指標 '+videoLines+'本':' / '+String(result.reason||'補助描画待ち'))+videoSummary+markerSummary):
-      result.ok?(result.mode==='DOM_RASTER_OVERLAY'?'Canvas座標校正オーバーレイ：EMA9/20・BB表示'+videoSummary+markerSummary:result.mode==='PIXEL_SPACE_INDICATORS'?'表示中ローソク足ピクセルからEMA/BB表示'+videoSummary+markerSummary:'Lightweight Charts：EMA9/20・BB・ST-LR・CZ Delta表示'+videoSummary+markerSummary):
+      result.ok?(result.mode==='DOM_RASTER_OVERLAY'?'価格軸校正済みEMA9/20・BB表示'+videoSummary+markerSummary:result.mode==='VISIBLE_CANDLE_BODY_PIXEL_ALIGNED'?'ローソク足実ピクセル同期EMA9/20・BB表示'+videoSummary+markerSummary:result.mode==='PIXEL_SPACE_INDICATORS'?'表示中ローソク足ピクセルからEMA/BB表示'+videoSummary+markerSummary:'Lightweight Charts：EMA9/20・BB表示'+videoSummary+markerSummary):
       result.indicatorsOk?'EMA9/20・BB表示済み / 動画参考指標・矢印状態を確認中：'+String(result.reason||'未確認')+videoSummary+markerSummary:
       'TradingView study / Lightweight API / Bubinga OHLC fallback：'+String(result.reason||'表示待ち')+' / API候補 '+Number(result.apiCandidates||0)+' / 足 '+Number(result.bars||0);
     if(el)el.textContent=target+'：'+detail+structureText+candleSummary;
