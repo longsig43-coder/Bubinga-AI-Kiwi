@@ -3276,26 +3276,31 @@
   function bstLwCleanupOrphanOverlays540(){
     try{for(const svg of document.querySelectorAll('svg[data-bst539-pixel-indicators],svg[data-bst528-raster-overlay]')){const owner=svg.__bstLwOwner540;if(owner&&!owner.isConnected)svg.remove();}}catch(_){}
   }
-  function bstLwScheduleRestore540(root,reason='layout-change'){
+  const bstLwActiveGestures540=new WeakSet();
+  let bstLwActiveGestureRoot540=null;
+  function bstLwSetGestureOverlay540(root,visible){
+    try{const svg=root&&bstLwRasterSvgByRoot.get(root);if(svg?.isConnected)svg.style.visibility=visible?'visible':'hidden'}catch(_){}
+  }
+  function bstLwScheduleRestore540(root,reason='layout-change',delayOverride=null,debounce=false){
     if(!bstLwLastRequest540||document.hidden)return;
-    try{
-      if(root){
-        bstLwRepositionExisting540(root);
-        for(const c of root.querySelectorAll('canvas'))bstLwRasterPixelCache.delete(c);
-        bstLwRasterRenderCache.delete(root);
-      }
-    }catch(_){}
-    // Throttle instead of debounce: continuous pan/zoom must refresh while the
-    // gesture is still in progress, not only 650ms after the finger is lifted.
-    if(bstLwResizeTimer540)return;
-    const delay=/wheel|pointer|touch|chart-gesture/.test(String(reason))?72:110;
+    if(root){
+      if(bstLwActiveGestures540.has(root))return;
+      bstLwSetGestureOverlay540(root,false);
+    }
+    // A wheel zoom can emit many events: wait until the burst ends and perform
+    // one fresh pixel read, rather than scanning the entire canvas per event.
+    if(debounce&&bstLwResizeTimer540)clearTimeout(bstLwResizeTimer540);
+    else if(bstLwResizeTimer540)return;
+    const delay=Number.isFinite(Number(delayOverride))?Number(delayOverride):110;
     bstLwResizeTimer540=setTimeout(()=>{
       bstLwResizeTimer540=0;if(!bstLwLastRequest540||document.hidden)return;
+      if(root&&bstLwActiveGestures540.has(root))return;
+      // Invalidate only once, after the gesture has finished.
+      try{if(root){for(const canvas of root.querySelectorAll('canvas'))bstLwRasterPixelCache.delete(canvas);bstLwRasterRenderCache.delete(root);}}catch(_){}
       const req={...bstLwLastRequest540,__layoutRefresh:Date.now(),__layoutReason:reason};
       void bstLwDrainRequests540(req);
     },delay);
-  }
-  function bstLwObserveRoots540(){
+  }  function bstLwObserveRoots540(){
     try{
       if(typeof ResizeObserver==='function'){
         for(const root of document.querySelectorAll('.tv-lightweight-charts')){
@@ -3335,16 +3340,41 @@
   }
   function bstLwRasterInvalidateFromEvent540(ev){
     try{
-      const root=ev?.target?.closest?.('.tv-lightweight-charts');if(!root)return;
-      if(ev.type==='pointermove'&&Number(ev.buttons||0)===0&&String(ev.pointerType||'')!=='touch')return;
-      bstLwScheduleRestore540(root,ev.type||'chart-gesture');
+      const fromTarget=ev?.target?.closest?.('.tv-lightweight-charts');
+      const root=fromTarget||(ev.type==='pointerup'||ev.type==='pointercancel'||ev.type==='touchend'||ev.type==='touchcancel'?bstLwActiveGestureRoot540:null);
+      if(!root)return;
+      if(ev.type==='pointerdown'||ev.type==='touchstart'){
+        bstLwActiveGestures540.add(root);bstLwActiveGestureRoot540=root;
+        if(bstLwResizeTimer540){clearTimeout(bstLwResizeTimer540);bstLwResizeTimer540=0;}
+        bstLwSetGestureOverlay540(root,false);
+        return;
+      }
+      if(ev.type==='pointermove'||ev.type==='touchmove'){
+        const moving=ev.type==='touchmove'||Number(ev.buttons||0)>0||String(ev.pointerType||'')==='touch';
+        if(moving){bstLwActiveGestures540.add(root);bstLwActiveGestureRoot540=root;bstLwSetGestureOverlay540(root,false);}
+        return; // Never read the full canvas during a live drag/pinch.
+      }
+      if(ev.type==='pointerup'||ev.type==='pointercancel'||ev.type==='touchend'||ev.type==='touchcancel'){
+        bstLwActiveGestures540.delete(root);
+        if(bstLwActiveGestureRoot540===root)bstLwActiveGestureRoot540=null;
+        bstLwScheduleRestore540(root,'gesture-end',100,false);
+        return;
+      }
+      if(ev.type==='wheel'){
+        bstLwSetGestureOverlay540(root,false);
+        bstLwScheduleRestore540(root,'wheel-zoom',135,true);
+      }
     }catch(_){}
   }
-  document.addEventListener('wheel',bstLwRasterInvalidateFromEvent540,{capture:true,passive:true});
+  document.addEventListener('pointerdown',bstLwRasterInvalidateFromEvent540,{capture:true,passive:true});
   document.addEventListener('pointermove',bstLwRasterInvalidateFromEvent540,{capture:true,passive:true});
   document.addEventListener('pointerup',bstLwRasterInvalidateFromEvent540,true);
+  document.addEventListener('pointercancel',bstLwRasterInvalidateFromEvent540,true);
+  document.addEventListener('touchstart',bstLwRasterInvalidateFromEvent540,{capture:true,passive:true});
   document.addEventListener('touchmove',bstLwRasterInvalidateFromEvent540,{capture:true,passive:true});
   document.addEventListener('touchend',bstLwRasterInvalidateFromEvent540,{capture:true,passive:true});
+  document.addEventListener('touchcancel',bstLwRasterInvalidateFromEvent540,{capture:true,passive:true});
+  document.addEventListener('wheel',bstLwRasterInvalidateFromEvent540,{capture:true,passive:true});
   window.addEventListener('resize',()=>{try{for(const root of document.querySelectorAll('.tv-lightweight-charts'))bstLwScheduleRestore540(root,'window-resize');bstLwObserveRoots540()}catch(_){}},{passive:true});
   try{bstLwObserveRoots540()}catch(_){}
   function bstLwRasterSignature(req,canvas,groups,rect,extra=''){
