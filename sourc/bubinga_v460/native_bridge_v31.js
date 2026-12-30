@@ -447,7 +447,7 @@
     action=force?raw.slice(6):raw;
     action=['ma','bb','rsi','stoch'].includes(action)?action:'all';
     const out=[];
-    const groups=action==='all'?['ma','bb','rsi','stoch']:[action];
+    const groups=action==='all'?['ma','bb']:[action];
     if(force){
       for(const g of groups){
         await removeKinds(chart,g);
@@ -1608,14 +1608,27 @@
       return false;
     }
   }
+  function bstMenuConceal778(menu){
+    try{
+      if(!menu?.root)return;
+      // Keep Bubinga's native menu mounted and measurable for its own
+      // framework handlers, but make the menu visually transparent. A CSS
+      // filter does not change computed opacity or element geometry, so the
+      // existing native-row verification can still operate.
+      menu.root.style.setProperty('filter','opacity(0)','important');
+      menu.root.style.setProperty('pointer-events','none','important');
+      try{menu.input?.blur()}catch(_){}
+    }catch(_){}
+  }
   async function bstMenuOpen778(){
     let clicked=false;
     for(let attempt=0;attempt<7;attempt++){
-      const menu=bstMenuRoot778();if(menu)return menu;
+      const menu=bstMenuRoot778();
+      if(menu){bstMenuConceal778(menu);return menu;}
       if(!clicked){clicked=bstMenuClickIndicator778();}
       await bstMenuWait778([180,300,450,650,850,1000,1000][attempt]);
     }
-    return bstMenuRoot778();
+    const menu=bstMenuRoot778();if(menu)bstMenuConceal778(menu);return menu;
   }
   function bstMenuSetSearch778(input,value){
     try{
