@@ -631,13 +631,13 @@ function nativeLivePendingMark542(target,assetId,horizon){
    outcome:'PENDING',source:'live-analysis'};
 }
 function nativeTabSymbol535(value){
- const raw=String(value||'').normalize('NFKC').replace(/\\s+/g,' ').trim().toUpperCase();
+ const raw=String(value||'').normalize('NFKC').replace(/\s+/g,' ').trim().toUpperCase();
  if(!raw)return '';
  // Bubinga tab labels append payout/price text, e.g. "BIN IDX 5秒以上 1.87".
  // Match the instrument token at the beginning; do not compare the whole tab.
- const index=raw.match(/^(BIN\\s*IDX|ASIA|LATAM|CRYPTO\\s*IDX)(?=\\s|$)/i);
+ const index=raw.match(/^(BIN\s*IDX|ASIA|LATAM|CRYPTO\s*IDX)(?=\s|$)/i);
  if(index)return currencyName430(index[1]);
- const pair=raw.match(/^([A-Z]{3}\\s*\\/\\s*[A-Z]{3})(?:\\s*\\(OTC\\))?(?=\\s|$)/i);
+ const pair=raw.match(/^([A-Z]{3}\s*\/\s*[A-Z]{3})(?:\s*\(OTC\))?(?=\s|$)/i);
  if(pair)return currencyName430(pair[1]);
  return allowed421.has(currencyName430(raw))?currencyName430(raw):'';
 }
