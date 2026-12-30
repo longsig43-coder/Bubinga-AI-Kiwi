@@ -18,7 +18,7 @@ assert.match(bridge, /how:'study-list'/,
   'native EMA/BB study creation must be read-back verified');
 assert.doesNotMatch(bridge, /createOne\(chart,nm,\[len,'close',0\]/,
   'legacy incorrect EMA positional input must not return');
-assert.match(panel, /const VERSION = '4.7.9'/,
+assert.match(panel, /const VERSION = '4.8.0'/,
   'integrated panel version must match the extension package');
 
 assert.match(bridge, /bstNativeMenuAdd778/,
@@ -37,7 +37,7 @@ assert.match(bridge, /保存\|レイアウト\|layout\|save\|settings\|設定/,
   'Save/Layout toolbar controls must be excluded from indicator clicks');
 assert.match(bridge, /MENU_HOST_TARGET_UNVERIFIED/,
   'menu fallback must refuse an unverified or ambiguous chart target');
-assert.match(bridge, /Number\(hostProof\.rootCount\)===1\|\|hostProof\.observedMatch===true/, 'fresh exact-symbol native chart evidence must be accepted when mobile exposes multiple chart roots');
+assert.match(bridge, /Number\(hostProof\.rootCount\)===1\|\|hostProof\.observedMatch===true\|\|\(hostProof\.activeTabUnique===true&&Number\(hostProof\.rootCount\)>=1\)/, 'fresh exact-symbol native chart evidence must be accepted when mobile exposes multiple chart roots');
 assert.match(bridge, /if\(!removingEarly\)\{/,
   'chart-owning iframe must be allowed to operate the Bubinga indicator menu');
 assert.doesNotMatch(bridge, /if\(!removingEarly&&window\.top===window\)\{/,
@@ -53,6 +53,8 @@ assert.match(frameAgent, /if\(cmd==='LINES'\)\{if\(chartOwner\)/,
 assert.match(frameAgent, /if\(cmd==='SIGNAL'\)\{if\(chartOwner\)/,
   'signal drawing must not be attempted in unrelated nested frames');
 assert.match(aiPanel, /observedMatch=!!\(observed\?\.row\?\.ok===true&&currencyName430\(observed\.symbol\)===wanted/, 'fresh matching chart reports must verify the active mobile chart when host tab DOM metadata is missing');
+assert.match(aiPanel, /visibleRoots\(doc,depth=0\)/, 'active chart tab and visible chart roots must be scanned across same-origin iframe documents');
+assert.match(aiPanel, /activeTabUnique=normalizedActive\.length===1&&matches\.length===1&&activeDocs>=1/, 'exactly one active asset tab must be verified before standard study insertion');
 assert.match(panel, /const ind=tv\|\|lw;/,
   'native indicator failure must not be hidden by the lightweight fallback status');
 assert.match(aiPanel, /Bubinga標準メニュー選択済み：/,
