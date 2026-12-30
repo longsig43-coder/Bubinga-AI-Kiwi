@@ -18,7 +18,7 @@ assert.match(bridge, /how:'study-list'/,
   'native EMA/BB study creation must be read-back verified');
 assert.doesNotMatch(bridge, /createOne\(chart,nm,\[len,'close',0\]/,
   'legacy incorrect EMA positional input must not return');
-assert.match(panel, /const VERSION = '4.8.1'/,
+assert.match(panel, /const VERSION = '4.8.2'/,
   'integrated panel version must match the extension package');
 
 assert.match(bridge, /bstNativeMenuAdd778/,
