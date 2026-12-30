@@ -620,7 +620,11 @@ function nativeTabSymbol535(value){
  if(pair)return currencyName430(pair[1]);
  return allowed421.has(currencyName430(raw))?currencyName430(raw):'';
 }
+const nativeChartHostEvidenceCache535=new Map();
 function nativeChartHostEvidence535(target,assetId){
+ const cacheKey=String(target||'')+'|'+String(assetId||'');
+ const cached=nativeChartHostEvidenceCache535.get(cacheKey);
+ if(cached&&Date.now()-cached.at<3500)return cached.value;
  // Mobile Bubinga places the active asset tab and chart root inside a same-
  // origin terminal iframe. Search each accessible document and normalize only
  // the leading symbol token, because the tab text also contains payout text.
@@ -656,7 +660,7 @@ function nativeChartHostEvidence535(target,assetId){
  const source=hostTabAndChart?'NESTED_ACTIVE_TAB_AND_VISIBLE_CHART':
    feedMatch&&rootCount>=1?'FEED_ACTIVE_SYMBOL_AND_VISIBLE_CHART':
    observedMatch?'FRESH_NATIVE_CHART_REPORT':'UNVERIFIED';
- return {
+ const value={
   verified,source,rootCount,activeTab:verified?wanted:'',
   activeTabText:active[0]||'',activeTabCount:normalizedActive.length,
   activeTabUnique:uniqueActive,activeDocumentCount:activeDocs,
@@ -664,10 +668,18 @@ function nativeChartHostEvidence535(target,assetId){
   observedMatch,observedReason:observed?.row?.reason||'',
   assetId:String(assetId||'')
  };
+ nativeChartHostEvidenceCache535.set(cacheKey,{at:Date.now(),value});
+ return value;
 }
 function nativeLightweightPayload527(target){
  const d=getData(),asset=keyFor(target,d.assetId),raw=target===$('#symbol').value?(d.bars||[]):(cache[asset]||[]);
  const bars=raw.filter(b=>b&&[b.t,b.o,b.h,b.l,b.c].every(Number.isFinite)&&b.h>=b.l).slice(-900).map(b=>({t:b.t,o:b.o,h:b.h,l:b.l,c:b.c,...(Number.isFinite(Number(b.v))?{v:Number(b.v)}:{})}));
+ const live=target===$('#symbol').value&&Number(d.intervalSeconds||60)===60?BubingaLivePreview.current(d,Date.now()):null;
+ if(live?.bar&&[live.bar.t,live.bar.o,live.bar.h,live.bar.l,live.bar.c].every(Number.isFinite)&&live.bar.h>=live.bar.l){
+  const b=live.bar,last=bars.at(-1);
+  if(last&&Number(last.t)===Number(b.t))bars[bars.length-1]={...last,h:Math.max(last.h,b.h),l:Math.min(last.l,b.l),c:b.c};
+  else if(!last||(b.t>last.t&&b.t-last.t<=120000))bars.push({t:b.t,o:b.o,h:b.h,l:b.l,c:b.c});
+ }
  const gaps=[];for(let i=1;i<bars.length;i++){const dt=(bars[i].t-bars[i-1].t)/1000;if(dt>=5&&dt<=3600)gaps.push(dt)}gaps.sort((a,b)=>a-b);
  const sourceInterval=gaps.length?gaps[Math.floor(gaps.length/2)]:60;
  let marks=[];
@@ -695,7 +707,7 @@ function nativeLightweightPayload527(target){
  const studyState=nativeStudyResults.get(target)||{};
  const nativeStudiesPresent={ma:studyState.ma===true,bb:studyState.bb===true};
  const hideBb=false; // Keep the BB pixel/OHLC fallback enabled until TradingView BB is positively verified.
- return {target,assetId:String(d.assetId||''),horizon:Number($('#horizon').value)||1,sourceInterval,sourceBars:bars,marks,videoSeries,indicatorsEnabled:nativeStudiesEnabled!==false,nativeStudiesPresent,hideBb,indicatorEngine:'TRADINGVIEW_NATIVE_FIRST_BUBINGA_OHLC_FLUX_STYLE',hostVerification};
+ return {target,assetId:String(d.assetId||''),horizon:Number($('#horizon').value)||1,sourceInterval,sourceBars:bars,marks,videoSeries,liveQuote:live?.bar?.c??null,indicatorsEnabled:nativeStudiesEnabled!==false,nativeStudiesPresent,hideBb,indicatorEngine:'TRADINGVIEW_NATIVE_FIRST_BUBINGA_OHLC_FLUX_STYLE',hostVerification};
 }
 let nativeStudiesEnabled=true,nativeStudyGeneration=0,nativeOverlaySignature545="";
 const nativeLightweightResults527=new Map();
@@ -1707,7 +1719,25 @@ if(!standalone){
   if(force||sig!==nativeOverlaySignature545){nativeOverlaySignature545=sig;window.postMessage({__BST31_CMD:true,cmd:'LIGHTWEIGHT_OVERLAY',payload},location.origin);}
   window.postMessage({__BST31_CMD:true,cmd:'LINES',payload:nativeLines()},location.origin);
   window.postMessage({__BST31_CMD:true,cmd:'SIGNAL',payload:nativeSignalPayload(nativeDisplaySignal430)},location.origin);
- };setInterval(requestChartNow,8000);setTimeout(()=>requestChartNow(),1200);
+ };
+ let fastOverlaySignature527='';
+ function requestLightweightOverlayFast527(force=false){
+  if(standalone||document.hidden||!globalThis.location?.origin||!nativeStudiesEnabled)return;
+  const target=$('#symbol')?.value;if(!target||!allowed421.has(target))return;
+  try{
+   const payload=nativeLightweightPayload527(target);
+   const tail=payload.sourceBars.slice(-4).map(b=>[b.t,b.o,b.h,b.l,b.c].join(':')).join('|');
+   const marks=payload.marks.slice(-6).map(m=>[m.entry,m.end,m.dir,m.result,m.prob].join(':')).join('|');
+   const signature=[target,payload.assetId,payload.sourceInterval,payload.liveQuote,tail,marks,
+    JSON.stringify(payload.videoSeries?.latest||{}),payload.nativeStudiesPresent?.ma,payload.nativeStudiesPresent?.bb].join('~');
+   if(!force&&signature===fastOverlaySignature527)return;
+   fastOverlaySignature527=signature;
+   window.postMessage({__BST31_CMD:true,cmd:'LIGHTWEIGHT_OVERLAY',payload},location.origin);
+  }catch(_){}
+ }
+ setInterval(requestChartNow,8000);
+ setInterval(()=>requestLightweightOverlayFast527(false),1300);
+ setTimeout(()=>{requestChartNow();requestLightweightOverlayFast527(true)},1400);
  if(!standalone)setTimeout(()=>{const target=$('#symbol')?.value;if(target&&nativeStudiesEnabled&&!document.hidden)requestNativeStudies(target,true)},2100);
   if(!standalone)try{chrome.storage.local.get(['bai_native_draw_v520'],r=>{if(typeof r.bai_native_draw_v520==='boolean'){nativeOptIn=r.bai_native_draw_v520;$('#nativeDraw').checked=nativeOptIn;}notifyUnifiedNativeState(nativeOptIn,nativeOptIn?'本体チャートへの方向矢印表示はONです。○×の結果マーカーは使用しません。':'本体チャートへの方向矢印表示はOFFです。');requestChartNow(true);});}catch(_){}
  try{chrome.storage.local.get(['bai_candles'],r=>{for(const [k,v]of Object.entries(r.bai_candles||{})){try{const older=A.normalize(v);cache[k]=mergeCompatible419(older,cache[k]||[]);}catch(_){}}tick++;render();});setInterval(()=>chrome.storage.local.set({bai_candles:Object.fromEntries(Object.entries(cache).filter(([k])=>k!=='imported'))}),60000);}catch(_){}
