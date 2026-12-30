@@ -18,7 +18,7 @@ assert.match(bridge, /how:'study-list'/,
   'native EMA/BB study creation must be read-back verified');
 assert.doesNotMatch(bridge, /createOne\(chart,nm,\[len,'close',0\]/,
   'legacy incorrect EMA positional input must not return');
-assert.match(panel, /const VERSION = '4\.7\.7'/,
+assert.match(panel, /const VERSION = '4.7.8'/,
   'integrated panel version must match the extension package');
 
 assert.match(bridge, /bstNativeMenuAdd778/,
@@ -51,6 +51,7 @@ assert.match(frameAgent, /if\(cmd==='LINES'\)\{if\(chartOwner\)/,
   'chart lines must not be attempted in unrelated nested frames');
 assert.match(frameAgent, /if\(cmd==='SIGNAL'\)\{if\(chartOwner\)/,
   'signal drawing must not be attempted in unrelated nested frames');
+assert.match(aiPanel, /observedMatch=!!\(observed\?\.row\?\.ok===true&&currencyName430\(observed\.symbol\)===wanted/, 'fresh matching chart reports must verify the active mobile chart when host tab DOM metadata is missing');
 assert.match(panel, /const ind=tv\|\|lw;/,
   'native indicator failure must not be hidden by the lightweight fallback status');
 assert.match(aiPanel, /Bubinga標準メニュー選択済み：/,
