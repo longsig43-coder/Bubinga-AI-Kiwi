@@ -5,6 +5,7 @@ const bridge = fs.readFileSync(require.resolve('../native_bridge_v31.js'), 'utf8
 const panel = fs.readFileSync(require.resolve('../signal_monitor_panel.js'), 'utf8');
 const aiPanel = fs.readFileSync(require.resolve('../ai_panel.js'), 'utf8');
 const frameAgent = fs.readFileSync(require.resolve('../tv_frame_agent.js'), 'utf8');
+const currencySwitcher = fs.readFileSync(require.resolve('../currency_switcher.js'), 'utf8');
 
 // Native chart API path.
 assert.ok(bridge.includes('chart.createStudy(name,false,false,candidate,overrides||{})'));
@@ -37,8 +38,8 @@ assert.ok(bridge.includes("const expected=action==='ma'?2:action==='bb'?1:action
 assert.ok(bridge.includes(":{ma:2,bb:1};"));
 assert.ok(bridge.includes("await removeKinds(f.c,'rsi')"));
 assert.ok(bridge.includes("await removeKinds(f.c,'stoch')"));
-assert.ok(panel.includes("const VERSION = '4.9.0'"));
-assert.ok(aiPanel.includes('AI詳細 4.9.0'));
+assert.ok(panel.includes("const VERSION = '4.9.1'"));
+assert.ok(aiPanel.includes('AI詳細 4.9.1'));
 
 // Chart operations are routed only to the iframe owning the visible chart.
 assert.ok(frameAgent.includes("const cmd=String(m.cmd||''),chartOwner=hasVisibleLightweightRoot532()"));
@@ -178,5 +179,28 @@ assert.ok(bridge.includes("if(dx<Math.max(8,spacing*2*rect.width/canvas.width))c
  assert.ok(liveBlock.includes('current:true,result:\'PENDING\''),'current signal must use the unique live-marker slot');
  assert.ok(liveBlock.includes('BubingaLivePreview.current(d,now)'),'current signal needs a fresh live candle');
  assert.ok(aiPanel.includes('setInterval(()=>requestLiveSignalFast527(false),1000)'),'live signal eligibility must be reevaluated every second');
+
+
+ // Currency-switch mask must always be released if post-mask setup diagnostics fail.
+ const guardInitStart=currencySwitcher.indexOf('const guard=window.__b51Stealth.begin(');
+ const guardInitEnd=currencySwitcher.indexOf('let failure=null,closed=true',guardInitStart);
+ assert.ok(guardInitStart>=0&&guardInitEnd>guardInitStart,'transparent switch guard initialization must be bounded');
+ const guardInit=currencySwitcher.slice(guardInitStart,guardInitEnd);
+ assert.ok(guardInit.includes('let ctx=null;'),'switch setup must use an explicitly initialized transaction context');
+ assert.ok(guardInit.includes('try{guard.dispose()}catch(_){}'),'any setup failure after installing the mask must release it');
+ assert.ok(guardInit.includes('catch(e){'),'post-mask setup must have a protected error path');
+ // A temporary chart-root mismatch while switching currencies must not delete
+ // all previously-owned chart series. Suspend them and restore after a match.
+ assert.ok(bridge.includes('function bstLwSetOwnedVisible540(chart,visible){'),'owned chart series need reversible visibility suspension');
+ const applyStart=bridge.indexOf('async function bstLwApply(req){');
+ const noMatchStart=bridge.indexOf('if(!matched.length){',applyStart);
+ const noMatchEnd=bridge.indexOf('const f=matched[0],chart=root',noMatchStart);
+ assert.ok(applyStart>=0&&noMatchStart>applyStart&&noMatchEnd>noMatchStart);
+ const noMatchBlock=bridge.slice(noMatchStart,noMatchEnd);
+ assert.ok(noMatchBlock.includes('bstLwSetFoundOwnedVisible540(found,false)'),'switch transition must suspend old extension overlays');
+ assert.equal(noMatchBlock.includes('bstLwClearOwned('),false,'temporary target mismatch must not destructively remove owned series');
+ assert.ok(bridge.includes("reason:'SOURCE_BARS_TEMPORARILY_EMPTY'"),'temporary empty OHLC must preserve owned series');
+ assert.ok(bridge.includes("reason:'BARS_TEMPORARILY_INSUFFICIENT'"),'briefly incomplete OHLC must preserve owned series');
+ assert.ok(bridge.includes('bstLwSetOwnedVisible540(chart,true);'),'verified replacement chart must restore its owned indicators');
 
 console.log('native_study_api: all tests passed');
