@@ -471,7 +471,7 @@
   // Stoch are applied strictly one after another.
   async function verifyCreated203(chart,action,result,beforePaneCount,timeout=4800){
     const ids=(Array.isArray(result)?result:[]).filter(x=>x&&x.ok&&x.id!=null).map(x=>x.id);
-    const expected=action==='ma'?{ma:2}:action==='bb'?{bb:1}:action==='rsi'?{rsi:1}:action==='stoch'?{stoch:1}:{ma:2,bb:1,rsi:1,stoch:1};
+    const expected=action==='ma'?{ma:2}:action==='bb'?{bb:1}:action==='rsi'?{rsi:1}:action==='stoch'?{stoch:1}:{ma:2,bb:1};
     const total=Object.values(expected).reduce((a,b)=>a+b,0);
     const until=Date.now()+Math.max(1200,timeout|0);
     let inspectable=false,lastCounts=null;
@@ -1795,12 +1795,12 @@
             try{await removeKinds(f.c,'stoch')}catch(_){}
           }
           const result=await preset(f.c,rawAction,f.owner||null);
-          const expected=action==='ma'?2:action==='bb'?1:action==='rsi'?1:action==='stoch'?1:5;
+          const expected=action==='ma'?2:action==='bb'?1:action==='rsi'?1:action==='stoch'?1:3;
           const created=result.length===expected&&result.every(x=>x.ok);
           if(!created){failures.push(String(f.symbol||f.label)+':CREATE');continue;}
           const verify=await verifyCreated203(f.c,action,result,beforePaneCount,action==='rsi'?5600:4800);
           if(!verify.ok){failures.push(String(f.symbol||f.label)+':'+verify.how);continue;}
-          if(action==='rsi'||action==='stoch'||action==='all'){
+          if(action==='rsi'||action==='stoch'){
             try{await new Promise(q=>setTimeout(q,220));await compactOscillatorPanes174(f.c)}catch(_){}
           }
           if(f.symbol)doneSymbols.add(f.symbol);
