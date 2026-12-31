@@ -3280,18 +3280,35 @@
     const buildTrend=(points,key,side)=>{
       if(points.length<2)return;
       const spanMin=Math.max(8,Math.floor(rows.length*.12)),pairs=[];
-      const recent=points.slice(-9);
+      const recent=points.slice(-12),tolerance=Math.max(atr*.22,Math.abs(current)*.000015);
       for(let i=0;i<recent.length-1;i++)for(let j=i+1;j<recent.length;j++){
         const a=recent[i],b=recent[j],span=b.index-a.index;
-        if(span<spanMin||b.time<=a.time)continue;
+        if(span<spanMin||b.time<=a.time||span<=0)continue;
         const slope=(b.price-a.price)/span;
-        const projected=b.price+slope*(rows.length-1-b.index);
+        // Resistance joins falling/equal highs; support joins rising/equal lows.
+        const slopeTolerance=atr*.015;
+        if(side==='high'&&slope>slopeTolerance)continue;
+        if(side==='low'&&slope< -slopeTolerance)continue;
+        const projected=a.price+slope*(rows.length-1-a.index);
         const drift=Math.abs(projected-b.price)/atr;
-        if(!Number.isFinite(projected)||drift>3.6)continue;
-        if(side==='low'&&projected>current+atr*.9)continue;
-        if(side==='high'&&projected<current-atr*.9)continue;
+        if(!Number.isFinite(projected)||drift>3.0)continue;
+        // Reject broken lines: too many candles may not pierce the trendline.
+        let violations=0,touches=0,maxBreak=0;
+        for(let k=a.index;k<rows.length;k++){
+          const linePrice=a.price+slope*(k-a.index),edge=Number(side==='high'?rows[k]?.h:rows[k]?.l);
+          if(!Number.isFinite(edge))continue;
+          const breach=side==='high'?linePrice-edge:edge-linePrice;
+          if(breach>tolerance){violations++;maxBreak=Math.max(maxBreak,breach);}
+          else if(Math.abs(edge-linePrice)<=tolerance*1.5)touches++;
+        }
+        const allowedViolations=Math.max(1,Math.floor((rows.length-a.index)*.06));
+        if(violations>allowedViolations)continue;
+        if(side==='low'&&projected>current+tolerance)continue;
+        if(side==='high'&&projected<current-tolerance)continue;
         const prominence=(Number(a.prominence||0)+Number(b.prominence||0))/atr;
-        const score=prominence+Math.min(2,span/Math.max(1,rows.length))*.8+(b.index/rows.length)*.35-drift*.35;
+        const recency=b.index/Math.max(1,rows.length);
+        const score=prominence+Math.min(2,span/Math.max(1,rows.length))*.8+
+          recency*.35+Math.min(6,touches)*.22-drift*.35-violations*.8-maxBreak/atr*.12;
         pairs.push({a,b,slope,projected,score});
       }
       pairs.sort((a,b)=>b.score-a.score);
@@ -3636,6 +3653,42 @@
     const best=candidates.sort((a,b)=>Math.abs(list[a].t-target)-Math.abs(list[b].t-target))[0];
     return Math.abs(Number(list[best].t)-target)<=Math.max(2,(Number(interval)||60)*.6)?best:-1;
   }
+    function bstLwChoosePixelTrendPair540(points,groups,side,tolerancePx=3,minDx=10){
+    const pivots=(Array.isArray(points)?points:[]).filter(p=>
+      Number.isFinite(Number(p?.x))&&Number.isFinite(Number(p?.y))&&Number.isInteger(Number(p?.index)))
+      .slice(-12);
+    const rows=Array.isArray(groups)?groups:[],lastIndex=rows.length-1,lastX=Number(rows.at(-1)?.x);
+    if(pivots.length<2||rows.length<4||!Number.isFinite(lastX))return [];
+    const tolerance=Math.max(1,Number(tolerancePx)||3),minimumDx=Math.max(8,Number(minDx)||10);
+    let best=null;
+    for(let i=0;i<pivots.length-1;i++)for(let j=i+1;j<pivots.length;j++){
+      const a=pivots[i],b=pivots[j],dx=Number(b.x)-Number(a.x);
+      if(dx<minimumDx||Number(b.index)<=Number(a.index)||lastX<=Number(b.x))continue;
+      const dy=Number(b.y)-Number(a.y);
+      // Screen Y is inverted: falling highs move down; rising lows move up.
+      if(side==='high'&&dy< -tolerance*.35)continue;
+      if(side==='low'&&dy> tolerance*.35)continue;
+      const slope=dy/dx;let violations=0,touches=0,maxBreak=0;
+      for(let k=Math.max(0,Number(a.index));k<=lastIndex;k++){
+        const row=rows[k],x=Number(row?.x),edge=Number(side==='high'?row?.highY:row?.lowY);
+        if(!Number.isFinite(x)||!Number.isFinite(edge)||x<Number(a.x))continue;
+        const lineY=Number(a.y)+slope*(x-Number(a.x));
+        const breach=side==='high'?lineY-edge:edge-lineY;
+        if(breach>tolerance){violations++;maxBreak=Math.max(maxBreak,breach);}
+        else if(Math.abs(edge-lineY)<=tolerance*1.5)touches++;
+      }
+      const allowed=Math.max(1,Math.floor((lastIndex-Number(a.index)+1)*.06));
+      if(violations>allowed)continue;
+      const projectedY=Number(a.y)+slope*(lastX-Number(a.x));
+      if(!Number.isFinite(projectedY))continue;
+      const prominence=Number(a.prominence||0)+Number(b.prominence||0);
+      const recency=Number(b.index)/Math.max(1,rows.length);
+      const score=prominence+dx*.01+Math.min(6,touches)*.18+recency*.35-
+        violations*.8-maxBreak/Math.max(1,tolerance)*.12;
+      if(!best||score>best.score)best={a,b,score,projectedY,lastX};
+    }
+    return best?[{x:Number(best.a.x),y:Number(best.a.y)},{x:best.lastX,y:best.projectedY}]:[];
+  }
     function bstLwRasterDrawBodyAligned540(req,root,candidate,items,interval,sourceInterval,fitFailure,sourceBars=[]){
     try{
       const canvas=candidate?.canvas,groups=candidate?.groups||[];
@@ -3743,17 +3796,11 @@
         ||pivotHigh.slice().sort((a,b)=>a.y-b.y)[0];
       const nearestLow=pivotLow.filter(p=>p.y>currentY).sort((a,b)=>Math.abs(currentY-a.y)-Math.abs(currentY-b.y))[0]
         ||pivotLow.slice().sort((a,b)=>b.y-a.y)[0];
-      const choosePair=arr=>{
-        if(arr.length<2)return [];
-        const chosen=arr.slice(-12);let best=null;
-        for(let i=0;i<chosen.length-1;i++)for(let j=i+1;j<chosen.length;j++){
-          const a=chosen[i],b=chosen[j],dx=b.x-a.x;if(dx<Math.max(8,spacing*2*rect.width/canvas.width))continue;
-          const score=(a.prominence+b.prominence)+dx*.01;
-          if(!best||score>best.score)best={a,b,score};
-        }
-        return best?[best.a,best.b]:chosen.slice(0,2);
-      };
-      const highs=choosePair(pivotHigh),lows=choosePair(pivotLow);
+      const trendGroups=structureGroups.map(g=>({x:cssX(g.cx),highY:cssY(g.y0),lowY:cssY(g.y1)}));
+      const trendTolerance=Math.max(3,medianBody*.24*rect.height/canvas.height);
+      const trendSpacing=Math.max(8,spacing*2*rect.width/canvas.width);
+      const highs=bstLwChoosePixelTrendPair540(pivotHigh,trendGroups,'high',trendTolerance,trendSpacing);
+      const lows=bstLwChoosePixelTrendPair540(pivotLow,trendGroups,'low',trendTolerance,trendSpacing);
       const structure=bstLwDrawStructureSvg(svg,rect.width,rect.height,
         highs.length?highs.map(p=>({x:p.x,y:p.y})):[],
         lows.length?lows.map(p=>({x:p.x,y:p.y})):[],
@@ -3906,8 +3953,16 @@
         if(top&&bottom){const band=top+' '+bottom+' Z';bstLwRasterSvgEl('path',{d:band,fill:'#A99AFF','fill-opacity':'.055',stroke:'none','pointer-events':'none'},svg);const el=svg.lastElementChild;if(el&&svg.firstChild!==el)svg.insertBefore(el,svg.firstChild);}
       }
       const structureData=bstLwBuildStructureSeries(barsWindow),structureMeta=structureData.meta||{};
-      const trendHigh=structureMeta.trendResistancePair?[structureMeta.trendResistancePair.a,structureMeta.trendResistancePair.b].map(p=>({x:xOf(p.index+displayStart),y:yOf(p.price)})):[];
-      const trendLow=structureMeta.trendSupportPair?[structureMeta.trendSupportPair.a,structureMeta.trendSupportPair.b].map(p=>({x:xOf(p.index+displayStart),y:yOf(p.price)})):[];
+      const structureIndex=new Map(barsWindow.map((bar,i)=>[bar.t,i+displayStart]));
+      const trendEndpoints=series=>{
+        const points=(Array.isArray(series)?series:[]).filter(p=>structureIndex.has(p.time)&&Number.isFinite(Number(p.value)));
+        if(points.length<2)return [];
+        const first=points[0],last=points.at(-1);
+        return [{x:xOf(structureIndex.get(first.time)),y:yOf(first.value)},
+          {x:xOf(structureIndex.get(last.time)),y:yOf(last.value)}];
+      };
+      const trendHigh=trendEndpoints(structureData.trendResistance);
+      const trendLow=trendEndpoints(structureData.trendSupport);
       const highLevel=structureMeta.selectedHigh?{x:0,y:yOf(structureMeta.selectedHigh.price)}:null;
       const lowLevel=structureMeta.selectedLow?{x:0,y:yOf(structureMeta.selectedLow.price)}:null;
       const structure=bstLwDrawStructureSvg(svg,rect.width,rect.height,trendHigh,trendLow,highLevel,lowLevel,{
