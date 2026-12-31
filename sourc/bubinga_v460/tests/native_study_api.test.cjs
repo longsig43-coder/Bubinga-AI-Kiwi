@@ -153,7 +153,7 @@ assert.ok(aiPanel.includes('BubingaLivePreview.current(d,Date.now())'),'forming 
 // actual visible candle bodies in the same canvas coordinate system.
 assert.ok(bridge.includes('function bstLwRasterDrawBodyAligned540('),'visible candle aligned fallback must exist');
 assert.ok(bridge.includes("canvasCandidates.filter(x=>x.bodyCount>=24&&x.bodyRatio>=.52)"),'fallback must require enough confidently detected candle bodies');
-assert.ok(bridge.includes("bstLwRasterDrawBodyAligned540(req,root,best,items,interval,sourceInterval,'PRICE_TIME_ALIGNMENT_FAILED')"),'failed strict alignment must try the visible candle coordinate fallback');
+assert.ok(bridge.includes("bstLwRasterDrawBodyAligned540(req,root,best,items,interval,sourceInterval,'PRICE_TIME_ALIGNMENT_FAILED',bars)"),'failed strict alignment must try the visible candle coordinate fallback');
 assert.ok(bridge.includes(".slice(0,6);"),'scan up to six canvas layers to find the real candle layer');
 assert.ok(bridge.includes("mode:'VISIBLE_CANDLE_BODY_PIXEL_ALIGNED'"),'fallback must publish a distinct diagnostic mode');
 assert.ok(bridge.includes("method:'VISIBLE_CANDLE_BODY_AFFINE'"),'fallback must identify its affine candle-coordinate projection');
