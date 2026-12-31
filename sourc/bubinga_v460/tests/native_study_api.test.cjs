@@ -271,7 +271,7 @@ assert.ok(bridge.includes("addFallbackPivots(structureGroups,pivotHigh,'y0','hig
 assert.ok(bridge.includes("addFallbackPivots(structureGroups,pivotLow,'y1','low')"),'support trend pivots must have a visible-candle fallback');
 assert.ok(bridge.includes("||pivotHigh.slice().sort((a,b)=>a.y-b.y)[0]"),'resistance level must fall back to a visible confirmed high');
 assert.ok(bridge.includes("||pivotLow.slice().sort((a,b)=>b.y-a.y)[0]"),'support level must fall back to a visible confirmed low');
-assert.ok(bridge.includes("if(dx<Math.max(8,spacing*2*rect.width/canvas.width))continue"),'trend pairs must not be discarded by an overly strict spacing threshold');
+assert.ok(bridge.includes('if(dx<minimumDx||Number(b.index)<=Number(a.index)||lastX<=Number(b.x))continue'),'pixel trend pairs must retain a minimum candle spacing and extend toward the latest candle');
 
 // Exercise axis mapping verification with aligned and deliberately shifted data.
  const axisStart=bridge.indexOf('function bstLwRasterVerifyAxisFit540(');
