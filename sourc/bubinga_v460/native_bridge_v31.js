@@ -3297,7 +3297,7 @@
         for(let k=a.index;k<rows.length;k++){
           const linePrice=a.price+slope*(k-a.index),edge=Number(side==='high'?rows[k]?.h:rows[k]?.l);
           if(!Number.isFinite(edge))continue;
-          const breach=side==='high'?linePrice-edge:edge-linePrice;
+          const breach=side==='high'?edge-linePrice:linePrice-edge;
           if(breach>tolerance){violations++;maxBreak=Math.max(maxBreak,breach);}
           else if(Math.abs(edge-linePrice)<=tolerance*1.5)touches++;
         }
