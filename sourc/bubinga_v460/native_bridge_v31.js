@@ -3465,7 +3465,42 @@
     if(group.bodyDir==='LOW'&&Number.isFinite(group.bodyY1))return group.bodyY1;
     return NaN;
   }
-  function bstLwRasterDrawBodyAligned540(req,root,candidate,items,interval,sourceInterval,fitFailure){
+  function bstLwRasterFitBodyPrice540(sourceBars,groups){
+    const rows=bstLwNormalizeBars(sourceBars),candles=Array.isArray(groups)?groups:[];
+    const count=Math.min(rows.length,candles.length);
+    if(count<24)return null;
+    const rowOffset=rows.length-count,groupOffset=candles.length-count,samples=[];
+    for(let i=0;i<count;i++){
+      const row=rows[rowOffset+i],group=candles[groupOffset+i],y=bstLwPixelCloseFromCandle540(group);
+      if(Number.isFinite(Number(row?.c))&&Number.isFinite(y))samples.push({price:Number(row.c),y,time:row.t,rowIndex:rowOffset+i,groupIndex:groupOffset+i});
+    }
+    if(samples.length<24)return null;
+    const meanX=samples.reduce((a,p)=>a+p.price,0)/samples.length,meanY=samples.reduce((a,p)=>a+p.y,0)/samples.length;
+    let xx=0,yy=0,xy=0;
+    for(const p of samples){const dx=p.price-meanX,dy=p.y-meanY;xx+=dx*dx;yy+=dy*dy;xy+=dx*dy;}
+    if(xx<1e-10||yy<1e-6)return null;
+    const slope=xy/xx,intercept=meanY-slope*meanX,r2=Math.max(0,Math.min(1,xy*xy/(xx*yy)));
+    const errors=samples.map(p=>Math.abs(p.y-(intercept+slope*p.price))).sort((a,b)=>a-b);
+    const medianError=errors[Math.floor(errors.length/2)];
+    const bodyHeights=candles.slice(groupOffset).map(g=>Math.max(1,Number(g?.y1)-Number(g?.y0))).filter(Number.isFinite).sort((a,b)=>a-b);
+    const medianBody=bodyHeights.length?bodyHeights[Math.floor(bodyHeights.length/2)]:4;
+    const last=samples.at(-1),lastError=Math.abs(last.y-(intercept+slope*last.price));
+    // Only project broker 5m prices when the visible candle bodies prove a
+    // reliable, downward price-to-pixel affine mapping on the same timeframe.
+    if(!(slope<0)||r2<.78||medianError>Math.max(7,medianBody*2.2)||lastError>Math.max(10,medianBody*2.8))return null;
+    return {intercept,slope,r2,sampleCount:samples.length,medianError,lastError,rowOffset,groupOffset,rows};
+  }
+  function bstLwRasterFindBarIndex540(rows,time,interval){
+    const list=Array.isArray(rows)?rows:[],target=Number(time);
+    if(!list.length||!Number.isFinite(target))return -1;
+    let lo=0,hi=list.length-1;
+    while(lo<=hi){const mid=(lo+hi)>>1,t=Number(list[mid]?.t);if(t===target)return mid;if(t<target)lo=mid+1;else hi=mid-1;}
+    const candidates=[lo,hi].filter(i=>i>=0&&i<list.length);
+    if(!candidates.length)return -1;
+    const best=candidates.sort((a,b)=>Math.abs(list[a].t-target)-Math.abs(list[b].t-target))[0];
+    return Math.abs(Number(list[best].t)-target)<=Math.max(2,(Number(interval)||60)*.6)?best:-1;
+  }
+    function bstLwRasterDrawBodyAligned540(req,root,candidate,items,interval,sourceInterval,fitFailure,sourceBars=[]){
     try{
       const canvas=candidate?.canvas,groups=candidate?.groups||[];
       if(!canvas||!canvas.isConnected||groups.length<24)return {ok:false,reason:'VISIBLE_BODY_GROUPS_INSUFFICIENT',candles:groups.length,fitFailure};
@@ -3506,8 +3541,10 @@
         ]:[])
       ];
       const parent=document.body||document.documentElement;if(!parent)return {ok:false,reason:'FRAME_BODY_NOT_READY'};
+      const htfTail=(Array.isArray(req?.higherTimeframeBars)?req.higherTimeframeBars.slice(-3).map(b=>[b?.t,b?.h,b?.l,b?.c].join(':')).join('|'):'');
       const signature=[String(req?.target||''),canvas.width,canvas.height,Math.round(rect.left),Math.round(rect.top),
-        valid.length,valid.slice(-5).map(q=>q.x.toFixed(1)+':'+q.y.toFixed(1)).join('|'),req?.indicatorsEnabled].join('~');
+        Math.round(interval||0),valid.length,valid.slice(-5).map(q=>q.x.toFixed(1)+':'+q.y.toFixed(1)).join('|'),
+        req?.indicatorsEnabled,req?.nativeStudiesPresent?.ma,req?.nativeStudiesPresent?.bb,htfTail].join('~');
       const cached=bstLwRasterRenderCache.get(root);
       if(cached&&cached.signature===signature&&cached.svg?.isConnected)return {...cached.result,cached:true};
       let svg=bstLwRasterSvgByRoot.get(root);
@@ -3584,6 +3621,37 @@
         highs.length?highs.map(p=>({x:p.x,y:p.y})):[],
         lows.length?lows.map(p=>({x:p.x,y:p.y})):[],
         nearestHigh?{x:0,y:nearestHigh.y}:null,nearestLow?{x:0,y:nearestLow.y}:null);
+      // Keep the visible-candle fallback self-contained. v4.10.0 referenced
+      // higherStructure/higherStructureDraw in its result without defining them,
+      // so an uncalibrated mobile chart threw and discarded every SVG line.
+      const sourceRows=bstLwNormalizeBars(sourceBars);
+      const higherStructure=bstLwBuild5mStructureSeries540(req?.higherTimeframeBars,sourceRows);
+      const bodyPriceFit=bstLwRasterFitBodyPrice540(sourceRows,groups);
+      const mapHigherSeries=series=>{
+        if(!bodyPriceFit||!Array.isArray(series))return [];
+        const mapped=[];
+        for(const row of series){
+          const index=bstLwRasterFindBarIndex540(sourceRows,row?.time,interval);
+          if(index<bodyPriceFit.rowOffset||index<0)continue;
+          const groupIndex=bodyPriceFit.groupOffset+(index-bodyPriceFit.rowOffset),g=groups[groupIndex];
+          if(!g||!Number.isFinite(g.cx))continue;
+          const rawY=bodyPriceFit.intercept+bodyPriceFit.slope*Number(row.value);
+          if(!Number.isFinite(rawY))continue;
+          mapped.push({x:cssX(g.cx),y:cssY(rawY)});
+        }
+        return mapped.length>=2?[mapped[0],mapped.at(-1)]:[];
+      };
+      const higherTrendHigh=mapHigherSeries(higherStructure.trendResistance);
+      const higherTrendLow=mapHigherSeries(higherStructure.trendSupport);
+      const higherHighValue=higherStructure.resistance.at(-1)?.value;
+      const higherLowValue=higherStructure.support.at(-1)?.value;
+      const higherHighY=bodyPriceFit&&Number.isFinite(higherHighValue)?cssY(bodyPriceFit.intercept+bodyPriceFit.slope*higherHighValue):NaN;
+      const higherLowY=bodyPriceFit&&Number.isFinite(higherLowValue)?cssY(bodyPriceFit.intercept+bodyPriceFit.slope*higherLowValue):NaN;
+      const higherStructureDraw=bodyPriceFit?bstLwDrawStructureSvg(svg,rect.width,rect.height,higherTrendHigh,higherTrendLow,
+        Number.isFinite(higherHighY)?{x:0,y:higherHighY}:null,Number.isFinite(higherLowY)?{x:0,y:higherLowY}:null,{
+          resistanceColor:'#F4AC45',supportColor:'#43B5F2',trendResistanceColor:'#F4AC45',trendSupportColor:'#43B5F2',
+          resistanceLabel:'5m R',supportLabel:'5m S',trendResistanceLabel:'5m TR',trendSupportLabel:'5m TS'
+        }):{lines:0,levels:0,trends:0};
       const result={ok:indicatorLines>=3,indicatorsOk:indicatorLines>=3,marksOk:items.length===0,
         mode:'VISIBLE_CANDLE_BODY_PIXEL_ALIGNED',api:'visible-candle-body-pixels',target:String(req?.target||''),
         root:{width:Math.round(rect.width),height:Math.round(rect.height)},bars:valid.length,totalBars:valid.length,
@@ -3649,7 +3717,7 @@
           .sort((a,b)=>(b.bodyCount*b.bodyRatio)-(a.bodyCount*a.bodyRatio));
         const best=pixelCandidates[0],second=pixelCandidates[1];
         if(best&&(!second||(best.bodyCount*best.bodyRatio-second.bodyCount*second.bodyRatio)>=Math.max(3,best.bodyCount*.055))){
-          const pixelResult=bstLwRasterDrawBodyAligned540(req,root,best,items,interval,sourceInterval,'PRICE_TIME_ALIGNMENT_FAILED');
+          const pixelResult=bstLwRasterDrawBodyAligned540(req,root,best,items,interval,sourceInterval,'PRICE_TIME_ALIGNMENT_FAILED',bars);
           if(pixelResult.ok)return pixelResult;
         }
         const bestGroups=Math.max(0,...canvasCandidates.map(x=>x.groups.length));
