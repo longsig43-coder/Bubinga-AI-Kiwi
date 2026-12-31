@@ -367,3 +367,44 @@ assert.ok(bridge.includes("if(dx<Math.max(8,spacing*2*rect.width/canvas.width))c
  assert.equal(dismissBlock.includes("new KeyboardEvent('keydown'"),false,'study refresh must not dispatch Escape into the broker page');
 
 console.log('native_study_api: all tests passed');
+
+
+// All visible chart indicators are rendered on a maximum 50-candle window.
+// Their EMA/BB calculations retain the complete warm-up history.
+const indicatorWindowStart=bridge.indexOf('function bstLwIndicators(bars,endAt=null){');
+const indicatorWindowEnd=bridge.indexOf('function bstLwTime(',indicatorWindowStart);
+assert.ok(indicatorWindowStart>=0&&indicatorWindowEnd>indicatorWindowStart,'50-candle indicator builder must exist');
+const indicatorWindowFn=new Function(bridge.slice(indicatorWindowStart,indicatorWindowEnd)+';return bstLwIndicators;')();
+const indicatorWindowBars=Array.from({length:120},(_,i)=>({
+  t:1700000000+i*60,o:100+i*.07,h:100+i*.07+.12,l:100+i*.07-.12,c:100+i*.07+.03
+}));
+const indicatorWindowResult=indicatorWindowFn(indicatorWindowBars);
+for(const key of ['ema9','ema20','bbUpper','bbMid','bbLower']){
+  assert.equal(indicatorWindowResult[key].length,50,key+' must render no more than 50 candle points');
+  assert.equal(indicatorWindowResult[key][0].time,indicatorWindowBars[70].t,key+' must start at the 50th-from-last candle');
+  assert.equal(indicatorWindowResult[key].at(-1).time,indicatorWindowBars.at(-1).t,key+' must reach the latest candle');
+}
+const historicalIndicatorResult=indicatorWindowFn(indicatorWindowBars,89);
+for(const key of ['ema9','ema20','bbUpper','bbMid','bbLower']){
+  assert.equal(historicalIndicatorResult[key].length,50,key+' historical viewport must also be capped at 50 points');
+  assert.equal(historicalIndicatorResult[key][0].time,indicatorWindowBars[40].t,key+' historical viewport must begin 50 candles before its end');
+  assert.equal(historicalIndicatorResult[key].at(-1).time,indicatorWindowBars[89].t);
+}
+const shortIndicatorResult=indicatorWindowFn(indicatorWindowBars.slice(0,30));
+assert.equal(shortIndicatorResult.ema9.length,22,'EMA9 keeps its 9-candle warm-up on a shorter history');
+assert.equal(shortIndicatorResult.ema20.length,11,'EMA20 keeps its 20-candle warm-up on a shorter history');
+assert.equal(shortIndicatorResult.bbUpper.length,11,'Bollinger Bands keep their 20-candle warm-up on a shorter history');
+assert.ok(bridge.includes('const indicatorStart=Math.max(0,closePoints.length-50)'),'pixel fallback EMA/BB lines must be limited to the last 50 visible candles');
+assert.ok(bridge.includes('const structureGroups=groups.slice(-50)'),'pixel fallback structure lines must use the same 50-candle display window');
+assert.ok(bridge.includes('const displayStart=Math.max(fit.start,fit.end-49)'),'calibrated raster fallback must use the latest 50 displayed candles');
+assert.ok(bridge.includes('features=bstLwIndicators(bars,fit.end)'),'historical raster windows must calculate indicators through their own end candle');
+assert.ok(bridge.includes('const source=bstLwNormalizeBars(Array.isArray(higherBars)?higherBars:[]).slice(-50)'),'5m structure calculations must use only their latest 50 completed bars');
+assert.ok(bridge.includes('const target=bstLwNormalizeBars(Array.isArray(chartBars)?chartBars:[]).slice(-50)'),'5m structure projections must span only 50 active-chart candles');
+const longFiveMinuteSource=Array.from({length:90},(_,i)=>({t:i*300,o:100+i*.05,h:102+i*.05,l:98+i*.05,c:100+i*.05}));
+const longFiveMinuteTarget=Array.from({length:120},(_,i)=>({t:i*60,o:100+i*.03,h:101+i*.03,l:99+i*.03,c:100+i*.03}));
+const longFiveMinuteProjection=fiveMinuteProjector(longFiveMinuteSource,longFiveMinuteTarget);
+assert.equal(longFiveMinuteProjection.barCount,50,'5m structure calculation input must be capped at 50 bars');
+for(const key of ['trendResistance','trendSupport','resistance','support']){
+  assert.ok(longFiveMinuteProjection[key].length<=50,key+' 5m projection must contain no more than 50 active-chart points');
+  assert.ok(longFiveMinuteProjection[key].every(q=>q.time>=longFiveMinuteTarget[70].t),key+' 5m projection must start within the latest 50 active-chart candles');
+}

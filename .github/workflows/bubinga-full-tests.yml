@@ -42,11 +42,11 @@ jobs:
       - name: Build Kiwi extension ZIP
         run: |
           cd sourc/bubinga_v460
-          zip -r ../../Bubinga_AI_Kiwi_v4.11.3.zip . -x "./tests/*" "./package.json" "./package-lock.json"
+          zip -r ../../Bubinga_AI_Kiwi_v4.11.4.zip . -x "./tests/*" "./package.json" "./package-lock.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: Bubinga_AI_Kiwi_v4.11.3
-          path: Bubinga_AI_Kiwi_v4.11.3.zip
+          name: Bubinga_AI_Kiwi_v4.11.4
+          path: Bubinga_AI_Kiwi_v4.11.4.zip
           if-no-files-found: error
           retention-days: 30
 
@@ -59,3 +59,5 @@ jobs:
 # Re-run v4.11.3 checks after the 17-bar 5m readiness assertion update.
 
 # Trigger v4.11.3 validation for the latest-50-candle structure window.
+
+# Trigger v4.11.4 validation for the unified 50-candle indicator window.

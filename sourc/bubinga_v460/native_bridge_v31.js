@@ -2796,17 +2796,33 @@
     const map=new Map();for(const b of bars){const t=Math.floor(b.t/seconds)*seconds;let x=map.get(t);if(!x){x={t,o:b.o,h:b.h,l:b.l,c:b.c,v:Number.isFinite(Number(b.v))?Number(b.v):0};map.set(t,x)}else{x.h=Math.max(x.h,b.h);x.l=Math.min(x.l,b.l);x.c=b.c;x.v+=Number.isFinite(Number(b.v))?Number(b.v):0}}
     return [...map.values()].sort((a,b)=>a.t-b.t);
   }
-  function bstLwIndicators(bars){
-    // Keep this renderer focused on EMA9/20 and Bollinger Bands. Video-derived
-    // SuperTrend/zone overlays duplicated other panel lines and are not drawn.
+  function bstLwIndicators(bars,endAt=null){
+    // Calculate with the full available history up to endAt, but return only
+    // the latest 50 points for every visible indicator series.
+    const rows=Array.isArray(bars)?bars:[];
     const out={ema9:[],ema20:[],bbUpper:[],bbMid:[],bbLower:[]};
-    const ema=(period)=>{const a=[];if(!bars.length)return a;const k=2/(period+1);let v=bars[0].c;for(let i=0;i<bars.length;i++){v=i?v+(bars[i].c-v)*k:bars[i].c;if(i>=period-1)a.push({time:bars[i].t,value:v})}return a};
+    const last=Number.isInteger(endAt)?Math.min(rows.length-1,Math.max(-1,endAt)):rows.length-1;
+    const first=Math.max(0,last-49);
+    const ema=(period)=>{
+      const a=[];if(!rows.length||last<0)return a;
+      const k=2/(period+1);let v=rows[0].c;
+      for(let i=0;i<=last;i++){
+        const c=Number(rows[i]?.c);if(!Number.isFinite(c))continue;
+        v=i?v+(c-v)*k:c;
+        if(i>=period-1&&i>=first)a.push({time:rows[i].t,value:v});
+      }
+      return a;
+    };
     out.ema9=ema(9);out.ema20=ema(20);
     let sum=0,sumSq=0;const win=[];
-    for(let i=0;i<bars.length;i++){
-      const close=bars[i].c;win.push(close);sum+=close;sumSq+=close*close;
+    for(let i=0;i<=last;i++){
+      const close=Number(rows[i]?.c);if(!Number.isFinite(close))continue;
+      win.push(close);sum+=close;sumSq+=close*close;
       if(win.length>20){const old=win.shift();sum-=old;sumSq-=old*old;}
-      if(win.length===20){const mean=sum/20,variance=Math.max(0,sumSq/20-mean*mean),sd=Math.sqrt(variance),time=bars[i].t;out.bbUpper.push({time,value:mean+2*sd});out.bbMid.push({time,value:mean});out.bbLower.push({time,value:mean-2*sd});}
+      if(win.length===20&&i>=first){
+        const mean=sum/20,variance=Math.max(0,sumSq/20-mean*mean),sd=Math.sqrt(variance),time=rows[i].t;
+        out.bbUpper.push({time,value:mean+2*sd});out.bbMid.push({time,value:mean});out.bbLower.push({time,value:mean-2*sd});
+      }
     }
     return out;
   }
@@ -3290,8 +3306,8 @@
   // v4.10.0: project confirmed 5m structure onto the active chart's time axis.
   // The 5m pivots are calculated from completed, broker-verified candles only.
   function bstLwBuild5mStructureSeries540(higherBars,chartBars){
-    const source=bstLwNormalizeBars(Array.isArray(higherBars)?higherBars:[]);
-    const target=bstLwNormalizeBars(Array.isArray(chartBars)?chartBars:[]);
+    const source=bstLwNormalizeBars(Array.isArray(higherBars)?higherBars:[]).slice(-50);
+    const target=bstLwNormalizeBars(Array.isArray(chartBars)?chartBars:[]).slice(-50);
     const out={trendResistance:[],trendSupport:[],resistance:[],support:[],barCount:source.length,ready:false,meta:{}};
     // Seventeen completed 5m bars provide enough left/right swing context for
     // confirmed pivots; current-chart structure keeps its original 24-bar gate.
@@ -3638,16 +3654,17 @@
       const spacing=xs.length?xs[Math.floor(xs.length/2)]:canvas.width/Math.max(24,valid.length);
       const maxGap=spacing*2.4*rect.width/canvas.width;
       const closePoints=valid.map(q=>({x:cssX(q.x),y:cssY(q.y)}));
+      const indicatorStart=Math.max(0,closePoints.length-50);
       const ema=(period)=>{
         const alpha=2/(period+1),out=[];let value=null;
         for(let i=0;i<closePoints.length;i++){
           const p=closePoints[i];value=value==null?p.y:alpha*p.y+(1-alpha)*value;
-          if(i>=period-1)out.push({x:p.x,y:value});
+          if(i>=period-1&&i>=indicatorStart)out.push({x:p.x,y:value});
         }
         return out;
       };
       const ema9=ema(9),ema20=ema(20),upper=[],middle=[],lower=[];
-      for(let i=19;i<closePoints.length;i++){
+      for(let i=Math.max(19,indicatorStart);i<closePoints.length;i++){
         const w=closePoints.slice(i-19,i+1),mean=w.reduce((a,p)=>a+p.y,0)/20;
         const variance=w.reduce((a,p)=>a+(p.y-mean)**2,0)/20,sd=Math.sqrt(Math.max(0,variance)),p=closePoints[i];
         middle.push({x:p.x,y:mean});upper.push({x:p.x,y:mean-2*sd});lower.push({x:p.x,y:mean+2*sd});
@@ -3692,13 +3709,13 @@
       }
       // Structure lines are derived from the same visible candle pixels. This
       // route never projects feed prices onto an unverified vertical scale.
-      const pivotHigh=[],pivotLow=[];
-      const bodyHeights=groups.map(q=>Math.max(1,Number(q.y1)-Number(q.y0))).filter(Number.isFinite);
+      const structureGroups=groups.slice(-50),pivotHigh=[],pivotLow=[];
+      const bodyHeights=structureGroups.map(q=>Math.max(1,Number(q.y1)-Number(q.y0))).filter(Number.isFinite);
       const medianBody=bstLwRasterMedian540(bodyHeights);
       const prominenceFloor=Math.max(3,medianBody*.22);
-      for(let i=2;i<groups.length-2;i++){
-        const g=groups[i];if(!Number.isFinite(g?.y0)||!Number.isFinite(g?.y1))continue;
-        const win=groups.slice(i-2,i+3),left=groups.slice(Math.max(0,i-10),i),right=groups.slice(i+1,Math.min(groups.length,i+11));
+      for(let i=2;i<structureGroups.length-2;i++){
+        const g=structureGroups[i];if(!Number.isFinite(g?.y0)||!Number.isFinite(g?.y1))continue;
+        const win=structureGroups.slice(i-2,i+3),left=structureGroups.slice(Math.max(0,i-10),i),right=structureGroups.slice(i+1,Math.min(structureGroups.length,i+11));
         if(left.length<3||right.length<3)continue;
         const localHigh=win.every((q,j)=>j===2||g.y0<=q.y0);
         const localLow=win.every((q,j)=>j===2||g.y1>=q.y1);
@@ -3709,7 +3726,7 @@
       // two separated confirmed extrema as a conservative visual fallback.
       const addFallbackPivots=(source,target,edge,mode)=>{
         if(target.length>=2)return;
-        const pool=groups.map((g,i)=>({g,i,score:Number(g?.[edge]),x:cssX(g?.cx),y:cssY(g?.[edge])}))
+        const pool=structureGroups.map((g,i)=>({g,i,score:Number(g?.[edge]),x:cssX(g?.cx),y:cssY(g?.[edge])}))
           .filter(p=>Number.isFinite(p.score)&&Number.isFinite(p.x)&&Number.isFinite(p.y));
         pool.sort((a,b)=>mode==='high'?a.score-b.score:b.score-a.score);
         for(const p of pool){
@@ -3719,8 +3736,8 @@
         }
         target.sort((a,b)=>a.x-b.x);
       };
-      addFallbackPivots(groups,pivotHigh,'y0','high');
-      addFallbackPivots(groups,pivotLow,'y1','low');
+      addFallbackPivots(structureGroups,pivotHigh,'y0','high');
+      addFallbackPivots(structureGroups,pivotLow,'y1','low');
       const last=valid.at(-1),currentY=cssY(last.y);
       const nearestHigh=pivotHigh.filter(p=>p.y<currentY).sort((a,b)=>Math.abs(currentY-a.y)-Math.abs(currentY-b.y))[0]
         ||pivotHigh.slice().sort((a,b)=>a.y-b.y)[0];
@@ -3871,7 +3888,7 @@
       Object.assign(svg.style,{position:'fixed',left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px',overflow:'visible',pointerEvents:'none',zIndex:'2147483000',display:'block',visibility:'visible'});
       const xOf=i=>groups[i-fit.start].cx*rect.width/canvas.width;
       const yOf=price=>(fit.intercept+fit.slope*price)*rect.height/canvas.height;
-      const barsWindow=bars.slice(fit.start,fit.end+1),features=bstLwIndicators(bars),featureMaps={};
+      const displayStart=Math.max(fit.start,fit.end-49),barsWindow=bars.slice(displayStart,fit.end+1),features=bstLwIndicators(bars,fit.end),featureMaps={};
       for(const [key,arr] of Object.entries(features))if(Array.isArray(arr))featureMaps[key]=new Map(arr.filter(q=>Number.isFinite(Number(q.value))).map(q=>[q.time,q.value]));
       const native=req?.nativeStudiesPresent||{},defs=[...(req?.indicatorsEnabled!==false&&native.ma!==true?[['ema9','#FFD84D',2.8,''],['ema20','#24D8D0',2.6,'']]:[]),...(req?.indicatorsEnabled!==false&&native.bb!==true&&!req?.hideBb?[['bbUpper','#AFA0FF',1.45,''],['bbMid','#E3DCFF',1.25,'6 4'],['bbLower','#AFA0FF',1.45,'']]:[])];
       let indicatorPoints=0,indicatorLines=0;const indicatorPaths={};
@@ -3879,7 +3896,7 @@
       const medianSpacing=candleGaps.length?candleGaps[Math.floor(candleGaps.length/2)]:Math.max(8,canvas.width/Math.max(20,groups.length));
       const smoothGap=medianSpacing*2.15*rect.width/canvas.width;
       if(req?.indicatorsEnabled!==false){for(const [key,color,width,dash] of defs){
-        const pts=[];for(let i=fit.start;i<=fit.end;i++){const b=bars[i],v=featureMaps[key].get(b.t);if(!Number.isFinite(v))continue;const x=xOf(i),y=yOf(v);if(Number.isFinite(x)&&Number.isFinite(y)&&y>-80&&y<rect.height+80)pts.push({x,y});}
+        const pts=[];for(let i=displayStart;i<=fit.end;i++){const b=bars[i],v=featureMaps[key].get(b.t);if(!Number.isFinite(v))continue;const x=xOf(i),y=yOf(v);if(Number.isFinite(x)&&Number.isFinite(y)&&y>-80&&y<rect.height+80)pts.push({x,y});}
         const d=bstLwSmoothPath539(pts,smoothGap);
         if(d){indicatorPaths[key]=pts;bstLwRasterSvgEl('path',{d,fill:'none',stroke:'#061522','stroke-width':width+1.35,'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':dash||'','vector-effect':'non-scaling-stroke',opacity:.78},svg);bstLwRasterSvgEl('path',{d,fill:'none',stroke:color,'stroke-width':width,'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':dash||'','vector-effect':'non-scaling-stroke',opacity:key.startsWith('bb')?.9:1},svg);indicatorLines++;indicatorPoints+=pts.length;}
       }}
@@ -3889,8 +3906,8 @@
         if(top&&bottom){const band=top+' '+bottom+' Z';bstLwRasterSvgEl('path',{d:band,fill:'#A99AFF','fill-opacity':'.055',stroke:'none','pointer-events':'none'},svg);const el=svg.lastElementChild;if(el&&svg.firstChild!==el)svg.insertBefore(el,svg.firstChild);}
       }
       const structureData=bstLwBuildStructureSeries(barsWindow),structureMeta=structureData.meta||{};
-      const trendHigh=structureMeta.trendResistancePair?[structureMeta.trendResistancePair.a,structureMeta.trendResistancePair.b].map(p=>({x:xOf(p.index+fit.start),y:yOf(p.price)})):[];
-      const trendLow=structureMeta.trendSupportPair?[structureMeta.trendSupportPair.a,structureMeta.trendSupportPair.b].map(p=>({x:xOf(p.index+fit.start),y:yOf(p.price)})):[];
+      const trendHigh=structureMeta.trendResistancePair?[structureMeta.trendResistancePair.a,structureMeta.trendResistancePair.b].map(p=>({x:xOf(p.index+displayStart),y:yOf(p.price)})):[];
+      const trendLow=structureMeta.trendSupportPair?[structureMeta.trendSupportPair.a,structureMeta.trendSupportPair.b].map(p=>({x:xOf(p.index+displayStart),y:yOf(p.price)})):[];
       const highLevel=structureMeta.selectedHigh?{x:0,y:yOf(structureMeta.selectedHigh.price)}:null;
       const lowLevel=structureMeta.selectedLow?{x:0,y:yOf(structureMeta.selectedLow.price)}:null;
       const structure=bstLwDrawStructureSvg(svg,rect.width,rect.height,trendHigh,trendLow,highLevel,lowLevel,{
