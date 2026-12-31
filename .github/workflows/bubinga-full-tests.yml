@@ -55,3 +55,5 @@ jobs:
 # Re-run with stable title and isolated quality metadata assertions.
 
 # Trigger v4.11.2 package validation for restored 5m structure rendering.
+
+# Re-run v4.11.2 checks after the 17-bar 5m readiness assertion update.
