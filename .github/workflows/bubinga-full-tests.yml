@@ -1,5 +1,6 @@
 # v4.11.0: add current/5m EMA trend context and pivot retest strength labels.
 # Package validation is required before distributing the phone install ZIP.
+# Re-run after the updated v4.11.0 regression assertions.
 # v4.11.0: preserve v4.10.1 mobile overlay recovery and all currency-switch safeguards.
 # v4.11.0: disable unsafe legacy menu-ancestor hiding; preserve the Bubinga chart and full terminal during currency-switch refresh.
 # v4.11.0: ensure transparent currency picker mask always disposes on setup failure; suspend rather than delete native chart overlays while replacement chart mounts.
