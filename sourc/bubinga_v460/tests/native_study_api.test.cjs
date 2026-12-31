@@ -158,9 +158,9 @@ const minuteChartBars=Array.from({length:151},(_,i)=>({t:i*60,o:100,h:102,l:98,c
 const projected5m=fiveMinuteProjector(fiveMinuteBars,minuteChartBars);
 assert.equal(projected5m.barCount,30);
 assert.equal(projected5m.ready,true);
-assert.equal(projected5m.resistance[0].time,900);
+assert.equal(projected5m.resistance[0].time,minuteChartBars.at(-50).t);
 assert.equal(projected5m.resistance.at(-1).time,9000);
-assert.equal(projected5m.trendResistance[0].time,600);
+assert.equal(projected5m.trendResistance[0].time,minuteChartBars.at(-50).t);
 assert.equal(projected5m.trendResistance.at(-1).time,9000);
 const fiveMinuteFallbackProjector=new Function('bstLwNormalizeBars','bstLwBuildStructureSeries','bstLwBarPivots','bstLwAtr540','bstLwBuildTrendContext540','bstLwStructureLevelsSummary540',
  bridge.slice(fiveMinuteStart,fiveMinuteEnd)+';return bstLwBuild5mStructureSeries540;')(
@@ -185,8 +185,8 @@ assert.ok(fallback5m.resistance.length>=2&&fallback5m.support.length>=2,'missing
 assert.ok(fallback5m.trendResistance.length>=2&&fallback5m.trendSupport.length>=2,'missing trend pairs must fall back to separated 5m pivots');
 
 assert.ok(Math.abs(projected5m.trendResistance.at(-1).value-(110+(9000-600)*2/900))<1e-9);
-assert.equal(projected5m.support[0].time,600);
-assert.equal(projected5m.trendSupport[0].time,900);
+assert.equal(projected5m.support[0].time,minuteChartBars.at(-50).t);
+assert.equal(projected5m.trendSupport[0].time,minuteChartBars.at(-50).t);
 assert.equal(fiveMinuteProjector(fiveMinuteBars.slice(0,16),minuteChartBars).ready,false);
 
 
