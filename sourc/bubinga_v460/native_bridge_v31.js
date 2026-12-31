@@ -3954,15 +3954,15 @@
       }
       const structureData=bstLwBuildStructureSeries(barsWindow),structureMeta=structureData.meta||{};
       const structureIndex=new Map(barsWindow.map((bar,i)=>[bar.t,i+displayStart]));
-      const trendEndpoints=series=>{
+      const currentTrendEndpoints=series=>{
         const points=(Array.isArray(series)?series:[]).filter(p=>structureIndex.has(p.time)&&Number.isFinite(Number(p.value)));
         if(points.length<2)return [];
         const first=points[0],last=points.at(-1);
         return [{x:xOf(structureIndex.get(first.time)),y:yOf(first.value)},
           {x:xOf(structureIndex.get(last.time)),y:yOf(last.value)}];
       };
-      const trendHigh=trendEndpoints(structureData.trendResistance);
-      const trendLow=trendEndpoints(structureData.trendSupport);
+      const trendHigh=currentTrendEndpoints(structureData.trendResistance);
+      const trendLow=currentTrendEndpoints(structureData.trendSupport);
       const highLevel=structureMeta.selectedHigh?{x:0,y:yOf(structureMeta.selectedHigh.price)}:null;
       const lowLevel=structureMeta.selectedLow?{x:0,y:yOf(structureMeta.selectedLow.price)}:null;
       const structure=bstLwDrawStructureSvg(svg,rect.width,rect.height,trendHigh,trendLow,highLevel,lowLevel,{
