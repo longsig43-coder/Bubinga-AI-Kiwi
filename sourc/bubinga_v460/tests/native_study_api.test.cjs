@@ -203,4 +203,18 @@ assert.ok(bridge.includes("if(dx<Math.max(8,spacing*2*rect.width/canvas.width))c
  assert.ok(bridge.includes("reason:'BARS_TEMPORARILY_INSUFFICIENT'"),'briefly incomplete OHLC must preserve owned series');
  assert.ok(bridge.includes('bstLwSetOwnedVisible540(chart,true);'),'verified replacement chart must restore its owned indicators');
 
+
+ // Legacy indicator-menu cleanup must never hide arbitrary ancestors. The
+ // previous search-input walk could reach the entire chart host and blank
+ // Bubinga after a currency switch.
+ const dismissStart=bridge.indexOf('function bstMenuDismiss778(){');
+ const dismissEnd=bridge.indexOf('function bstMenuSetSearch778',dismissStart);
+ assert.ok(dismissStart>=0&&dismissEnd>dismissStart,'menu dismiss routine must exist');
+ const dismissBlock=bridge.slice(dismissStart,dismissEnd);
+ assert.ok(dismissBlock.includes("method:'NO_MENU_DOM_MUTATION'"),'legacy menu dismissal must be inert');
+ assert.equal(dismissBlock.includes("style.setProperty('display'"),false,'must not set display:none on picker ancestors');
+ assert.equal(dismissBlock.includes("style.setProperty('visibility'"),false,'must not hide chart or terminal ancestors');
+ assert.equal(dismissBlock.includes("setAttribute('aria-hidden'"),false,'must not aria-hide arbitrary page containers');
+ assert.equal(dismissBlock.includes("new KeyboardEvent('keydown'"),false,'study refresh must not dispatch Escape into the broker page');
+
 console.log('native_study_api: all tests passed');
