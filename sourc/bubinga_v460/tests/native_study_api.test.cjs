@@ -267,8 +267,8 @@ assert.equal(defsBlock.includes('stBull'),false,'chart line set is limited to EM
 assert.equal(defsBlock.includes('zoneTop'),false,'chart line set excludes consolidation zones');
 
 assert.ok(bridge.includes('const prominenceFloor=Math.max(3,medianBody*.22);'),'structure pivots must tolerate small but visible swings');
-assert.ok(bridge.includes("addFallbackPivots(groups,pivotHigh,'y0','high')"),'resistance trend pivots must have a visible-candle fallback');
-assert.ok(bridge.includes("addFallbackPivots(groups,pivotLow,'y1','low')"),'support trend pivots must have a visible-candle fallback');
+assert.ok(bridge.includes("addFallbackPivots(structureGroups,pivotHigh,'y0','high')"),'resistance trend pivots must have a visible-candle fallback');
+assert.ok(bridge.includes("addFallbackPivots(structureGroups,pivotLow,'y1','low')"),'support trend pivots must have a visible-candle fallback');
 assert.ok(bridge.includes("||pivotHigh.slice().sort((a,b)=>a.y-b.y)[0]"),'resistance level must fall back to a visible confirmed high');
 assert.ok(bridge.includes("||pivotLow.slice().sort((a,b)=>b.y-a.y)[0]"),'support level must fall back to a visible confirmed low');
 assert.ok(bridge.includes("if(dx<Math.max(8,spacing*2*rect.width/canvas.width))continue"),'trend pairs must not be discarded by an overly strict spacing threshold');
