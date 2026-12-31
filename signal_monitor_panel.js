@@ -868,7 +868,7 @@
       }else if(state.phase==='STANDBY'&&['HIGH','LOW'].includes(candidate)){
         guide.className='decisionGuide CANDIDATE';
         $('#decisionTitle').textContent=`方向候補あり：${candidate==='HIGH'?'▲ HIGH（上方向）':'▼ LOW（下方向）'} ／ まだENTRYではありません`;
-        $('#decisionBody').textContent=isWinOpen?'確認帯の時間内ですが、確定ENTRY条件は未成立です。見切り発注せず、確定判定を待ってください。':'次の次の毎分00〜10秒の確認帯で条件を再確認します。今は待機してください。';
+        $('#decisionBody').textContent=isWinOpen?'確認帯の時間内ですが、確定ENTRY条件は未成立です。見切り発注せず、確定判定を待ってください。':'次の毎分00〜10秒の確認帯まで待機してください。今は候補だけで先に入らないでください。';
       }else if(state.phase==='PAUSED'){
         guide.className='decisionGuide WAIT';$('#decisionTitle').textContent='監視停止中';$('#decisionBody').textContent='記録・サイン監視を再開するまで新しいENTRY判定は行いません。';
       }else if(state.phase==='HOLD'||state.phase==='BASELINE'){
@@ -931,12 +931,12 @@
         const arrowText=dir==='HIGH'?`▲ HIGH ${lvTag}`:dir==='LOW'?`▼ LOW ${lvTag}`:'― 待機';
         const timingSub=dir==='WAIT'
           ?(fresh?`方向条件未成立 ｜ スコア差 ${Number(row.weightedScore||0)>=0?'+':''}${Number(row.weightedScore||0).toFixed(2)}`:'履歴確認中')
-          :`方向一致指数 ${pctVal}% ｜ ${liveOverride?'ENTRY確定':(isWinOpen?'時間内候補・未確定':'次足候補')}`;
+          :`方向スコア ${pctVal}/100 ｜ ${liveOverride?'ENTRY成立・本体注文は未確認':(isWinOpen?'確認帯内・ENTRY未成立':'受付終了・次回確認帯待ち')}`;
         const bars=Number(diag.barCount)||0;
         const stSym=symStatsMap.get(row.symbol);
-        const wrText=(stSym&&stSym.resolved>0&&Number.isFinite(stSym.winRate))?` ｜ 勝率${(stSym.winRate*100).toFixed(0)}%(${stSym.wins}勝${stSym.losses}敗)`:'';
+        const wrText=(stSym&&stSym.resolved>0&&Number.isFinite(stSym.winRate))?` ｜ 参考的中率${(stSym.winRate*100).toFixed(0)}%・検証${stSym.resolved}件`:'';
         const lowWrWarn=(stSym&&stSym.resolved>=4&&Number.isFinite(stSym.winRate)&&stSym.winRate<0.55);
-        const simpleStatus=!fresh?(row.reason||'データ確認中'):(dir==='WAIT'?`方向一致待ち（履歴${bars}本${wrText}）`:`${lg.locked?'[ロック中] ':lowWrWarn?'[低勝率注意] ':''}${strongFlag?'★強シグナル':mediumFlag?'◆中シグナル':'方向候補（強度条件未達）'}（履歴${bars}本${wrText}）`);
+        const simpleStatus=!fresh?(row.reason||'データ確認中'):(dir==='WAIT'?`方向一致待ち（履歴${bars}本${wrText}）`:`${lg.locked?'[ロック中] ':lowWrWarn?'[参考的中率低め] ':''}${strongFlag?'★強シグナル':mediumFlag?'◆中シグナル':'方向候補（強度条件未達）'}（履歴${bars}本${wrText}）`);
         return `<button class="asset${selected?' selected':''}${dir!=='WAIT'?' hasSignal'+dir:''}" type="button" data-symbol="${esc(row.symbol)}" ${working?'disabled':''}>
           <div class="assetMain">
             <div class="assetTitleRow">
