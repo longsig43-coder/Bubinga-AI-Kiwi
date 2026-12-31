@@ -57,3 +57,5 @@ jobs:
 # Trigger v4.11.3 package validation for restored 5m structure rendering.
 
 # Re-run v4.11.3 checks after the 17-bar 5m readiness assertion update.
+
+# Trigger v4.11.3 validation for the latest-50-candle structure window.
