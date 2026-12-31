@@ -90,7 +90,9 @@ assert.equal(levelInfo.strength,'MEDIUM','four retests must be labelled medium s
 assert.equal(levelInfo.barsSinceTouch,3,'latest retest age must be reported');
 assert.ok(bridge.includes("higherTimeframeContext:higherStructure.context||null"));
 assert.ok(bridge.includes("structureContext:structureMeta.context||null"));
-assert.ok(bridge.includes("bstLwStructureLevelLabel540('5m Resistance',higherStructure.meta?.selectedHigh)"));
+assert.ok(bridge.includes("title:'5m Resistance'")&&bridge.includes("title:'5m Support'"));
+assert.ok(bridge.includes('out.meta.selectedHigh=chosenHigh;out.meta.selectedLow=chosenLow;'));
+assert.ok(bridge.includes('out.meta.levelQuality='));
 assert.ok(aiPanel.includes('higherTimeframeContext')&&aiPanel.includes('方向比較中'));
 assert.ok(aiPanel.includes('節目接触：現在足 R '),'line panel must report clustered retests and relative strength');
 
