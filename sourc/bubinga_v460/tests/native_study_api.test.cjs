@@ -47,8 +47,8 @@ assert.ok(bridge.includes("const expected=action==='ma'?2:action==='bb'?1:action
 assert.ok(bridge.includes(":{ma:2,bb:1};"));
 assert.ok(bridge.includes("await removeKinds(f.c,'rsi')"));
 assert.ok(bridge.includes("await removeKinds(f.c,'stoch')"));
-assert.ok(panel.includes("const VERSION = '4.11.4'"));
-assert.ok(aiPanel.includes('AI詳細 4.11.4'));
+assert.ok(panel.includes("const VERSION = '4.11.5'"));
+assert.ok(aiPanel.includes('AI詳細 4.11.5'));
 assert.ok(aiPanel.includes('function nativeFiveMinuteBars527('),'5m data must come from the selected broker feed');
 const fiveMinuteAggregationStart=aiPanel.indexOf('function nativeAggregateConfirmedFiveMinuteBars527(');
 const fiveMinuteAggregationEnd=aiPanel.indexOf('function nativeFiveMinuteBars527(',fiveMinuteAggregationStart);
@@ -408,3 +408,65 @@ for(const key of ['trendResistance','trendSupport','resistance','support']){
   assert.ok(longFiveMinuteProjection[key].length<=50,key+' 5m projection must contain no more than 50 active-chart points');
   assert.ok(longFiveMinuteProjection[key].every(q=>q.time>=longFiveMinuteTarget[70].t),key+' 5m projection must start within the latest 50 active-chart candles');
 }
+
+
+
+// 1m trend lines must follow market structure and be projected to the latest candle.
+const currentBuilderStart=bridge.indexOf('function bstLwBuildStructureSeries(bars,minBars=30){');
+const currentBuilderEnd=bridge.indexOf('function bstLwBuild5mStructureSeries540(',currentBuilderStart);
+const currentBuilderCode=bridge.slice(currentBuilderStart,currentBuilderEnd);
+const currentBuilderFn=new Function(
+ 'bstLwBarPivots','bstLwAtr540','bstLwStructureLevelInfo540','bstLwBuildTrendContext540',
+ currentBuilderCode+';return bstLwBuildStructureSeries;'
+)(
+ ()=>({
+  highs:[8,23,38].map(i=>({index:i,time:i*60,price:110-i*.1,prominence:2})),
+  lows:[8,23,38].map(i=>({index:i,time:i*60,price:90+i*.1,prominence:2}))
+ }),
+ ()=>1,()=>null,
+ rows=>({ready:rows.length>=24,barCount:rows.length,direction:'FLAT'})
+);
+const syntheticMinuteBars=Array.from({length:50},(_,i)=>({
+ t:i*60,o:100,h:110-i*.1-.2,l:90+i*.1+.2,c:100
+}));
+for(const i of [8,23,38]){
+ syntheticMinuteBars[i].h=110-i*.1;
+ syntheticMinuteBars[i].l=90+i*.1;
+}
+const validMinuteStructure=currentBuilderFn(syntheticMinuteBars);
+assert.ok(validMinuteStructure.meta.trendResistancePair,'1m resistance trendline should be found from falling pivot highs');
+assert.ok(validMinuteStructure.meta.trendSupportPair,'1m support trendline should be found from rising pivot lows');
+assert.ok(validMinuteStructure.meta.trendResistancePair.b.price<validMinuteStructure.meta.trendResistancePair.a.price,
+ '1m resistance trendline must not slope upward');
+assert.ok(validMinuteStructure.meta.trendSupportPair.b.price>validMinuteStructure.meta.trendSupportPair.a.price,
+ '1m support trendline must not slope downward');
+const brokenMinuteBars=syntheticMinuteBars.map(b=>({...b}));
+for(let i=44;i<50;i++)brokenMinuteBars[i].h=116;
+assert.equal(currentBuilderFn(brokenMinuteBars).trendResistance.length,0,
+ '1m resistance line must disappear after repeated candle highs break above it');
+
+const pixelTrendStart=bridge.indexOf('function bstLwChoosePixelTrendPair540(');
+const pixelTrendEnd=bridge.indexOf('function bstLwRasterDrawBodyAligned540(',pixelTrendStart);
+assert.ok(pixelTrendStart>=0&&pixelTrendEnd>pixelTrendStart,'pixel trendline selector must exist');
+const pixelTrendFn=new Function(bridge.slice(pixelTrendStart,pixelTrendEnd)+';return bstLwChoosePixelTrendPair540;')();
+const pixelTrendGroups=Array.from({length:50},(_,i)=>({
+ x:i*10,highY:20+i*.5+3,lowY:160-i*.5-3
+}));
+const pixelHighPivots=[10,25,40].map(i=>({x:i*10,y:20+i*.5,prominence:8,index:i}));
+const pixelLowPivots=[10,25,40].map(i=>({x:i*10,y:160-i*.5,prominence:8,index:i}));
+const selectedPixelHigh=pixelTrendFn(pixelHighPivots,pixelTrendGroups,'high',3,16);
+const selectedPixelLow=pixelTrendFn(pixelLowPivots,pixelTrendGroups,'low',3,16);
+assert.equal(selectedPixelHigh.length,2,'pixel resistance trendline should be selected');
+assert.equal(selectedPixelLow.length,2,'pixel support trendline should be selected');
+assert.equal(selectedPixelHigh[1].x,pixelTrendGroups.at(-1).x,'pixel resistance line must extend to latest candle');
+assert.equal(selectedPixelLow[1].x,pixelTrendGroups.at(-1).x,'pixel support line must extend to latest candle');
+assert.ok(selectedPixelHigh[1].y>selectedPixelHigh[0].y,'pixel resistance line must slope down in price coordinates');
+assert.ok(selectedPixelLow[1].y<selectedPixelLow[0].y,'pixel support line must slope up in price coordinates');
+const wrongPixelHigh=pixelHighPivots.map(p=>({...p,y:p.y-(p.index-10)*.8}));
+assert.equal(pixelTrendFn(wrongPixelHigh,pixelTrendGroups,'high',3,16).length,0,'pixel resistance must reject upward-sloping highs');
+const brokenPixelGroups=pixelTrendGroups.map((g,i)=>i>=45?{...g,highY:0}:g);
+assert.equal(pixelTrendFn(pixelHighPivots,brokenPixelGroups,'high',3,16).length,0,'pixel resistance must reject repeated breaks above its projected line');
+assert.ok(bridge.includes("bstLwChoosePixelTrendPair540(pivotHigh,trendGroups,'high'"));
+assert.ok(bridge.includes("bstLwChoosePixelTrendPair540(pivotLow,trendGroups,'low'"));
+assert.ok(bridge.includes('const structureIndex=new Map(barsWindow.map((bar,i)=>[bar.t,i+displayStart]))'),
+ 'OHLC pixel trendline must map series points by candle time');
