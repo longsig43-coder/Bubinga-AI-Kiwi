@@ -46,7 +46,7 @@ assert.ok(aiPanel.includes('b.complete===true'),'only completed 5m candles may b
 assert.ok(aiPanel.includes('higherTimeframeBars.slice(-3)'),'fast overlay signature must observe the latest completed 5m candles');
 assert.ok(bridge.includes('function bstLwBuild5mStructureSeries540('),'confirmed 5m structure projector must exist');
 assert.ok(bridge.includes("title:'5m Trend Resistance'")&&bridge.includes("title:'5m Trend Support'"));
-assert.ok(bridge.includes("title:'5m Resistance'")&&bridge.includes("title:'5m Support'"));
+assert.ok(bridge.includes("bstLwStructureLevelLabel540('5m Resistance',higherStructure.meta?.selectedHigh)")&&bridge.includes("bstLwStructureLevelLabel540('5m Support',higherStructure.meta?.selectedLow)"));
 assert.ok(bridge.includes('higherTimeframeSource:\'VERIFIED_1M_AGGREGATED_5M\''));
 const fiveMinuteStart=bridge.indexOf('function bstLwBuild5mStructureSeries540(');
 const fiveMinuteEnd=bridge.indexOf('function bstLwRasterSymbolMatches',fiveMinuteStart);
