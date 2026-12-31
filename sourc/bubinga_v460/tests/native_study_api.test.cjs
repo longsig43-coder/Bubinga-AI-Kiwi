@@ -7,6 +7,15 @@ const aiPanel = fs.readFileSync(require.resolve('../ai_panel.js'), 'utf8');
 const frameAgent = fs.readFileSync(require.resolve('../tv_frame_agent.js'), 'utf8');
 const currencySwitcher = fs.readFileSync(require.resolve('../currency_switcher.js'), 'utf8');
 
+// Current-timeframe structure is limited to the latest 50 candles.
+const currentStructureStart=bridge.indexOf('function bstLwBuildStructureSeries(bars,minBars=30){');
+const currentStructureEnd=bridge.indexOf('function bstLwBuild5mStructureSeries540(',currentStructureStart);
+assert.ok(currentStructureStart>=0&&currentStructureEnd>currentStructureStart,'current structure builder must be present');
+const currentStructureCode=bridge.slice(currentStructureStart,currentStructureEnd);
+assert.ok(currentStructureCode.includes('rows=allRows.slice(-50)'),'1m/current trend and level calculations must use at most the latest 50 candles');
+assert.ok(currentStructureCode.includes('function bstLwBuildStructureSeries(bars,minBars=30)'),'30 candles are sufficient when fewer than 50 are available');
+assert.ok(bridge.includes('bstLwBuildStructureSeries(source,17)'),'5m structure keeps its 17-candle minimum while sharing the 50-candle window');
+
 // Native chart API path.
 assert.ok(bridge.includes('chart.createStudy(name,false,false,candidate,overrides||{})'));
 assert.ok(bridge.includes('createOne(chart,nm,{length:len},ov)'));
@@ -38,8 +47,8 @@ assert.ok(bridge.includes("const expected=action==='ma'?2:action==='bb'?1:action
 assert.ok(bridge.includes(":{ma:2,bb:1};"));
 assert.ok(bridge.includes("await removeKinds(f.c,'rsi')"));
 assert.ok(bridge.includes("await removeKinds(f.c,'stoch')"));
-assert.ok(panel.includes("const VERSION = '4.11.2'"));
-assert.ok(aiPanel.includes('AI詳細 4.11.2'));
+assert.ok(panel.includes("const VERSION = '4.11.3'"));
+assert.ok(aiPanel.includes('AI詳細 4.11.3'));
 assert.ok(aiPanel.includes('function nativeFiveMinuteBars527('),'5m data must come from the selected broker feed');
 const fiveMinuteAggregationStart=aiPanel.indexOf('function nativeAggregateConfirmedFiveMinuteBars527(');
 const fiveMinuteAggregationEnd=aiPanel.indexOf('function nativeFiveMinuteBars527(',fiveMinuteAggregationStart);

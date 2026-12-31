@@ -3213,9 +3213,11 @@
     }
     return {highs,lows};
   }
-  function bstLwBuildStructureSeries(bars,minBars=24){
-    const rows=Array.isArray(bars)?bars:[],out={trendResistance:[],trendSupport:[],resistance:[],support:[],meta:{}};
-    if(rows.length<Math.max(8,Math.floor(Number(minBars)||24)))return out;
+  function bstLwBuildStructureSeries(bars,minBars=30){
+    const allRows=Array.isArray(bars)?bars:[],rows=allRows.slice(-50),out={trendResistance:[],trendSupport:[],resistance:[],support:[],meta:{}};
+    // Use the latest 50 candles; when fewer exist, 30 are enough for provisional structure.
+    const required=Math.max(8,Math.floor(Number(minBars)||30));
+    if(rows.length<required)return out;
     const {highs,lows}=bstLwBarPivots(rows),current=Number(rows.at(-1)?.c),atr=bstLwAtr540(rows);
     if(!Number.isFinite(current)||!Number.isFinite(atr)||atr<=0)return out;
     const selectLevel=(points,side)=>{
