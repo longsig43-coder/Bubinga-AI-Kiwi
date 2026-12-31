@@ -1,0 +1,56 @@
+name: Build v4.12.4 install ZIP
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - v4.12.4-review
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=( *.js )
+          test "${#files[@]}" -gt 0
+          for file in "${files[@]}"; do
+            echo "Checking $file"
+            node --check "$file"
+          done
+
+      - name: Verify release metadata and protected currency files
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e "const m=require('./manifest.json'); if(m.version!=='4.12.4') process.exit(1); console.log('manifest',m.version)"
+          git diff --exit-code origin/main...HEAD -- currency_switcher.js broker_asset_switch.js currency_picker.js currency_stealth.js
+          grep -q '方向スコア' signal_monitor_panel.js
+          grep -q '参考的中率' signal_monitor_panel.js
+          grep -q '受付終了・次回確認帯待ち' signal_monitor_panel.js
+
+      - name: Build install ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          git ls-files -z | grep -zvE '(^|/)\.github/|\.zip$' | xargs -0 zip -q -X Bubinga_AI_Kiwi_v4.12.4_install.zip
+          unzip -t Bubinga_AI_Kiwi_v4.12.4_install.zip
+
+      - name: Upload install ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bubinga_AI_Kiwi_v4.12.4_install
+          path: Bubinga_AI_Kiwi_v4.12.4_install.zip
+          if-no-files-found: error
+          retention-days: 30

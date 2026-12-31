@@ -1,0 +1,21 @@
+Bubinga AI Kiwi v4.12.4 - Validation Report
+
+Changes:
+- Clarify the per-symbol directional score label.
+- Rename historical reference win rate to reference hit rate and display resolved sample count.
+- Clarify ENTRY established vs candidate-only vs next confirmation window.
+- Fix the wording for the next confirmation window.
+
+Safety scope:
+- No changes to scoring formulas, thresholds, 17-method ensemble, MA/BB calculations, chart structure-line calculations, or currency switching files.
+- No automatic order placement.
+
+Automated checks:
+- JavaScript syntax checks for tracked root .js files.
+- Manifest version check.
+- Assert currency-switching files have no diff against main.
+- Build install ZIP as GitHub Actions artifact.
+
+Limitations:
+- These checks do not replace live Bubinga runtime verification on Pixel 7a/Kiwi Browser.
+- Historical reference hit rate is based on the system's recorded reference-price comparisons, not actual broker executions or guaranteed future performance.
