@@ -204,7 +204,8 @@ const invalidFallbackProjector=new Function('bstLwNormalizeBars','bstLwBuildStru
  rows=>({ready:rows.length>=24,barCount:rows.length,direction:'FLAT'}),
  ()=>({resistance:null,support:null})
 );
-const invalidFallback5m=invalidFallbackProjector(fallback5mBars,fallback5mBars);
+const invalidFallbackBars=Array.from({length:20},(_,i)=>({t:i*300,o:100,h:104+i*.05,l:96-i*.05,c:100}));
+const invalidFallback5m=invalidFallbackProjector(invalidFallbackBars,invalidFallbackBars);
 assert.equal(invalidFallback5m.trendResistance.length,0,'upward resistance fallback is rejected');
 assert.equal(invalidFallback5m.trendSupport.length,0,'downward support fallback is rejected');
 

@@ -1,6 +1,6 @@
 {
   "name": "bubinga-ai-kiwi",
-  "version": "4.11.5",
+  "version": "4.11.6",
   "private": true,
   "description": "Bubinga Kiwi extension timeframe core tests",
   "scripts": {
