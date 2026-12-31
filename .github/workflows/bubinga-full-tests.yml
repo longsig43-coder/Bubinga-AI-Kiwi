@@ -49,3 +49,5 @@ jobs:
           path: Bubinga_AI_Kiwi_v4.11.1.zip
           if-no-files-found: error
           retention-days: 30
+
+# Validate v4.11.1 static line rendering and isolated retest diagnostics.
