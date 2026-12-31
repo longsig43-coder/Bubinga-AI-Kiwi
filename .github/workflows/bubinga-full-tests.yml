@@ -63,3 +63,5 @@ jobs:
 # Trigger v4.11.4 validation for the unified 50-candle indicator window.
 
 # Re-run v4.11.4 regression and package workflow after the full indicator-window update.
+
+# Retry v4.11.4 with the corrected test version labels.
