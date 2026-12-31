@@ -38,8 +38,8 @@ assert.ok(bridge.includes("const expected=action==='ma'?2:action==='bb'?1:action
 assert.ok(bridge.includes(":{ma:2,bb:1};"));
 assert.ok(bridge.includes("await removeKinds(f.c,'rsi')"));
 assert.ok(bridge.includes("await removeKinds(f.c,'stoch')"));
-assert.ok(panel.includes("const VERSION = '4.10.0'"));
-assert.ok(aiPanel.includes('AI詳細 4.10.0'));
+assert.ok(panel.includes("const VERSION = '4.10.1'"));
+assert.ok(aiPanel.includes('AI詳細 4.10.1'));
 assert.ok(aiPanel.includes('function nativeFiveMinuteBars527('),'5m data must come from the selected broker feed');
 assert.ok(aiPanel.includes('getTimeframeBars?.(id,300,now)'),'5m feed request must use a 300-second interval');
 assert.ok(aiPanel.includes('b.complete===true'),'only completed 5m candles may be used');
@@ -60,6 +60,34 @@ const fiveMinuteProjector=new Function('bstLwNormalizeBars','bstLwBuildStructure
   trendSupportPair:{a:{time:900,price:90},b:{time:1800,price:92}}
  }})
 );
+const bodyFitStart=bridge.indexOf('function bstLwRasterFitBodyPrice540(');
+const bodyFitEnd=bridge.indexOf('function bstLwRasterFindBarIndex540',bodyFitStart);
+assert.ok(bodyFitStart>=0&&bodyFitEnd>bodyFitStart,'body fallback price calibration helper must exist');
+const bodyFitFn=new Function('bstLwNormalizeBars','bstLwPixelCloseFromCandle540',
+ bridge.slice(bodyFitStart,bodyFitEnd)+';return bstLwRasterFitBodyPrice540;')(
+ rows=>Array.isArray(rows)?rows:[],
+ group=>group?.bodyDir==='HIGH'?group.bodyY0:group?.bodyDir==='LOW'?group.bodyY1:NaN
+);
+const alignedBodyBars=Array.from({length:48},(_,i)=>({t:i*60,o:100+i*.12,h:100+i*.12+.25,l:100+i*.12-.25,c:100+i*.12+Math.sin(i/2)*.28}));
+const alignedBodyGroups=alignedBodyBars.map((b,i)=>{
+ const closeY=900-b.c*2.6;
+ return {bodyMode:'BODY',bodyDir:'HIGH',bodyY0:closeY,bodyY1:closeY+6,y0:closeY-2,y1:closeY+8,cx:10+i*8};
+});
+const bodyPriceFit=bodyFitFn(alignedBodyBars,alignedBodyGroups);
+assert.ok(bodyPriceFit&&bodyPriceFit.r2>.99,'visible candle body prices must calibrate onto the pixel axis');
+assert.equal(bodyPriceFit.sampleCount,48);
+assert.equal(bodyFitFn(alignedBodyBars,alignedBodyGroups.map((g,i)=>({...g,bodyY0:g.bodyY0+(i%3===0?35:-22)}))),null,
+ 'unreliable candle/body alignment must not project 5m price levels');
+const bodyRenderStart=bridge.indexOf('function bstLwRasterDrawBodyAligned540(');
+const bodyRenderEnd=bridge.indexOf('function bstLwRasterMedian540',bodyRenderStart);
+assert.ok(bodyRenderStart>=0&&bodyRenderEnd>bodyRenderStart);
+const bodyRender=bridge.slice(bodyRenderStart,bodyRenderEnd);
+assert.ok(bodyRender.includes('const higherStructure=bstLwBuild5mStructureSeries540(req?.higherTimeframeBars,sourceRows)'));
+assert.ok(bodyRender.includes('const higherStructureDraw=bodyPriceFit?bstLwDrawStructureSvg'));
+assert.ok(bodyRender.includes('higherTimeframeLines:higherStructureDraw.lines'));
+assert.ok(bridge.includes("bstLwRasterDrawBodyAligned540(req,root,best,items,interval,sourceInterval,'PRICE_TIME_ALIGNMENT_FAILED',bars)"),
+ 'pixel fallback must receive chart OHLC for verified 5m price projection');
+
 const fiveMinuteBars=Array.from({length:30},(_,i)=>({t:i*300,o:100,h:102,l:98,c:101}));
 const minuteChartBars=Array.from({length:151},(_,i)=>({t:i*60,o:100,h:102,l:98,c:101}));
 const projected5m=fiveMinuteProjector(fiveMinuteBars,minuteChartBars);
