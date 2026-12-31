@@ -47,8 +47,8 @@ assert.ok(bridge.includes("const expected=action==='ma'?2:action==='bb'?1:action
 assert.ok(bridge.includes(":{ma:2,bb:1};"));
 assert.ok(bridge.includes("await removeKinds(f.c,'rsi')"));
 assert.ok(bridge.includes("await removeKinds(f.c,'stoch')"));
-assert.ok(panel.includes("const VERSION = '4.11.3'"));
-assert.ok(aiPanel.includes('AI詳細 4.11.3'));
+assert.ok(panel.includes("const VERSION = '4.11.4'"));
+assert.ok(aiPanel.includes('AI詳細 4.11.4'));
 assert.ok(aiPanel.includes('function nativeFiveMinuteBars527('),'5m data must come from the selected broker feed');
 const fiveMinuteAggregationStart=aiPanel.indexOf('function nativeAggregateConfirmedFiveMinuteBars527(');
 const fiveMinuteAggregationEnd=aiPanel.indexOf('function nativeFiveMinuteBars527(',fiveMinuteAggregationStart);
