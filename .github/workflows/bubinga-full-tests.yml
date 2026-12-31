@@ -53,3 +53,5 @@ jobs:
 # Validate v4.11.2 static line rendering and isolated retest diagnostics.
 
 # Re-run with stable title and isolated quality metadata assertions.
+
+# Trigger v4.11.2 package validation for restored 5m structure rendering.
