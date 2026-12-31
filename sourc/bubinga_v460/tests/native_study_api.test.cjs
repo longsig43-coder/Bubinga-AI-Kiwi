@@ -45,15 +45,16 @@ const fiveMinuteAggregationStart=aiPanel.indexOf('function nativeAggregateConfir
 const fiveMinuteAggregationEnd=aiPanel.indexOf('function nativeFiveMinuteBars527(',fiveMinuteAggregationStart);
 assert.ok(fiveMinuteAggregationStart>=0&&fiveMinuteAggregationEnd>fiveMinuteAggregationStart,'verified 1m bars must have a local 5m aggregation fallback');
 const aggregate5mFn=new Function(aiPanel.slice(fiveMinuteAggregationStart,fiveMinuteAggregationEnd)+';return nativeAggregateConfirmedFiveMinuteBars527;')();
-const completeMinuteBars=Array.from({length:100},(_,i)=>({t:i*60000,o:100+i*.01,h:100+i*.01+.08,l:100+i*.01-.08,c:100+i*.01+.02}));
-const confirmedFiveMinuteBars=aggregate5mFn(completeMinuteBars,60,100*60000);
+const minuteBase=1700000100000;
+const completeMinuteBars=Array.from({length:100},(_,i)=>({t:minuteBase+i*60000,o:100+i*.01,h:100+i*.01+.08,l:100+i*.01-.08,c:100+i*.01+.02}));
+const confirmedFiveMinuteBars=aggregate5mFn(completeMinuteBars,60,minuteBase+100*60000);
 assert.equal(confirmedFiveMinuteBars.length,20,'only complete 5x1m buckets must form 5m candles');
-assert.equal(confirmedFiveMinuteBars[0].t,0);
+assert.equal(confirmedFiveMinuteBars[0].t,minuteBase);
 assert.equal(confirmedFiveMinuteBars[0].o,100);
 assert.ok(Math.abs(confirmedFiveMinuteBars[0].h-100.12)<1e-9);
 assert.equal(confirmedFiveMinuteBars[0].c,100.06);
-assert.equal(aggregate5mFn(completeMinuteBars.slice(0,4),60,5*60000).length,0,'incomplete 5m buckets must be rejected');
-assert.equal(aggregate5mFn(completeMinuteBars,300,100*60000).length,0,'fallback must never reinterpret non-1m source bars');
+assert.equal(aggregate5mFn(completeMinuteBars.slice(0,4),60,minuteBase+5*60000).length,0,'incomplete 5m buckets must be rejected');
+assert.equal(aggregate5mFn(completeMinuteBars,300,minuteBase+100*60000).length,0,'fallback must never reinterpret non-1m source bars');
 
 assert.ok(aiPanel.includes('getTimeframeBars?.(id,300,now)'),'5m feed request must use a 300-second interval');
 assert.ok(aiPanel.includes('b.complete===true'),'only completed 5m candles may be used');
