@@ -1625,27 +1625,12 @@
     return null;
   }
   function bstMenuDismiss778(){
-    try{
-      document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true,cancelable:true}));
-      window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true,cancelable:true}));
-    }catch(_){}
-    try{
-      const menu=bstMenuRoot778();
-      if(menu?.root){
-        let node=menu.root,best=menu.root,depth=0;
-        while(node&&depth++<10){
-          const r=node.getBoundingClientRect?.();
-          const label=bstMenuNorm778(node.innerText||node.textContent||'');
-          if(r&&r.width>=Math.min(180,(innerWidth||600)*.45)&&r.height>=Math.max(220,(innerHeight||800)*.2)&&
-            (/インジケーター|indicators?/i.test(label)||/スクリプト名|script name/i.test(menu.hint||'')))best=node;
-          node=node.parentElement||node.getRootNode?.().host||null;
-        }
-        best.style.setProperty('display','none','important');
-        best.style.setProperty('visibility','hidden','important');
-        best.style.setProperty('pointer-events','none','important');
-        best.setAttribute('aria-hidden','true');
-      }
-    }catch(_){}
+    // API-only chart studies never open the indicator picker. The former
+    // emergency closer walked from a search input to large ancestors and set
+    // display:none/visibility:hidden on the last matching node. On mobile this
+    // could be the chart host or the entire terminal, blanking the whole page
+    // after a currency switch. Never mutate visibility of Bubinga ancestors.
+    return {ok:true,method:'NO_MENU_DOM_MUTATION'};
   }
   function bstMenuSetSearch778(input,value){
     try{
