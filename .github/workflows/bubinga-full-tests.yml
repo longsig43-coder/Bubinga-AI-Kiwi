@@ -1,9 +1,9 @@
-# v4.10.0: add completed 5m support/resistance and trend lines on the active chart.
-# v4.10.0: preserve v4.9.2 currency-switch and chart-visibility safety fixes.
-# v4.10.0: disable unsafe legacy menu-ancestor hiding; preserve the Bubinga chart and full terminal during currency-switch refresh.
-# v4.10.0: ensure transparent currency picker mask always disposes on setup failure; suspend rather than delete native chart overlays while replacement chart mounts.
-# v4.10.0: lower visible-candle pivot thresholds and add robust resistance/support level and trendline fallbacks.
-# v4.10.0: restore visible-candle-body EMA/BB fallback when strict price-axis calibration is unavailable; remove unused ST-LR/zone overlays.
+# v4.10.1: add completed 5m support/resistance and trend lines on the active chart.
+# v4.10.1: preserve v4.9.2 currency-switch and chart-visibility safety fixes.
+# v4.10.1: disable unsafe legacy menu-ancestor hiding; preserve the Bubinga chart and full terminal during currency-switch refresh.
+# v4.10.1: ensure transparent currency picker mask always disposes on setup failure; suspend rather than delete native chart overlays while replacement chart mounts.
+# v4.10.1: lower visible-candle pivot thresholds and add robust resistance/support level and trendline fallbacks.
+# v4.10.1: restore visible-candle-body EMA/BB fallback when strict price-axis calibration is unavailable; remove unused ST-LR/zone overlays.
 
 
 
@@ -39,10 +39,10 @@ jobs:
       - name: Build Kiwi extension ZIP
         run: |
           cd sourc/bubinga_v460
-          zip -r ../../Bubinga_AI_Kiwi_v4.10.0.zip . -x "./tests/*" "./package.json" "./package-lock.json"
+          zip -r ../../Bubinga_AI_Kiwi_v4.10.1.zip . -x "./tests/*" "./package.json" "./package-lock.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: Bubinga_AI_Kiwi_v4.10.0
-          path: Bubinga_AI_Kiwi_v4.10.0.zip
+          name: Bubinga_AI_Kiwi_v4.10.1
+          path: Bubinga_AI_Kiwi_v4.10.1.zip
           if-no-files-found: error
           retention-days: 30
