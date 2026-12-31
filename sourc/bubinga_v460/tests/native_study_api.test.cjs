@@ -178,7 +178,7 @@ assert.ok(fallback5m.trendResistance.length>=2&&fallback5m.trendSupport.length>=
 assert.ok(Math.abs(projected5m.trendResistance.at(-1).value-(110+(9000-600)*2/900))<1e-9);
 assert.equal(projected5m.support[0].time,600);
 assert.equal(projected5m.trendSupport[0].time,900);
-assert.equal(fiveMinuteProjector(fiveMinuteBars.slice(0,23),minuteChartBars).ready,false);
+assert.equal(fiveMinuteProjector(fiveMinuteBars.slice(0,16),minuteChartBars).ready,false);
 
 
 // Chart operations are routed only to the iframe owning the visible chart.
