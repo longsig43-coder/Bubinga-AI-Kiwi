@@ -252,7 +252,7 @@ const bodyCloseFn=new Function(bridge.slice(bodyCloseStart,bodyCloseEnd)+'; retu
 assert.equal(bodyCloseFn({bodyMode:'BODY',bodyDir:'HIGH',bodyY0:112,bodyY1:128}),112,'bull candle close is the upper body edge');
 assert.equal(bodyCloseFn({bodyMode:'BODY',bodyDir:'LOW',bodyY0:212,bodyY1:229}),229,'bear candle close is the lower body edge');
 assert.ok(Number.isNaN(bodyCloseFn({bodyMode:'WICK',bodyDir:'HIGH',y0:10,y1:30})),'ambiguous wick groups must be rejected');
-const featureStart=bridge.indexOf('function bstLwIndicators(bars){');
+const featureStart=bridge.indexOf('function bstLwIndicators(bars,endAt=null){');
 const featureEnd=bridge.indexOf('function bstLwTime(value)',featureStart);
 assert.ok(featureStart>=0&&featureEnd>featureStart,'EMA/BB-only calculation block must exist');
 const featureBlock=bridge.slice(featureStart,featureEnd);
