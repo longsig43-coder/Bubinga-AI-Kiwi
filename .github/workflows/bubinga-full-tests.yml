@@ -65,3 +65,5 @@ jobs:
 # Re-run v4.11.4 regression and package workflow after the full indicator-window update.
 
 # Retry v4.11.4 with the corrected test version labels.
+
+# Retry after updating the 5m latest-50-candle regression expectations.
