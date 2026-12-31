@@ -1,0 +1,19 @@
+RCI + DMI video logic implementation
+
+This extension does not copy the proprietary MT4 indicator binary/source.
+It independently implements the publicly documented RCI and Directional Movement rules shown in the user-provided video.
+
+Video-compatible parameters:
+- keys_RCI: period 8, signal smoothing 5, boundary +/-80
+- Average Directional Movement Index: period 3, DI confirmation level 30
+- HIGH/BUY: RCI recovery/up-cross condition from oversold + +DI >= 30
+- LOW/SELL: RCI recovery/down-cross condition from overbought + -DI >= 30
+- Enter/evaluate the next candle after the confirmed signal candle.
+
+Reference documentation:
+https://www.fxnav.net/mt4navi/rci_indicator/
+https://www.metatrader4.com/en/trading-platform/help/analytics/tech_indicators/average_directional_movement
+https://docs.mql4.com/indicators/iadx
+
+The performance percentages shown in the video are not treated as guaranteed or imported statistics.
+The extension computes its own historical next-candle validation on Bubinga OHLC data.

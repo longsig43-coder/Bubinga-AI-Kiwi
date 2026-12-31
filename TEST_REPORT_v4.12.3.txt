@@ -1,0 +1,15 @@
+Bubinga AI Kiwi v4.12.3 - Source-level Test Report
+
+Changes:
+- Fixed misleading per-symbol status text: non-strong/non-medium directional candidates now display as '方向候補（強度条件未達）' instead of '中シグナル'.
+- Strong and medium labels remain distinct.
+- No signal scoring, thresholds, timing, MA/BB, structure-line, or currency-switch logic changed.
+
+Validation performed:
+- JavaScript syntax checks for all root .js and test .cjs files.
+- Existing deterministic OHLC regression tests.
+- Static assertions for candidate/medium/strong label consistency and release metadata.
+- SHA-256 comparison of four currency-switching files against v4.11.8 baseline.
+- ZIP integrity test.
+
+Limitations: source-level and synthetic-data tests only; no live Bubinga, Pixel 7a, or Kiwi Browser runtime verification.

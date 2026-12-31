@@ -1,0 +1,16 @@
+Bubinga AI Kiwi v4.12.2 - Source-level Test Report
+
+Passed:
+- JavaScript syntax check for all root .js files and test .cjs files.
+- Existing deterministic OHLC regression tests: 1m model output and EMA9/20 recurrence.
+- Non-1m auxiliary model restrictions.
+- Multi-symbol scan advisory-model restriction.
+- Manifest/UI/diagnostic release metadata consistency.
+- Timing-bar, explicit 00-10s device-clock signal-check window wording and non-guarantee disclaimer, exact 10-second boundary condition, candidate-strength labels, and confidence-index wording static assertions.
+- SHA-256 identity against v4.11.8 baseline for broker_asset_switch.js, currency_picker.js, currency_stealth.js, currency_switcher.js.
+
+Unchanged: trade scoring thresholds and weights, MA/BB calculations, structure-line calculations, and all currency switching modules listed above.
+
+Limitations: source-level and synthetic-data tests only. No live Bubinga chart, Pixel 7a, or Kiwi Browser runtime verification. Timing display uses the device clock and is advisory; no automatic order execution.
+
+Additional v4.12.2 assertions: device-clock window is described as a signal-check window, not broker acceptance; browser-action title matches release version.

@@ -1,0 +1,14 @@
+Flux Charts integration notice
+==============================
+This extension contains an independent JavaScript implementation inspired by the publicly documented behavior of the open-source TradingView indicators:
+- SuperTrend Logistic Regression | Flux Charts
+- Consolidation Zones Volume Delta | Flux Charts
+Author/publisher on TradingView: fluxchart / Flux Charts
+
+No Pine source code from those indicators is bundled in this extension. The implementation uses the public indicator descriptions and standard technical-analysis formulas.
+
+Adaptation notes for Bubinga:
+- SuperTrend defaults: ATR 10, factor 3.0.
+- Logistic regression uses the documented candle/trend/technical feature families, separate bull/bear models, exponential decay, L2 regularization, and minimum sample gating.
+- Bubinga candle API often does not expose volume. If usable volume is unavailable, consolidation delta uses a clearly labeled PRICE_PROXY based on bullish/bearish candle activity rather than claiming real volume delta.
+- Flux outputs are used as confluence/context for a next-candle binary signal, not as a guaranteed win probability.

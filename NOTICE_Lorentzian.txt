@@ -1,0 +1,17 @@
+Lorentzian ML integration notice
+===============================
+
+The ML confluence added in v3.3.0 is an independent JavaScript implementation
+inspired by the open-source TradingView indicator:
+
+  Machine Learning: Lorentzian Classification
+  Author: Justin Dehorty (jdehorty)
+  https://www.tradingview.com/script/WhBzgfDu-Machine-Learning-Lorentzian-Classification/
+
+The upstream indicator is published under the Mozilla Public License 2.0.
+This project does not embed or execute TradingView Pine Script. It recreates the
+publicly described concepts (Lorentzian distance, five indicator features,
+chronologically spaced neighbors, and rational-quadratic kernel trend filter)
+and adapts the training target from the upstream 4-bar horizon to the next
+candle body for Bubinga 1-minute binary analysis. A separate 4-bar vote is
+retained only as context.
