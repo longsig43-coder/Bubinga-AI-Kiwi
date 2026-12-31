@@ -38,8 +38,42 @@ assert.ok(bridge.includes("const expected=action==='ma'?2:action==='bb'?1:action
 assert.ok(bridge.includes(":{ma:2,bb:1};"));
 assert.ok(bridge.includes("await removeKinds(f.c,'rsi')"));
 assert.ok(bridge.includes("await removeKinds(f.c,'stoch')"));
-assert.ok(panel.includes("const VERSION = '4.9.2'"));
-assert.ok(aiPanel.includes('AI詳細 4.9.2'));
+assert.ok(panel.includes("const VERSION = '4.10.0'"));
+assert.ok(aiPanel.includes('AI詳細 4.10.0'));
+assert.ok(aiPanel.includes('function nativeFiveMinuteBars527('),'5m data must come from the selected broker feed');
+assert.ok(aiPanel.includes('getTimeframeBars?.(id,300,now)'),'5m feed request must use a 300-second interval');
+assert.ok(aiPanel.includes('b.complete===true'),'only completed 5m candles may be used');
+assert.ok(aiPanel.includes('higherTimeframeBars.slice(-3)'),'fast overlay signature must observe the latest completed 5m candles');
+assert.ok(bridge.includes('function bstLwBuild5mStructureSeries540('),'confirmed 5m structure projector must exist');
+assert.ok(bridge.includes("title:'5m Trend Resistance'")&&bridge.includes("title:'5m Trend Support'"));
+assert.ok(bridge.includes("title:'5m Resistance'")&&bridge.includes("title:'5m Support'"));
+assert.ok(bridge.includes('higherTimeframeSource:\'VERIFIED_1M_AGGREGATED_5M\''));
+const fiveMinuteStart=bridge.indexOf('function bstLwBuild5mStructureSeries540(');
+const fiveMinuteEnd=bridge.indexOf('function bstLwRasterSymbolMatches',fiveMinuteStart);
+assert.ok(fiveMinuteStart>=0&&fiveMinuteEnd>fiveMinuteStart,'5m structure projector must be isolated for deterministic checks');
+const fiveMinuteProjector=new Function('bstLwNormalizeBars','bstLwBuildStructureSeries',
+ bridge.slice(fiveMinuteStart,fiveMinuteEnd)+';return bstLwBuild5mStructureSeries540;')(
+ rows=>(Array.isArray(rows)?rows:[]).filter(b=>b&&Number.isFinite(b.t)).sort((a,b)=>a.t-b.t),
+ ()=>({meta:{
+  selectedHigh:{time:900,price:115},selectedLow:{time:600,price:95},
+  trendResistancePair:{a:{time:600,price:110},b:{time:1500,price:112}},
+  trendSupportPair:{a:{time:900,price:90},b:{time:1800,price:92}}
+ }})
+);
+const fiveMinuteBars=Array.from({length:30},(_,i)=>({t:i*300,o:100,h:102,l:98,c:101}));
+const minuteChartBars=Array.from({length:151},(_,i)=>({t:i*60,o:100,h:102,l:98,c:101}));
+const projected5m=fiveMinuteProjector(fiveMinuteBars,minuteChartBars);
+assert.equal(projected5m.barCount,30);
+assert.equal(projected5m.ready,true);
+assert.equal(projected5m.resistance[0].time,900);
+assert.equal(projected5m.resistance.at(-1).time,9000);
+assert.equal(projected5m.trendResistance[0].time,600);
+assert.equal(projected5m.trendResistance.at(-1).time,9000);
+assert.ok(Math.abs(projected5m.trendResistance.at(-1).value-(110+(9000-600)*2/900))<1e-9);
+assert.equal(projected5m.support[0].time,600);
+assert.equal(projected5m.trendSupport[0].time,900);
+assert.equal(fiveMinuteProjector(fiveMinuteBars.slice(0,23),minuteChartBars).ready,false);
+
 
 // Chart operations are routed only to the iframe owning the visible chart.
 assert.ok(frameAgent.includes("const cmd=String(m.cmd||''),chartOwner=hasVisibleLightweightRoot532()"));

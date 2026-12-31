@@ -100,10 +100,10 @@ root.innerHTML=`<style>
 .hudTrend{display:block;text-align:center;font-size:22px;font-weight:900;line-height:1.3;border-radius:8px;background:#27384b;color:#e3c789}
 .miniHud .hudTrend.HIGH{background:#0f5a41;color:#b9ffe2}.miniHud .hudTrend.LOW{background:#6b1f35;color:#ffd0da}
 .hudChips{display:flex;gap:4px}.hudChips span{flex:1;text-align:center;border-radius:5px;background:#1d2e43;font-size:11px}
-</style><button class="launch" id="toggle">AI詳細 4.9.2</button><section class="panel ${standalone?'standalone':''}" aria-label="ブビンガAI分析">
+</style><button class="launch" id="toggle">AI詳細 4.10.0</button><section class="panel ${standalone?'standalone':''}" aria-label="ブビンガAI分析">
 <div class="toolbar"><button id="move" class="dragbar" aria-label="パネルをドラッグで移動。矢印キーでも移動">⠿ 移動</button><button id="size" aria-label="パネルを3段階で縮小">通常</button><button id="reset" aria-label="位置と大きさを戻す">戻す</button><button id="arrange" type="button" aria-label="パネルとチャートを重ならないように整列">整列</button><button id="hud-control" aria-label="ミニHUD表示を切り替える">HUD ON</button><button id="chartOpen" type="button">チャート表示</button><button id="signalMonitorOpen" type="button">サイン監視</button><button id="returnUnified" type="button">統合画面へ戻る</button><button id="close" aria-label="パネルを閉じる">×</button></div><div class="dualSummary" aria-live="off"><span id="dualSymbol" class="label">BIN IDX・1分</span><strong id="dualSignal" class="primary WAIT">見送り</strong><span id="dualResults" class="secondary">勝率 -- ／ 連敗 --</span></div><div id="layoutHint">分析＋チャート 同時表示・どちらも移動できます</div><div class="panelbody">
 <div class="head"><div><div class="eyebrow">BUBINGA · AI RESEARCH</div><h1>ブビンガ 銘柄分析</h1></div></div>
-<p class="muted">v4.9.2 / 見やすさ改善・最新足シグナル</p>
+<p class="muted">v4.10.0 / 5分足構造線を追加・最新足シグナル</p>
 <div class="row"><select id="symbol" aria-label="銘柄"><option>BIN IDX</option><option>ASIA</option><option>LATAM</option><option>CSV / JSON</option></select><select id="horizon" aria-label="判定時間"><option value="1">1分判定</option><option value="3">3分判定</option><option value="5">5分判定</option></select></div>
 <div class="alertPrefs"><label><input id="autoFollow" type="checkbox" checked> 本体の銘柄に自動追従（分析で手動選択すると解除）</label><label><input id="alertSound" type="checkbox" checked> 通知音</label><label><input id="alertVibration" type="checkbox" checked> 振動</label><label><input id="alertBanner" type="checkbox" checked> バナー</label></div>
 
@@ -452,7 +452,7 @@ function notifyUnifiedChartStatus(data={}){
  try{
   const clean={target:String(data.target||''),channel:String(data.channel||'overlay'),status:String(data.status||'').slice(0,320),ok:data.ok===true,reason:String(data.reason||'').slice(0,120)};
   if(data.details&&typeof data.details==='object'){
-   const allowed=['api','mode','error','bars','totalBars','sourceBars','interval','sourceInterval','candlesDetected','indicatorLines','indicatorPoints','indicatorCounts','markerCount','entryCount','resultCount','requestedMarks','visibleCandidateMarks','offscreenMarkerCount','offscreenEntryCount','offscreenResultCount','matchedStart','matchedEnd','projection','roots','apiCandidates','scanned','cleared','markerMode','indicators','indicatorsEnabled','marksOk','indicatorsOk','indicatorAvailability','indicatorMinimums','nativeStudiesPresent','indicatorEngine','nativeCandleBars','candleSource','candleSeries','structureLines','structureLevels','trendLines','structureCounts','videoIndicators','videoScore','videoArrowCount','videoSeriesPoints','nativePath','priceGap','tolerance','quoteClose','sourceClose','candles','candidates','requiredForEMA9','requiredForEMA20AndBB','reason'];
+   const allowed=['api','mode','error','bars','totalBars','sourceBars','interval','sourceInterval','candlesDetected','indicatorLines','indicatorPoints','indicatorCounts','markerCount','entryCount','resultCount','requestedMarks','visibleCandidateMarks','offscreenMarkerCount','offscreenEntryCount','offscreenResultCount','matchedStart','matchedEnd','projection','roots','apiCandidates','scanned','cleared','markerMode','indicators','indicatorsEnabled','marksOk','indicatorsOk','indicatorAvailability','indicatorMinimums','nativeStudiesPresent','indicatorEngine','nativeCandleBars','candleSource','candleSeries','structureLines','structureLevels','trendLines','structureCounts','higherTimeframeBars','higherTimeframeLines','higherTimeframeLevels','higherTimeframeTrends','videoIndicators','videoScore','videoArrowCount','videoSeriesPoints','nativePath','priceGap','tolerance','quoteClose','sourceClose','candles','candidates','requiredForEMA9','requiredForEMA20AndBB','reason'];
    const details={};for(const k of allowed)if(data.details[k]!==undefined)details[k]=data.details[k];clean.details=details;
   }
   window.postMessage({__BAI_UNIFIED_BRIDGE__:'4.5.45',kind:'NATIVE_CHART_STATUS',data:clean},'*');
@@ -681,6 +681,26 @@ function nativeChartHostEvidence535(target,assetId){
  nativeChartHostEvidenceCache535.set(cacheKey,{at:Date.now(),value});
  return value;
 }
+const nativeFiveMinuteCache527=new Map();
+function nativeFiveMinuteBars527(target,assetId,now=Date.now()){
+ if(target!==$('#symbol')?.value||!assetId)return [];
+ const id=String(assetId),key=String(target)+'|'+id,cached=nativeFiveMinuteCache527.get(key);
+ if(cached&&now-cached.at<2200)return cached.bars;
+ let bars=[];
+ try{
+  const feed=globalThis.BST322_BUBINGA_FEED;
+  const result=feed?.getTimeframeBars?.(id,300,now);
+  const resultId=String(result?.assetId||'');
+  const feedSymbol=currencyName430(feed?.chartSymbol?.(result?.symbol)||result?.symbol||'');
+  if(result?.ok===true&&Number(result.intervalSeconds)===300&&resultId===id&&(!feedSymbol||feedSymbol===target)&&Array.isArray(result.bars)){
+   bars=result.bars.filter(b=>b&&b.complete===true&&[b.t,b.o,b.h,b.l,b.c].every(Number.isFinite)&&b.h>=b.l)
+    .slice(-180).map(b=>({t:b.t,o:b.o,h:b.h,l:b.l,c:b.c}));
+  }
+ }catch(_){}
+ nativeFiveMinuteCache527.set(key,{at:now,bars});
+ while(nativeFiveMinuteCache527.size>8)nativeFiveMinuteCache527.delete(nativeFiveMinuteCache527.keys().next().value);
+ return bars;
+}
 function nativeLightweightPayload527(target){
  const d=getData(),asset=keyFor(target,d.assetId),raw=target===$('#symbol').value?(d.bars||[]):(cache[asset]||[]);
  const bars=raw.filter(b=>b&&[b.t,b.o,b.h,b.l,b.c].every(Number.isFinite)&&b.h>=b.l).slice(-900).map(b=>({t:b.t,o:b.o,h:b.h,l:b.l,c:b.c,...(Number.isFinite(Number(b.v))?{v:Number(b.v)}:{})}));
@@ -692,6 +712,7 @@ function nativeLightweightPayload527(target){
  }
  const gaps=[];for(let i=1;i<bars.length;i++){const dt=(bars[i].t-bars[i-1].t)/1000;if(dt>=5&&dt<=3600)gaps.push(dt)}gaps.sort((a,b)=>a-b);
  const sourceInterval=gaps.length?gaps[Math.floor(gaps.length/2)]:60;
+ const higherTimeframeBars=nativeFiveMinuteBars527(target,d.assetId,Date.now());
  let marks=[];
  {
   const horizon=Number($('#horizon').value)||1,all=[...nativeMarks(),...nativeMonitorMarks527(target,d.assetId,horizon)],live=nativeLivePendingMark542(target,d.assetId,horizon),byKey=new Map();
@@ -717,7 +738,7 @@ function nativeLightweightPayload527(target){
  const studyState=nativeStudyResults.get(target)||{};
  const nativeStudiesPresent={ma:studyState.ma===true,bb:studyState.bb===true};
  const hideBb=false; // Keep the BB pixel/OHLC fallback enabled until TradingView BB is positively verified.
- return {target,assetId:String(d.assetId||''),horizon:Number($('#horizon').value)||1,sourceInterval,sourceBars:bars,marks,videoSeries,liveQuote:live?.bar?.c??null,indicatorsEnabled:nativeStudiesEnabled!==false,nativeStudiesPresent,hideBb,indicatorEngine:'TRADINGVIEW_NATIVE_FIRST_BUBINGA_OHLC_FLUX_STYLE',hostVerification};
+ return {target,assetId:String(d.assetId||''),horizon:Number($('#horizon').value)||1,sourceInterval,sourceBars:bars,higherTimeframeBars,marks,videoSeries,liveQuote:live?.bar?.c??null,indicatorsEnabled:nativeStudiesEnabled!==false,nativeStudiesPresent,hideBb,indicatorEngine:'TRADINGVIEW_NATIVE_FIRST_BUBINGA_OHLC_FLUX_STYLE',hostVerification};
 }
 let nativeStudiesEnabled=true,nativeStudyGeneration=0,nativeOverlaySignature545="";
 const nativeLightweightResults527=new Map();
@@ -1683,15 +1704,17 @@ if(!standalone){
     const videoScore=result.videoScore||{},videoSummary=Number.isFinite(Number(videoScore.logisticProbUp))?' / ST-LR '+Math.round(Number(videoScore.logisticProbUp))+'%・Volume Δ '+(Number(videoScore.volumeDeltaPct)>0?'+':'')+Math.round(Number(videoScore.volumeDeltaPct)||0)+'%'+(videoScore.volumeDeltaSource==='VOLUME'?' 実量':' 推定'):'';
     const videoLines=result.videoIndicators?Object.values(result.videoIndicators).filter(Boolean).length:0;
     const structureLines=Number(result.structureLines||0),structureLevels=Number(result.structureLevels||0),trendLines=Number(result.trendLines||0);
+    const htfBars=Number(result.higherTimeframeBars||0),htfLevels=Number(result.higherTimeframeLevels||0),htfTrends=Number(result.higherTimeframeTrends||0);
+    const higherText=htfBars>=24?' / 5分足：支持・抵抗 '+htfLevels+'本／トレンド '+htfTrends+'本':' / 5分足データ蓄積中 '+htfBars+'/24本';
     const structureText=structureLines>0?' / 支持・抵抗 '+structureLevels+'本・トレンド '+trendLines+'本':'';
     const candleSummary=Number(result.nativeCandleBars||0)>0?' / 本体ローソク足 '+Number(result.nativeCandleBars)+'本を照合':'';
     const detail=nativeLabel?(nativeLabel+(result.ok?' / Lightweight系列・動画参考指標 '+videoLines+'本':' / '+String(result.reason||'補助描画待ち'))+videoSummary+markerSummary):
       result.ok?(result.mode==='DOM_RASTER_OVERLAY'?'価格軸校正済みEMA9/20・BB表示'+videoSummary+markerSummary:result.mode==='VISIBLE_CANDLE_BODY_PIXEL_ALIGNED'?'ローソク足実ピクセル同期EMA9/20・BB表示'+videoSummary+markerSummary:result.mode==='PIXEL_SPACE_INDICATORS'?'表示中ローソク足ピクセルからEMA/BB表示'+videoSummary+markerSummary:'Lightweight Charts：EMA9/20・BB表示'+videoSummary+markerSummary):
       result.indicatorsOk?'EMA9/20・BB表示済み / 動画参考指標・矢印状態を確認中：'+String(result.reason||'未確認')+videoSummary+markerSummary:
       'TradingView study / Lightweight API / Bubinga OHLC fallback：'+String(result.reason||'表示待ち')+' / API候補 '+Number(result.apiCandidates||0)+' / 足 '+Number(result.bars||0);
-    if(el)el.textContent=target+'：'+detail+structureText+candleSummary;
+    if(el)el.textContent=target+'：'+detail+structureText+higherText+candleSummary;
     const lineStatus=$('#nativeLineStatus');
-    if(lineStatus&&structureLines>0)lineStatus.textContent=target+'：支持・抵抗 '+structureLevels+'本／トレンド '+trendLines+'本を表示';
+    if(lineStatus)lineStatus.textContent=target+'：1分足 支持・抵抗 '+structureLevels+'本／トレンド '+trendLines+'本、5分足 支持・抵抗 '+htfLevels+'本／トレンド '+htfTrends+'本';
     notifyUnifiedChartStatus({target,channel:'lightweight',ok:result.ok===true|| (tvMa&&tvBb),reason:result.reason||'',status:detail,details:{...result,nativeStudiesPresent:{ma:tvMa,bb:tvBb},indicatorEngine:'TRADINGVIEW_NATIVE_FIRST_BUBINGA_OHLC_FALLBACK'}});
     return;
    }if(e.data.kind==='TV_CANDLES'){
@@ -1724,7 +1747,8 @@ if(!standalone){
   const markSig=marks.slice(-12).map(m=>[m.entry,m.dir,m.kind,m.prob].join(':')).join('|');
   const videoSig=payload.videoSeries?.latest?JSON.stringify(payload.videoSeries.latest):'';
   const tailSig=payload.sourceBars.slice(-20).map(b=>[b.t,b.o,b.h,b.l,b.c,b.v??''].join(':')).join('|');
-  const sig=[target,payload.assetId,payload.horizon,payload.sourceBars.length,tailSig,markRevision,nativeStudiesEnabled,markSig,videoSig].join('~');
+  const htfTailSig=payload.higherTimeframeBars.slice(-3).map(b=>[b.t,b.o,b.h,b.l,b.c].join(':')).join('|');
+  const sig=[target,payload.assetId,payload.horizon,payload.sourceBars.length,tailSig,htfTailSig,markRevision,nativeStudiesEnabled,markSig,videoSig].join('~');
   window.postMessage({__BST31_CMD:true,cmd:'TV_CANDLES',target,marks},location.origin);
   if(force||sig!==nativeOverlaySignature545){nativeOverlaySignature545=sig;window.postMessage({__BST31_CMD:true,cmd:'LIGHTWEIGHT_OVERLAY',payload},location.origin);}
   window.postMessage({__BST31_CMD:true,cmd:'LINES',payload:nativeLines()},location.origin);
@@ -1737,8 +1761,9 @@ if(!standalone){
   try{
    const payload=nativeLightweightPayload527(target);
    const tail=payload.sourceBars.slice(-4).map(b=>[b.t,b.o,b.h,b.l,b.c].join(':')).join('|');
+   const htfTail=payload.higherTimeframeBars.slice(-3).map(b=>[b.t,b.o,b.h,b.l,b.c].join(':')).join('|');
    const marks=payload.marks.slice(-6).map(m=>[m.entry,m.end,m.dir,m.result,m.prob].join(':')).join('|');
-   const signature=[target,payload.assetId,payload.sourceInterval,payload.liveQuote,tail,marks,
+   const signature=[target,payload.assetId,payload.sourceInterval,payload.liveQuote,tail,htfTail,marks,
     JSON.stringify(payload.videoSeries?.latest||{}),payload.nativeStudiesPresent?.ma,payload.nativeStudiesPresent?.bb].join('~');
    if(!force&&signature===fastOverlaySignature527)return;
    fastOverlaySignature527=signature;

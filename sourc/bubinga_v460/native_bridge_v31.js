@@ -3099,7 +3099,7 @@
   }
   // v4.6.7: draw confirmed swing structure on the same price canvas as the candles.
   // Pixel fallback uses candle pixels directly; native Lightweight Charts uses verified OHLC.
-  function bstLwDrawStructureSvg(svg,width,height,highTrend,lowTrend,highLevel,lowLevel){
+  function bstLwDrawStructureSvg(svg,width,height,highTrend,lowTrend,highLevel,lowLevel,styles={}){
     try{
       let levels=0,trends=0;
       const line=(x1,y1,x2,y2,color,dash,weight)=>{
@@ -3126,10 +3126,10 @@
         // far into the empty future area of the chart.
         if(line(a.x,a.y,b.x,b.y,color,'8 5',2)){trends++;label(b.x,b.y,text,color);}
       };
-      drawLevel(highLevel,'#ff718b','R');
-      drawLevel(lowLevel,'#38d6a6','S');
-      drawTrend(highTrend,'#ff718b','TR');
-      drawTrend(lowTrend,'#38d6a6','TS');
+      drawLevel(highLevel,styles.resistanceColor||'#ff718b',styles.resistanceLabel||'R');
+      drawLevel(lowLevel,styles.supportColor||'#38d6a6',styles.supportLabel||'S');
+      drawTrend(highTrend,styles.trendResistanceColor||styles.resistanceColor||'#ff718b',styles.trendResistanceLabel||'TR');
+      drawTrend(lowTrend,styles.trendSupportColor||styles.supportColor||'#38d6a6',styles.trendSupportLabel||'TS');
       return {lines:levels+trends,levels,trends};
     }catch(_){return {lines:0,levels:0,trends:0};}
   }
@@ -3218,6 +3218,33 @@
     };
     buildTrend(highs,'trendResistance','high');buildTrend(lows,'trendSupport','low');
     buildLevel(chosenHigh,'resistance');buildLevel(chosenLow,'support');
+    return out;
+  }
+  // v4.10.0: project confirmed 5m structure onto the active chart's time axis.
+  // The 5m pivots are calculated from completed, broker-verified candles only.
+  function bstLwBuild5mStructureSeries540(higherBars,chartBars){
+    const source=bstLwNormalizeBars(Array.isArray(higherBars)?higherBars:[]);
+    const target=bstLwNormalizeBars(Array.isArray(chartBars)?chartBars:[]);
+    const out={trendResistance:[],trendSupport:[],resistance:[],support:[],barCount:source.length,ready:false,meta:{}};
+    if(source.length<24||target.length<2)return out;
+    const structure=bstLwBuildStructureSeries(source),meta=structure.meta||{};
+    const buildTrend=(pair)=>{
+      const a=pair?.a,b=pair?.b,t1=Number(a?.time),t2=Number(b?.time),p1=Number(a?.price),p2=Number(b?.price);
+      if(![t1,t2,p1,p2].every(Number.isFinite)||t2<=t1)return [];
+      const slope=(p2-p1)/(t2-t1);
+      return target.filter(row=>row.t>=t1).map(row=>({time:row.t,value:p1+slope*(row.t-t1)})).filter(row=>Number.isFinite(row.value));
+    };
+    const buildLevel=(pivot)=>{
+      const time=Number(pivot?.time),price=Number(pivot?.price);
+      if(!Number.isFinite(time)||!Number.isFinite(price))return [];
+      return target.filter(row=>row.t>=time).map(row=>({time:row.t,value:price}));
+    };
+    out.trendResistance=buildTrend(meta.trendResistancePair);
+    out.trendSupport=buildTrend(meta.trendSupportPair);
+    out.resistance=buildLevel(meta.selectedHigh);
+    out.support=buildLevel(meta.selectedLow);
+    out.meta=meta;
+    out.ready=out.trendResistance.length>=2||out.trendSupport.length>=2||out.resistance.length>=2||out.support.length>=2;
     return out;
   }
   function bstLwRasterSymbolMatches(root,target,hostVerification){
@@ -3562,7 +3589,7 @@
         root:{width:Math.round(rect.width),height:Math.round(rect.height)},bars:valid.length,totalBars:valid.length,
         candlesDetected:groups.length,bodyCandles:valid.length,bodyRatio:Number(ratio.toFixed(3)),
         indicatorLines,indicatorPoints,indicatorCounts:{ema9:ema9.length,ema20:ema20.length,bbUpper:upper.length,bbMid:middle.length,bbLower:lower.length},
-        structureLines:structure.lines,structureLevels:structure.levels,trendLines:structure.trends,
+        structureLines:structure.lines,structureLevels:structure.levels,trendLines:structure.trends,higherTimeframeBars:higherStructure.barCount,higherTimeframeLines:higherStructureDraw.lines,higherTimeframeLevels:higherStructureDraw.levels,higherTimeframeTrends:higherStructureDraw.trends,
         projection:{method:'VISIBLE_CANDLE_BODY_AFFINE',x:'actual-candle-center',y:'actual-candle-close-pixel',
           priceAxis:'linear-affine',priceTimeAlignmentRequired:false},reason:indicatorLines>=3?'':'VISIBLE_INDICATOR_POINTS_INSUFFICIENT',
         calibrationFallback:fitFailure||'OHLC_PRICE_FIT_UNAVAILABLE'};
@@ -3637,7 +3664,7 @@
       const bodyFit={matchedStart:fit.start,matchedEnd:fit.end,median:fit.median,mean:fit.mean,
         r2:fit.r2,directionMatch:fit.directionMatch,anchorErrorPx:fit.anchorErrorPx,fitMode};
       const rect=canvas.getBoundingClientRect();if(rect.width<80||rect.height<100)return {ok:false,reason:'CANDLE_CANVAS_RECT_INVALID'};
-      const signature=bstLwRasterSignature({...req,sourceBars:bars,marks:items},canvas,groups,rect,'OHLC:'+fit.start+':'+fit.end+':'+Number(fit.slope).toPrecision(8)+':'+Number(fit.intercept).toPrecision(8));
+      const signature=bstLwRasterSignature({...req,sourceBars:bars,marks:items,higherTimeframeBars:req?.higherTimeframeBars||[]},canvas,groups,rect,'OHLC:'+fit.start+':'+fit.end+':'+Number(fit.slope).toPrecision(8)+':'+Number(fit.intercept).toPrecision(8));
       const cached=bstLwRasterRenderCache.get(root);if(cached&&cached.signature===signature&&cached.svg?.isConnected)return {...cached.result,cached:true};
       const parent=document.body||document.documentElement;if(!parent)return {ok:false,reason:'FRAME_BODY_NOT_READY'};
       let svg=bstLwRasterSvgByRoot.get(root);if(!svg||!svg.isConnected){svg=bstLwRasterSvgEl('svg',{},parent);svg.setAttribute('data-bst488-calibrated-overlay','1');svg.__bstLwOwner540=root;bstLwRasterSvgByRoot.set(root,svg)}bstLwRasterCanvasByRoot.set(root,canvas);
@@ -3668,6 +3695,21 @@
       const highLevel=structureMeta.selectedHigh?{x:0,y:yOf(structureMeta.selectedHigh.price)}:null;
       const lowLevel=structureMeta.selectedLow?{x:0,y:yOf(structureMeta.selectedLow.price)}:null;
       const structure=bstLwDrawStructureSvg(svg,rect.width,rect.height,trendHigh,trendLow,highLevel,lowLevel);
+      const higherStructure=bstLwBuild5mStructureSeries540(req?.higherTimeframeBars,barsWindow);
+      const visibleIndex=new Map(barsWindow.map((bar,i)=>[bar.t,i+fit.start]));
+      const trendEndpoints=series=>{
+        const rows=(Array.isArray(series)?series:[]).filter(row=>visibleIndex.has(row.time));
+        if(rows.length<2)return [];
+        const a=rows[0],b=rows.at(-1);
+        return [{x:xOf(visibleIndex.get(a.time)),y:yOf(a.value)},{x:xOf(visibleIndex.get(b.time)),y:yOf(b.value)}];
+      };
+      const higherTrendHigh=trendEndpoints(higherStructure.trendResistance),higherTrendLow=trendEndpoints(higherStructure.trendSupport);
+      const higherHighLevel=higherStructure.resistance.length?{x:0,y:yOf(higherStructure.resistance.at(-1).value)}:null;
+      const higherLowLevel=higherStructure.support.length?{x:0,y:yOf(higherStructure.support.at(-1).value)}:null;
+      const higherStructureDraw=bstLwDrawStructureSvg(svg,rect.width,rect.height,higherTrendHigh,higherTrendLow,higherHighLevel,higherLowLevel,{
+        resistanceColor:'#F4AC45',supportColor:'#43B5F2',trendResistanceColor:'#F4AC45',trendSupportColor:'#43B5F2',
+        resistanceLabel:'5m R',supportLabel:'5m S',trendResistanceLabel:'5m TR',trendSupportLabel:'5m TS'
+      });
       const barIndexFor=(time,priceHint,field)=>bstLwPriceTimeIndex(bars,fit.start,fit.end,time,priceHint,field,interval);
       const addBadge=(x,y,label,color,fill)=>{if(!Number.isFinite(x)||!Number.isFinite(y)||y<-30||y>rect.height+30)return false;const g=bstLwRasterSvgEl('g',{},svg);bstLwRasterSvgEl('circle',{cx:x,cy:y,r:7.1,fill:fill||'#102235',stroke:color,'stroke-width':1.7},g);bstLwRasterSvgEl('text',{x,y:y+.35,'text-anchor':'middle','dominant-baseline':'central',fill:color,'font-size':label.length>1?7.6:10.5,'font-weight':'800','font-family':'Arial,sans-serif'},g).textContent=label;return true};
       let markerCount=0,entryCount=0,resultCount=0,offscreenEntryCount=0,offscreenResultCount=0;
@@ -3770,6 +3812,24 @@
       else{try{if(state.series[k])chart.removeSeries?.(state.series[k])}catch(_){}delete state.series[k];delete state.dataCache?.[k];structureCounts[k]=false;}
     }
     const structureLines=Object.entries(structureCounts).filter(([,ok])=>ok).length;
+    const higherStructure=bstLwBuild5mStructureSeries540(req?.higherTimeframeBars,bars),higherStyles={
+      htf5mTrendResistance:{color:'#F4AC45',lineWidth:2.5,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'5m Trend Resistance'},
+      htf5mTrendSupport:{color:'#43B5F2',lineWidth:2.5,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'5m Trend Support'},
+      htf5mResistance:{color:'#F4AC45',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'5m Resistance'},
+      htf5mSupport:{color:'#43B5F2',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'5m Support'}
+    },higherCounts={};
+    for(const [key,style] of Object.entries(higherStyles)){
+      const data=key==='htf5mTrendResistance'?higherStructure.trendResistance:key==='htf5mTrendSupport'?higherStructure.trendSupport:key==='htf5mResistance'?higherStructure.resistance:higherStructure.support;
+      const d=Array.isArray(data)?data:[];
+      if(d.length>=2)higherCounts[key]=bstLwAddOrUpdate(chart,state,key,style,d);
+      else{
+        try{if(state.series[key])chart.removeSeries?.(state.series[key])}catch(_){}
+        delete state.series[key];delete state.dataCache?.[key];higherCounts[key]=false;
+      }
+    }
+    const higherTimeframeLines=Object.values(higherCounts).filter(Boolean).length;
+    const higherTimeframeLevels=Number(higherCounts.htf5mResistance===true)+Number(higherCounts.htf5mSupport===true);
+    const higherTimeframeTrends=Number(higherCounts.htf5mTrendResistance===true)+Number(higherCounts.htf5mTrendSupport===true);
     const arrowItems=items;
     let markerSeries=state.series.markers;if(!markerSeries)markerSeries=state.series.markers=bstLwLineSeries(chart,styles.markers);
     let markers=bstLwMakeMarkers(arrowItems,bars,interval),markerCount=0,markerMode='none';
@@ -3811,7 +3871,7 @@
       const nativeFallback=bstLwRasterFallback({...req,nativeStudiesPresent:{ma:counts.ema9===true&&counts.ema20===true,bb:counts.bbUpper===true&&counts.bbMid===true&&counts.bbLower===true}},found,bars0,items,target);
       if(nativeFallback.ok)return {...nativeFallback,nativeAttempt:{ok:false,reason:'LINE_SERIES_CREATE_FAILED',indicators:counts},nativeFallback:true};
     }
-    return {ok,indicatorsOk,marksOk,mode:f.version,api:f.label,target,indicatorsEnabled,root:{width:Math.round(root.getBoundingClientRect().width),height:Math.round(root.getBoundingClientRect().height)},bars:bars.length,sourceBars:sourceBars.length,nativeCandleBars:nativeCandleBars.length,candleSource:useNativeCandles?'NATIVE_CHART_SERIES':'BUBINGA_FEED',candleSeries:nativeCandleRead?.label||'',interval,sourceInterval,indicators:counts,videoIndicators:videoCounts,structureLines,structureLevels:Number(structureCounts.resistance===true)+Number(structureCounts.support===true),trendLines:Number(structureCounts.trendResistance===true)+Number(structureCounts.trendSupport===true),structureCounts,videoScore:videoData.latest||{},markerCount,markerMode,requestedMarks:arrowItems.length,visibleCandidateMarks:markers.length,offscreenMarkerCount,reason:!indicatorsOk?'LINE_SERIES_CREATE_FAILED':!marksOk?'MARKER_API_UNAVAILABLE':''};
+    return {ok,indicatorsOk,marksOk,mode:f.version,api:f.label,target,indicatorsEnabled,root:{width:Math.round(root.getBoundingClientRect().width),height:Math.round(root.getBoundingClientRect().height)},bars:bars.length,sourceBars:sourceBars.length,nativeCandleBars:nativeCandleBars.length,candleSource:useNativeCandles?'NATIVE_CHART_SERIES':'BUBINGA_FEED',candleSeries:nativeCandleRead?.label||'',interval,sourceInterval,indicators:counts,videoIndicators:videoCounts,structureLines,structureLevels:Number(structureCounts.resistance===true)+Number(structureCounts.support===true),trendLines:Number(structureCounts.trendResistance===true)+Number(structureCounts.trendSupport===true),structureCounts,higherTimeframeBars:higherStructure.barCount,higherTimeframeLines,higherTimeframeLevels,higherTimeframeTrends,higherTimeframeSource:'VERIFIED_1M_AGGREGATED_5M',videoScore:videoData.latest||{},markerCount,markerMode,requestedMarks:arrowItems.length,visibleCandidateMarks:markers.length,offscreenMarkerCount,reason:!indicatorsOk?'LINE_SERIES_CREATE_FAILED':!marksOk?'MARKER_API_UNAVAILABLE':''};
   }
   document.addEventListener('bst31-lightweight-overlay-request',()=>{
     try{let req={};try{req=JSON.parse(document.documentElement.getAttribute('data-bst31-lightweight-overlay')||'{}')}catch(_){}
