@@ -69,3 +69,5 @@ jobs:
 # Retry after updating the 5m latest-50-candle regression expectations.
 
 # Retry v4.11.4 after updating the indicator helper assertion.
+
+# Retry v4.11.4 after aligning pixel fallback assertions.
