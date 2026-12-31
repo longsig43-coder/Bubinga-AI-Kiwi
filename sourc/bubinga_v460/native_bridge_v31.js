@@ -3183,10 +3183,16 @@
     return count?String(prefix)+' ×'+count:String(prefix);
   }
   function bstLwStructureLevelsSummary540(meta={}){
-    const pack=p=>p?{touchCount:Number(p.touchCount)||0,strength:String(p.strength||'LIGHT'),
-      distanceAtr:Number.isFinite(Number(p.distanceAtr))?Number(p.distanceAtr):null,
-      barsSinceTouch:Number.isFinite(Number(p.barsSinceTouch))?Number(p.barsSinceTouch):null}:null;
-    return {resistance:pack(meta.selectedHigh),support:pack(meta.selectedLow)};
+    try{
+      const quality=meta?.levelQuality||{};
+      const pack=(p,fallback)=>{const q=p||fallback;if(!q)return null;
+        return {touchCount:Math.max(0,Math.floor(Number(q.touchCount)||0)),
+          strength:String(q.strength||'LIGHT'),
+          distanceAtr:Number.isFinite(Number(q.distanceAtr))?Number(q.distanceAtr):null,
+          barsSinceTouch:Number.isFinite(Number(q.barsSinceTouch))?Number(q.barsSinceTouch):null};
+      };
+      return {resistance:pack(quality.resistance,meta?.selectedHigh),support:pack(quality.support,meta?.selectedLow)};
+    }catch(_){return {resistance:null,support:null};}
   }
   function bstLwBarPivots(bars,lookback=360){
     const highs=[],lows=[],rows=Array.isArray(bars)?bars:[];
@@ -3235,10 +3241,20 @@
       return ranked[0]||null;
     };
     const chosenHigh=selectLevel(highs,'high'),chosenLow=selectLevel(lows,'low');
-    out.meta.selectedHigh=bstLwStructureLevelInfo540(rows,chosenHigh,'high',atr,current);
-    out.meta.selectedLow=bstLwStructureLevelInfo540(rows,chosenLow,'low',atr,current);
-    out.meta.context=bstLwBuildTrendContext540(rows,atr);
+    // Keep pivot objects used by the price-series renderer unchanged.
+    // Quality diagnostics are optional and cannot block native line rendering.
+    out.meta.selectedHigh=chosenHigh;out.meta.selectedLow=chosenLow;
     out.meta.atr=atr;out.meta.current=current;
+    try{
+      out.meta.levelQuality={
+        resistance:bstLwStructureLevelInfo540(rows,chosenHigh,'high',atr,current),
+        support:bstLwStructureLevelInfo540(rows,chosenLow,'low',atr,current)
+      };
+      out.meta.context=bstLwBuildTrendContext540(rows,atr);
+    }catch(_){
+      out.meta.levelQuality={resistance:null,support:null};
+      out.meta.context={ready:false,barCount:rows.length,direction:'UNKNOWN'};
+    }
     const buildLevel=(p,key)=>{
       if(!p)return;
       out[key]=rows.map(q=>({time:q.t,value:p.price}));
@@ -3293,7 +3309,7 @@
     out.resistance=buildLevel(meta.selectedHigh);
     out.support=buildLevel(meta.selectedLow);
     out.meta=meta;
-    out.context=meta.context||bstLwBuildTrendContext540(source);
+    try{out.context=meta.context||bstLwBuildTrendContext540(source)}catch(_){out.context={ready:false,barCount:source.length,direction:'UNKNOWN'};}
     out.levels=bstLwStructureLevelsSummary540(meta);
     out.ready=out.trendResistance.length>=2||out.trendSupport.length>=2||out.resistance.length>=2||out.support.length>=2;
     return out;
@@ -3672,8 +3688,7 @@
         highs.length?highs.map(p=>({x:p.x,y:p.y})):[],
         lows.length?lows.map(p=>({x:p.x,y:p.y})):[],
         nearestHigh?{x:0,y:nearestHigh.y}:null,nearestLow?{x:0,y:nearestLow.y}:null,{
-          resistanceLabel:bstLwStructureLevelLabel540('R',currentMeta.selectedHigh),
-          supportLabel:bstLwStructureLevelLabel540('S',currentMeta.selectedLow)
+          resistanceLabel:'R',supportLabel:'S'
         });
       // Keep the visible-candle fallback self-contained. v4.10.0 referenced
       // higherStructure/higherStructureDraw in its result without defining them,
@@ -3705,7 +3720,7 @@
       const higherStructureDraw=bodyPriceFit?bstLwDrawStructureSvg(svg,rect.width,rect.height,higherTrendHigh,higherTrendLow,
         Number.isFinite(higherHighY)?{x:0,y:higherHighY}:null,Number.isFinite(higherLowY)?{x:0,y:higherLowY}:null,{
           resistanceColor:'#F4AC45',supportColor:'#43B5F2',trendResistanceColor:'#F4AC45',trendSupportColor:'#43B5F2',
-          resistanceLabel:bstLwStructureLevelLabel540('5m R',higherStructure.meta?.selectedHigh),supportLabel:bstLwStructureLevelLabel540('5m S',higherStructure.meta?.selectedLow),trendResistanceLabel:'5m TR',trendSupportLabel:'5m TS'
+          resistanceLabel:'5m R',supportLabel:'5m S',trendResistanceLabel:'5m TR',trendSupportLabel:'5m TS'
         }):{lines:0,levels:0,trends:0};
       const result={ok:indicatorLines>=3,indicatorsOk:indicatorLines>=3,marksOk:items.length===0,
         mode:'VISIBLE_CANDLE_BODY_PIXEL_ALIGNED',api:'visible-candle-body-pixels',target:String(req?.target||''),
@@ -3821,8 +3836,7 @@
       const highLevel=structureMeta.selectedHigh?{x:0,y:yOf(structureMeta.selectedHigh.price)}:null;
       const lowLevel=structureMeta.selectedLow?{x:0,y:yOf(structureMeta.selectedLow.price)}:null;
       const structure=bstLwDrawStructureSvg(svg,rect.width,rect.height,trendHigh,trendLow,highLevel,lowLevel,{
-        resistanceLabel:bstLwStructureLevelLabel540('R',structureMeta.selectedHigh),
-        supportLabel:bstLwStructureLevelLabel540('S',structureMeta.selectedLow)
+        resistanceLabel:'R',supportLabel:'S'
       });
       const higherStructure=bstLwBuild5mStructureSeries540(req?.higherTimeframeBars,barsWindow);
       const visibleIndex=new Map(barsWindow.map((bar,i)=>[bar.t,i+fit.start]));
@@ -3837,7 +3851,7 @@
       const higherLowLevel=higherStructure.support.length?{x:0,y:yOf(higherStructure.support.at(-1).value)}:null;
       const higherStructureDraw=bstLwDrawStructureSvg(svg,rect.width,rect.height,higherTrendHigh,higherTrendLow,higherHighLevel,higherLowLevel,{
         resistanceColor:'#F4AC45',supportColor:'#43B5F2',trendResistanceColor:'#F4AC45',trendSupportColor:'#43B5F2',
-        resistanceLabel:bstLwStructureLevelLabel540('5m R',higherStructure.meta?.selectedHigh),supportLabel:bstLwStructureLevelLabel540('5m S',higherStructure.meta?.selectedLow),trendResistanceLabel:'5m TR',trendSupportLabel:'5m TS'
+        resistanceLabel:'5m R',supportLabel:'5m S',trendResistanceLabel:'5m TR',trendSupportLabel:'5m TS'
       });
       const barIndexFor=(time,priceHint,field)=>bstLwPriceTimeIndex(bars,fit.start,fit.end,time,priceHint,field,interval);
       const addBadge=(x,y,label,color,fill)=>{if(!Number.isFinite(x)||!Number.isFinite(y)||y<-30||y>rect.height+30)return false;const g=bstLwRasterSvgEl('g',{},svg);bstLwRasterSvgEl('circle',{cx:x,cy:y,r:7.1,fill:fill||'#102235',stroke:color,'stroke-width':1.7},g);bstLwRasterSvgEl('text',{x,y:y+.35,'text-anchor':'middle','dominant-baseline':'central',fill:color,'font-size':label.length>1?7.6:10.5,'font-weight':'800','font-family':'Arial,sans-serif'},g).textContent=label;return true};
@@ -3936,8 +3950,8 @@
     const structureData=bstLwBuildStructureSeries(bars),structureMeta=structureData.meta||{},structureStyles={
       trendResistance:{color:'#FF718B',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'Trend Resistance'},
       trendSupport:{color:'#38D6A6',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'Trend Support'},
-      resistance:{color:'#E58A9D',lineWidth:1.5,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:bstLwStructureLevelLabel540('Resistance',structureMeta.selectedHigh)},
-      support:{color:'#3FC59B',lineWidth:1.5,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:bstLwStructureLevelLabel540('Support',structureMeta.selectedLow)}
+      resistance:{color:'#E58A9D',lineWidth:1.5,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'Resistance'},
+      support:{color:'#3FC59B',lineWidth:1.5,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'Support'}
     },structureCounts={};
     for(const k of Object.keys(structureStyles)){
       const d=structureData[k]||[];
@@ -3948,8 +3962,8 @@
     const higherStructure=bstLwBuild5mStructureSeries540(req?.higherTimeframeBars,bars),higherStyles={
       htf5mTrendResistance:{color:'#F4AC45',lineWidth:2.5,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'5m Trend Resistance'},
       htf5mTrendSupport:{color:'#43B5F2',lineWidth:2.5,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'5m Trend Support'},
-      htf5mResistance:{color:'#F4AC45',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:bstLwStructureLevelLabel540('5m Resistance',higherStructure.meta?.selectedHigh)},
-      htf5mSupport:{color:'#43B5F2',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:bstLwStructureLevelLabel540('5m Support',higherStructure.meta?.selectedLow)}
+      htf5mResistance:{color:'#F4AC45',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'5m Resistance'},
+      htf5mSupport:{color:'#43B5F2',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'5m Support'}
     },higherCounts={};
     for(const [key,style] of Object.entries(higherStyles)){
       const data=key==='htf5mTrendResistance'?higherStructure.trendResistance:key==='htf5mTrendSupport'?higherStructure.trendSupport:key==='htf5mResistance'?higherStructure.resistance:higherStructure.support;

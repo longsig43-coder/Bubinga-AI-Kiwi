@@ -1,12 +1,12 @@
-# v4.11.0: add current/5m EMA trend context and pivot retest strength labels.
+# v4.11.1: isolate retest/trend diagnostics from native line-series data; restore static series titles.
 # Package validation is required before distributing the phone install ZIP.
-# Re-run after the updated v4.11.0 regression assertions.
+# Re-run after the updated v4.11.1 regression assertions.
 # Re-run after isolated helper dependency was injected into the 5m test.
-# v4.11.0: preserve v4.10.1 mobile overlay recovery and all currency-switch safeguards.
-# v4.11.0: disable unsafe legacy menu-ancestor hiding; preserve the Bubinga chart and full terminal during currency-switch refresh.
-# v4.11.0: ensure transparent currency picker mask always disposes on setup failure; suspend rather than delete native chart overlays while replacement chart mounts.
-# v4.11.0: expose clustered touch counts and 5m direction alignment without changing signal eligibility.
-# v4.11.0: add non-blocking market context diagnostics while preserving calibrated/mobile overlay paths.
+# v4.11.1: restore stable chart line names and keep all currency-switch safeguards.
+# v4.11.1: disable unsafe legacy menu-ancestor hiding; preserve the Bubinga chart and full terminal during currency-switch refresh.
+# v4.11.1: ensure transparent currency picker mask always disposes on setup failure; suspend rather than delete native chart overlays while replacement chart mounts.
+# v4.11.1: guard optional context calculations so errors cannot prevent line rendering.
+# v4.11.1: keep 1m/5m line series compatible with the v4.10.1 renderer.
 
 
 
@@ -42,10 +42,10 @@ jobs:
       - name: Build Kiwi extension ZIP
         run: |
           cd sourc/bubinga_v460
-          zip -r ../../Bubinga_AI_Kiwi_v4.11.0.zip . -x "./tests/*" "./package.json" "./package-lock.json"
+          zip -r ../../Bubinga_AI_Kiwi_v4.11.1.zip . -x "./tests/*" "./package.json" "./package-lock.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: Bubinga_AI_Kiwi_v4.11.0
-          path: Bubinga_AI_Kiwi_v4.11.0.zip
+          name: Bubinga_AI_Kiwi_v4.11.1
+          path: Bubinga_AI_Kiwi_v4.11.1.zip
           if-no-files-found: error
           retention-days: 30
