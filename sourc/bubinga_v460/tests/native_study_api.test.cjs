@@ -51,14 +51,16 @@ assert.ok(bridge.includes('higherTimeframeSource:\'VERIFIED_1M_AGGREGATED_5M\'')
 const fiveMinuteStart=bridge.indexOf('function bstLwBuild5mStructureSeries540(');
 const fiveMinuteEnd=bridge.indexOf('function bstLwRasterSymbolMatches',fiveMinuteStart);
 assert.ok(fiveMinuteStart>=0&&fiveMinuteEnd>fiveMinuteStart,'5m structure projector must be isolated for deterministic checks');
-const fiveMinuteProjector=new Function('bstLwNormalizeBars','bstLwBuildStructureSeries',
+const fiveMinuteProjector=new Function('bstLwNormalizeBars','bstLwBuildStructureSeries','bstLwBuildTrendContext540','bstLwStructureLevelsSummary540',
  bridge.slice(fiveMinuteStart,fiveMinuteEnd)+';return bstLwBuild5mStructureSeries540;')(
  rows=>(Array.isArray(rows)?rows:[]).filter(b=>b&&Number.isFinite(b.t)).sort((a,b)=>a.t-b.t),
  ()=>({meta:{
   selectedHigh:{time:900,price:115},selectedLow:{time:600,price:95},
   trendResistancePair:{a:{time:600,price:110},b:{time:1500,price:112}},
   trendSupportPair:{a:{time:900,price:90},b:{time:1800,price:92}}
- }})
+ }}),
+ rows=>({ready:Array.isArray(rows)&&rows.length>=24,direction:'FLAT',barCount:rows?.length||0}),
+ meta=>({resistance:meta.selectedHigh?{touchCount:0}:null,support:meta.selectedLow?{touchCount:0}:null})
 );
 const trendContextStart=bridge.indexOf('function bstLwBuildTrendContext540(');
 const trendContextEnd=bridge.indexOf('function bstLwStructureLevelLabel540',trendContextStart);
