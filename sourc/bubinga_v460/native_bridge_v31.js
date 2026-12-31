@@ -3333,72 +3333,85 @@
     const pivots=bstLwBarPivots(source),current=Number(source.at(-1)?.c),atr=bstLwAtr540(source);
     const fallbackLevel=side=>{
       const points=(side==='high'?pivots.highs:pivots.lows).filter(p=>Number.isFinite(Number(p?.price)));
-      const eligible=points.filter(p=>side==='high'?Number(p.price)>current:Number(p.price)<current);
-      const pool=(eligible.length?eligible:points).slice().sort((a,b)=>Math.abs(Number(a.price)-current)-Math.abs(Number(b.price)-current));
-      if(pool.length)return pool[0];
-      let index=0;
-      for(let i=1;i<source.length;i++){
-        const better=side==='high'?source[i].h>source[index].h:source[i].l<source[index].l;
-        if(better)index=i;
-      }
-      const row=source[index];
-      return row?{index,time:row.t,price:side==='high'?row.h:row.l,prominence:0}:null;
+      const softGap=Math.max(atr*.62,Math.abs(current)*.000035),maxGap=Math.max(atr*12,Math.abs(current)*.012);
+      return points.filter(p=>{const d=side==='high'?Number(p.price)-current:current-Number(p.price);return d>=softGap&&d<=maxGap;})
+        .sort((a,b)=>Math.abs(Number(a.price)-current)-Math.abs(Number(b.price)-current))[0]||null;
     };
     const fallbackPair=(points,side)=>{
+      const tolerance=Math.max(atr*.22,Math.abs(current)*.000015),slopeTolerance=atr*.015;
+      const check=(a,b)=>{
+        const span=Number(b?.index)-Number(a?.index);
+        if(!Number.isFinite(span)||span<Math.max(4,Math.floor(source.length*.06))||Number(b?.time)<=Number(a?.time))return null;
+        const slope=(Number(b.price)-Number(a.price))/span,projected=Number(b.price)+slope*(source.length-1-Number(b.index));
+        if(!Number.isFinite(projected)||(side==='high'&&(slope>slopeTolerance||projected<current-tolerance))||
+          (side==='low'&&(slope< -slopeTolerance||projected>current+tolerance)))return null;
+        let violations=0,touches=0,maxBreak=0;
+        for(let k=Number(a.index);k<source.length;k++){
+          const line=Number(a.price)+slope*(k-Number(a.index)),edge=Number(side==='high'?source[k]?.h:source[k]?.l);
+          if(!Number.isFinite(edge))continue;
+          const breach=side==='high'?edge-line:line-edge;
+          if(breach>tolerance){violations++;maxBreak=Math.max(maxBreak,breach);}else if(Math.abs(edge-line)<=tolerance*1.5)touches++;
+        }
+        if(violations>Math.max(1,Math.floor((source.length-Number(a.index))*.06)))return null;
+        const prominence=(Number(a.prominence||0)+Number(b.prominence||0))/Math.max(atr,1e-12);
+        const recency=Number(b.index)/Math.max(1,source.length),drift=Math.abs(projected-Number(b.price))/Math.max(atr,1e-12);
+        return {a,b,score:prominence+Math.min(2,span/Math.max(1,source.length))*.8+recency*.35+
+          Math.min(6,touches)*.22-drift*.35-violations*.8-maxBreak/Math.max(atr,1e-12)*.12};
+      };
       const pool=(Array.isArray(points)?points:[]).slice(-14).filter(p=>
         Number.isFinite(Number(p?.index))&&Number.isFinite(Number(p?.time))&&Number.isFinite(Number(p?.price)));
       let best=null;
-      const minSpan=Math.max(4,Math.floor(source.length*.06));
-      for(let i=0;i<pool.length-1;i++)for(let j=i+1;j<pool.length;j++){
-        const a=pool[i],b=pool[j],span=Number(b.index)-Number(a.index),dt=Number(b.time)-Number(a.time);
-        if(span<minSpan||dt<=0)continue;
-        const slope=(Number(b.price)-Number(a.price))/dt;
-        const projected=Number(b.price)+slope*(Number(source.at(-1).t)-Number(b.time));
-        const drift=Math.abs(projected-Number(b.price))/Math.max(atr,1e-12);
-        if(!Number.isFinite(projected)||drift>8)continue;
-        const score=(Number(a.prominence||0)+Number(b.prominence||0))/Math.max(atr,1e-12)+Math.log1p(span)*.28-drift*.2;
-        if(!best||score>best.score)best={a,b,score};
-      }
+      for(let i=0;i<pool.length-1;i++)for(let j=i+1;j<pool.length;j++){const q=check(pool[i],pool[j]);if(q&&(!best||q.score>best.score))best=q;}
       if(best)return {a:best.a,b:best.b};
-      // If strict swing detection found fewer than two pivots, use separated
-      // real 5m extremes as a conservative line rather than returning no line.
       const split=Math.max(1,Math.floor(source.length/2));
       const extreme=(from,to)=>{
-        let index=from;
-        for(let i=from+1;i<to;i++){
-          const better=side==='high'?source[i].h>source[index].h:source[i].l<source[index].l;
-          if(better)index=i;
-        }
-        const row=source[index];
-        return row?{index,time:row.t,price:side==='high'?row.h:row.l,prominence:0}:null;
+        let index=from;for(let i=from+1;i<to;i++)if(side==='high'?source[i].h>source[index].h:source[i].l<source[index].l)index=i;
+        const row=source[index];return row?{index,time:row.t,price:side==='high'?row.h:row.l,prominence:0}:null;
       };
-      const a=extreme(0,split),b=extreme(split,source.length);
-      return a&&b&&b.time>a.time?{a,b}:null;
+      const a=extreme(0,split),b=extreme(split,source.length),safe=a&&b?check(a,b):null;
+      return safe?{a:safe.a,b:safe.b}:null;
     };
     if(!meta.selectedHigh)meta.selectedHigh=fallbackLevel('high');
     if(!meta.selectedLow)meta.selectedLow=fallbackLevel('low');
     if(!meta.trendResistancePair)meta.trendResistancePair=fallbackPair(pivots.highs,'high');
     if(!meta.trendSupportPair)meta.trendSupportPair=fallbackPair(pivots.lows,'low');
-    const buildTrend=pair=>{
+    const buildTrend=(pair,side)=>{
       const a=pair?.a,b=pair?.b,t1=Number(a?.time),t2=Number(b?.time),p1=Number(a?.price),p2=Number(b?.price);
-      if(![t1,t2,p1,p2].every(Number.isFinite)||t2<=t1)return [];
-      const slope=(p2-p1)/(t2-t1);
-      return target.filter(row=>row.t>=t1).map(row=>({time:row.t,value:p1+slope*(row.t-t1)})).filter(row=>Number.isFinite(row.value));
+      const span=Number(b?.index)-Number(a?.index),tolerance=Math.max(atr*.22,Math.abs(current)*.000015);
+      if(![t1,t2,p1,p2,span].every(Number.isFinite)||t2<=t1||span<=0)return [];
+      const slope=(p2-p1)/span,projected=p2+slope*(source.length-1-Number(b.index));
+      if(!Number.isFinite(projected)||(side==='high'&&(slope>atr*.015||projected<current-tolerance))||
+        (side==='low'&&(slope< -atr*.015||projected>current+tolerance)))return [];
+      let violations=0;
+      for(let k=Number(a.index);k<source.length;k++){
+        const line=p1+slope*(k-Number(a.index)),edge=Number(side==='high'?source[k]?.h:source[k]?.l);
+        if(Number.isFinite(edge)&&(side==='high'?edge-line:line-edge)>tolerance)violations++;
+      }
+      if(violations>Math.max(1,Math.floor((source.length-Number(a.index))*.06)))return [];
+      return target.filter(row=>row.t>=t1).map(row=>({time:row.t,value:p1+(p2-p1)/(t2-t1)*(row.t-t1)})).filter(row=>Number.isFinite(row.value));
     };
-    const buildLevel=pivot=>{
+    const buildLevel=(pivot,side)=>{
       const time=Number(pivot?.time),price=Number(pivot?.price);
       if(!Number.isFinite(time)||!Number.isFinite(price))return [];
+      if(side==='high'&&price<=current)return [];
+      if(side==='low'&&price>=current)return [];
       return target.filter(row=>row.t>=time).map(row=>({time:row.t,value:price}));
     };
-    out.trendResistance=buildTrend(meta.trendResistancePair);
-    out.trendSupport=buildTrend(meta.trendSupportPair);
-    out.resistance=buildLevel(meta.selectedHigh);
-    out.support=buildLevel(meta.selectedLow);
+    out.trendResistance=buildTrend(meta.trendResistancePair,'high');
+    out.trendSupport=buildTrend(meta.trendSupportPair,'low');
+    out.resistance=buildLevel(meta.selectedHigh,'high');
+    out.support=buildLevel(meta.selectedLow,'low');
     out.meta=meta;
     try{out.context=meta.context||bstLwBuildTrendContext540(source)}catch(_){out.context={ready:false,barCount:source.length,direction:'UNKNOWN'};}
     out.levels=bstLwStructureLevelsSummary540(meta);
     out.ready=out.trendResistance.length>=2||out.trendSupport.length>=2||out.resistance.length>=2||out.support.length>=2;
     return out;
+  }
+  function bstLwResolveHigher5mStructure540(higherBars,chartBars,chartInterval){
+    const source=bstLwNormalizeBars(Array.isArray(higherBars)?higherBars:[]).slice(-50);
+    if(Math.abs(Number(chartInterval)-300)<1)return {trendResistance:[],trendSupport:[],resistance:[],support:[],
+      barCount:source.length,ready:false,meta:{},levels:{resistance:null,support:null},suppressed:'ACTIVE_CHART_ALREADY_5M'};
+    return bstLwBuild5mStructureSeries540(source,chartBars);
   }
   function bstLwRasterSymbolMatches(root,target,hostVerification){
     try{const a=bst31Norm(target);if(!a)return false;
@@ -3816,7 +3829,7 @@
       const calibrationRows=useFiveMinuteCalibration?higherRows:sourceRows;
       const structureTargetRows=useFiveMinuteCalibration?higherRows:sourceRows;
       const currentStructure=bstLwBuildStructureSeries(sourceRows),currentMeta=currentStructure.meta||{};
-      const higherStructure=bstLwBuild5mStructureSeries540(higherRows.length?higherRows:req?.higherTimeframeBars,structureTargetRows);
+      const higherStructure=bstLwResolveHigher5mStructure540(higherRows.length?higherRows:req?.higherTimeframeBars,structureTargetRows,interval);
       const bodyPriceFit=bstLwRasterFitBodyPrice540(calibrationRows,groups);
       const mapHigherSeries=series=>{
         if(!bodyPriceFit||!Array.isArray(series))return [];
@@ -3968,7 +3981,7 @@
       const structure=bstLwDrawStructureSvg(svg,rect.width,rect.height,trendHigh,trendLow,highLevel,lowLevel,{
         resistanceLabel:'R',supportLabel:'S'
       });
-      const higherStructure=bstLwBuild5mStructureSeries540(req?.higherTimeframeBars,barsWindow);
+      const higherStructure=bstLwResolveHigher5mStructure540(req?.higherTimeframeBars,barsWindow,interval);
       const visibleIndex=new Map(barsWindow.map((bar,i)=>[bar.t,i+fit.start]));
       const trendEndpoints=series=>{
         const rows=(Array.isArray(series)?series:[]).filter(row=>visibleIndex.has(row.time));
@@ -4089,7 +4102,7 @@
       else{try{if(state.series[k])chart.removeSeries?.(state.series[k])}catch(_){}delete state.series[k];delete state.dataCache?.[k];structureCounts[k]=false;}
     }
     const structureLines=Object.entries(structureCounts).filter(([,ok])=>ok).length;
-    const higherStructure=bstLwBuild5mStructureSeries540(req?.higherTimeframeBars,bars),higherStyles={
+    const higherStructure=bstLwResolveHigher5mStructure540(req?.higherTimeframeBars,bars,interval),higherStyles={
       htf5mTrendResistance:{color:'#F4AC45',lineWidth:2.5,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'5m Trend Resistance'},
       htf5mTrendSupport:{color:'#43B5F2',lineWidth:2.5,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'5m Trend Support'},
       htf5mResistance:{color:'#F4AC45',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'5m Resistance'},

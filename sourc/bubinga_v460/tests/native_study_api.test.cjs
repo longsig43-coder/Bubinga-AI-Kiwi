@@ -5,6 +5,10 @@ const bridge = fs.readFileSync(require.resolve('../native_bridge_v31.js'), 'utf8
 const panel = fs.readFileSync(require.resolve('../signal_monitor_panel.js'), 'utf8');
 const aiPanel = fs.readFileSync(require.resolve('../ai_panel.js'), 'utf8');
 const frameAgent = fs.readFileSync(require.resolve('../tv_frame_agent.js'), 'utf8');
+const legacyLinesStart=aiPanel.indexOf('function nativeLines(){');
+const legacyLinesEnd=aiPanel.indexOf('// Send the currently qualified live signal',legacyLinesStart);
+assert.ok(legacyLinesStart>=0&&legacyLinesEnd>legacyLinesStart);
+assert.ok(aiPanel.slice(legacyLinesStart,legacyLinesEnd).includes('lines:[]'),'legacy native line route is cleared');
 const currencySwitcher = fs.readFileSync(require.resolve('../currency_switcher.js'), 'utf8');
 
 // Current-timeframe structure is limited to the latest 50 candles.
@@ -47,8 +51,8 @@ assert.ok(bridge.includes("const expected=action==='ma'?2:action==='bb'?1:action
 assert.ok(bridge.includes(":{ma:2,bb:1};"));
 assert.ok(bridge.includes("await removeKinds(f.c,'rsi')"));
 assert.ok(bridge.includes("await removeKinds(f.c,'stoch')"));
-assert.ok(panel.includes("const VERSION = '4.11.5'"));
-assert.ok(aiPanel.includes('AI詳細 4.11.5'));
+assert.ok(panel.includes("const VERSION = '4.11.6'"));
+assert.ok(aiPanel.includes('AI詳細 4.11.6'));
 assert.ok(aiPanel.includes('function nativeFiveMinuteBars527('),'5m data must come from the selected broker feed');
 const fiveMinuteAggregationStart=aiPanel.indexOf('function nativeAggregateConfirmedFiveMinuteBars527(');
 const fiveMinuteAggregationEnd=aiPanel.indexOf('function nativeFiveMinuteBars527(',fiveMinuteAggregationStart);
@@ -69,6 +73,7 @@ assert.ok(aiPanel.includes('getTimeframeBars?.(id,300,now)'),'5m feed request mu
 assert.ok(aiPanel.includes('b.complete===true'),'only completed 5m candles may be used');
 assert.ok(aiPanel.includes('higherTimeframeBars.slice(-3)'),'fast overlay signature must observe the latest completed 5m candles');
 assert.ok(bridge.includes('function bstLwBuild5mStructureSeries540('),'confirmed 5m structure projector must exist');
+assert.ok(bridge.includes('function bstLwResolveHigher5mStructure540('),'5m renderer suppresses same-timeframe duplicate layer');
 assert.ok(bridge.includes("title:'5m Trend Resistance'")&&bridge.includes("title:'5m Trend Support'"));
 assert.ok(bridge.includes("title:'5m Resistance'")&&bridge.includes("title:'5m Support'"));
 assert.ok(bridge.includes('out.meta.selectedHigh=chosenHigh;out.meta.selectedLow=chosenLow;'),'line pivots remain in their original shape');
@@ -76,6 +81,8 @@ assert.ok(bridge.includes('out.meta.levelQuality='),'retest diagnostics are sepa
 assert.ok(bridge.includes('catch(_){return {resistance:null,support:null};}'),'diagnostic errors cannot block structure rendering');
 assert.ok(bridge.includes('higherTimeframeSource:\'VERIFIED_1M_AGGREGATED_5M\''));
 const fiveMinuteStart=bridge.indexOf('function bstLwBuild5mStructureSeries540(');
+assert.ok(bridge.includes('bstLwResolveHigher5mStructure540(req?.higherTimeframeBars,bars,interval)'));
+assert.ok(bridge.includes('bstLwResolveHigher5mStructure540(req?.higherTimeframeBars,barsWindow,interval)'));
 const fiveMinuteEnd=bridge.indexOf('function bstLwRasterSymbolMatches',fiveMinuteStart);
 assert.ok(fiveMinuteStart>=0&&fiveMinuteEnd>fiveMinuteStart,'5m structure projector must be isolated for deterministic checks');
 const fiveMinuteProjector=new Function('bstLwNormalizeBars','bstLwBuildStructureSeries','bstLwBarPivots','bstLwAtr540','bstLwBuildTrendContext540','bstLwStructureLevelsSummary540',
@@ -83,8 +90,8 @@ const fiveMinuteProjector=new Function('bstLwNormalizeBars','bstLwBuildStructure
  rows=>(Array.isArray(rows)?rows:[]).filter(b=>b&&Number.isFinite(b.t)).sort((a,b)=>a.t-b.t),
  ()=>({meta:{
   selectedHigh:{time:900,price:115},selectedLow:{time:600,price:95},
-  trendResistancePair:{a:{time:600,price:110},b:{time:1500,price:112}},
-  trendSupportPair:{a:{time:900,price:90},b:{time:1800,price:92}}
+  trendResistancePair:{a:{index:2,time:600,price:115},b:{index:5,time:1500,price:114.8}},
+  trendSupportPair:{a:{index:3,time:900,price:90},b:{index:6,time:1800,price:91}}
  }}),
  ()=>({highs:[],lows:[]}),
  ()=>1,
@@ -148,6 +155,7 @@ assert.ok(bodyRender.includes('const higherRows=bstLwNormalizeBars(req?.higherTi
 assert.ok(bodyRender.includes('const useFiveMinuteCalibration=Math.abs(Number(interval)-300)<1&&higherRows.length>=17'));
 assert.ok(bodyRender.includes('const bodyPriceFit=bstLwRasterFitBodyPrice540(calibrationRows,groups)'));
 assert.ok(bodyRender.includes('const mappedRows=bodyPriceFit.rows||calibrationRows'));
+assert.ok(bodyRender.includes('const higherStructure=bstLwResolveHigher5mStructure540('));
 assert.ok(bodyRender.includes('const higherStructureDraw=bodyPriceFit?bstLwDrawStructureSvg'));
 assert.ok(bodyRender.includes('higherTimeframeLines:higherStructureDraw.lines'));
 assert.ok(bridge.includes("bstLwRasterDrawBodyAligned540(req,root,best,items,interval,sourceInterval,'PRICE_TIME_ALIGNMENT_FAILED',bars)"),
@@ -167,24 +175,54 @@ const fiveMinuteFallbackProjector=new Function('bstLwNormalizeBars','bstLwBuildS
  rows=>(Array.isArray(rows)?rows:[]).filter(b=>b&&Number.isFinite(b.t)).sort((a,b)=>a.t-b.t),
  ()=>({meta:{}}),
  ()=>({highs:[
-  {index:2,time:600,price:105,prominence:2},
-  {index:13,time:3900,price:106,prominence:3}
+  {index:2,time:600,price:104.9,prominence:2},
+  {index:13,time:3900,price:104.35,prominence:3}
  ],lows:[
-  {index:4,time:1200,price:95,prominence:2},
-  {index:15,time:4500,price:94,prominence:3}
+  {index:4,time:1200,price:95.2,prominence:2},
+  {index:15,time:4500,price:95.75,prominence:3}
  ]}),
  ()=>1,
  rows=>({ready:rows.length>=24,barCount:rows.length,direction:'FLAT'}),
  ()=>({resistance:null,support:null})
 );
-const fallback5mBars=Array.from({length:20},(_,i)=>({t:i*300,o:100,h:104+(i%7===0?2:0),l:96-(i%6===0?2:0),c:100}));
+const fallback5mBars=Array.from({length:20},(_,i)=>({t:i*300,o:100,h:105-i*.05,l:95+i*.05,c:100}));
 const fallback5m=fiveMinuteFallbackProjector(fallback5mBars,fallback5mBars);
 assert.equal(fallback5m.barCount,20);
 assert.ok(fallback5m.ready,'5m structure should render from 17 completed candles');
 assert.ok(fallback5m.resistance.length>=2&&fallback5m.support.length>=2,'missing selected levels must fall back to real 5m swing extremes');
-assert.ok(fallback5m.trendResistance.length>=2&&fallback5m.trendSupport.length>=2,'missing trend pairs must fall back to separated 5m pivots');
+assert.ok(fallback5m.trendResistance.length>=2&&fallback5m.trendSupport.length>=2,'valid fallback 5m pivots remain visible');
+assert.ok(fallback5m.meta.trendResistancePair.b.price<=fallback5m.meta.trendResistancePair.a.price,'5m resistance must not slope upward');
+assert.ok(fallback5m.meta.trendSupportPair.b.price>=fallback5m.meta.trendSupportPair.a.price,'5m support must not slope downward');
 
-assert.ok(Math.abs(projected5m.trendResistance.at(-1).value-(110+(9000-600)*2/900))<1e-9);
+const invalidFallbackProjector=new Function('bstLwNormalizeBars','bstLwBuildStructureSeries','bstLwBarPivots','bstLwAtr540','bstLwBuildTrendContext540','bstLwStructureLevelsSummary540',
+ bridge.slice(fiveMinuteStart,fiveMinuteEnd)+';return bstLwBuild5mStructureSeries540;')(
+ rows=>(Array.isArray(rows)?rows:[]).filter(b=>b&&Number.isFinite(b.t)).sort((a,b)=>a.t-b.t),
+ ()=>({meta:{}}),
+ ()=>({highs:[{index:2,time:600,price:104,prominence:2},{index:13,time:3900,price:105,prominence:3}],
+      lows:[{index:4,time:1200,price:96,prominence:2},{index:15,time:4500,price:95,prominence:3}]}),
+ ()=>1,
+ rows=>({ready:rows.length>=24,barCount:rows.length,direction:'FLAT'}),
+ ()=>({resistance:null,support:null})
+);
+const invalidFallback5m=invalidFallbackProjector(fallback5mBars,fallback5mBars);
+assert.equal(invalidFallback5m.trendResistance.length,0,'upward resistance fallback is rejected');
+assert.equal(invalidFallback5m.trendSupport.length,0,'downward support fallback is rejected');
+
+const resolverStart=bridge.indexOf('function bstLwResolveHigher5mStructure540(');
+const resolverEnd=bridge.indexOf('function bstLwRasterSymbolMatches',resolverStart);
+assert.ok(resolverStart>=0&&resolverEnd>resolverStart);
+const higherResolver=new Function('bstLwNormalizeBars','bstLwBuild5mStructureSeries540',
+ bridge.slice(resolverStart,resolverEnd)+';return bstLwResolveHigher5mStructure540;')(
+ rows=>(Array.isArray(rows)?rows:[]).slice(-50),
+ (higher,chart)=>({trendResistance:[{time:1,value:10},{time:2,value:9}],trendSupport:[],resistance:[],support:[],barCount:higher.length,ready:true})
+);
+const sameFiveMinute=higherResolver(fiveMinuteBars,fiveMinuteBars,300);
+assert.equal(sameFiveMinute.suppressed,'ACTIVE_CHART_ALREADY_5M');
+assert.equal(sameFiveMinute.trendResistance.length,0,'5m chart has no duplicate 5m layer');
+const oneMinuteWithFiveMinute=higherResolver(fiveMinuteBars,minuteChartBars,60);
+assert.equal(oneMinuteWithFiveMinute.trendResistance.length,2,'1m chart retains separate 5m layer');
+
+assert.ok(Math.abs(projected5m.trendResistance.at(-1).value-(114.8+(9000-1500)*(-.2)/900))<1e-9);
 assert.equal(projected5m.support[0].time,minuteChartBars.at(-50).t);
 assert.equal(projected5m.trendSupport[0].time,minuteChartBars.at(-50).t);
 assert.equal(fiveMinuteProjector(fiveMinuteBars.slice(0,16),minuteChartBars).ready,false);

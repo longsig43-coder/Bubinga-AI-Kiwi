@@ -100,7 +100,7 @@ root.innerHTML=`<style>
 .hudTrend{display:block;text-align:center;font-size:22px;font-weight:900;line-height:1.3;border-radius:8px;background:#27384b;color:#e3c789}
 .miniHud .hudTrend.HIGH{background:#0f5a41;color:#b9ffe2}.miniHud .hudTrend.LOW{background:#6b1f35;color:#ffd0da}
 .hudChips{display:flex;gap:4px}.hudChips span{flex:1;text-align:center;border-radius:5px;background:#1d2e43;font-size:11px}
-</style><button class="launch" id="toggle">AI詳細 4.11.5</button><section class="panel ${standalone?'standalone':''}" aria-label="ブビンガAI分析">
+</style><button class="launch" id="toggle">AI詳細 4.11.6</button><section class="panel ${standalone?'standalone':''}" aria-label="ブビンガAI分析">
 <div class="toolbar"><button id="move" class="dragbar" aria-label="パネルをドラッグで移動。矢印キーでも移動">⠿ 移動</button><button id="size" aria-label="パネルを3段階で縮小">通常</button><button id="reset" aria-label="位置と大きさを戻す">戻す</button><button id="arrange" type="button" aria-label="パネルとチャートを重ならないように整列">整列</button><button id="hud-control" aria-label="ミニHUD表示を切り替える">HUD ON</button><button id="chartOpen" type="button">チャート表示</button><button id="signalMonitorOpen" type="button">サイン監視</button><button id="returnUnified" type="button">統合画面へ戻る</button><button id="close" aria-label="パネルを閉じる">×</button></div><div class="dualSummary" aria-live="off"><span id="dualSymbol" class="label">BIN IDX・1分</span><strong id="dualSignal" class="primary WAIT">見送り</strong><span id="dualResults" class="secondary">勝率 -- ／ 連敗 --</span></div><div id="layoutHint">分析＋チャート 同時表示・どちらも移動できます</div><div class="panelbody">
 <div class="head"><div><div class="eyebrow">BUBINGA · AI RESEARCH</div><h1>ブビンガ 銘柄分析</h1></div></div>
 <p class="muted">v4.11.5 / 5分足構造線を追加・最新足シグナル</p>
@@ -497,51 +497,10 @@ function nativeMarks(){
 // chart times only after a strict OHLC sequence match in native_bridge_v31.js.
 function nativeLines(){
  const name=$('#symbol').value,d=getData();
- const empty={target:name,bars:[],lines:[],assetId:String(d.assetId||'')};
- if(!d.assetId||d.offline)return empty;
- const r=lastResult&&analysisSymbol===name&&lastResult.count&&Array.isArray(lastResult.bars)&&Array.isArray(lastResult.series)?lastResult:null;
- if(!r)return empty;
- const sourceBars=[],start=Math.max(0,r.bars.length-180);
- for(let i=start;i<r.bars.length;i++){
-  const b=r.bars[i];
-  if(!b||![b.t,b.o,b.h,b.l,b.c].every(Number.isFinite)||b.h<b.l)continue;
-  sourceBars.push({t:b.t,o:b.o,h:b.h,l:b.l,c:b.c});
- }
- if(sourceBars.length<30)return {...empty,bars:sourceBars};
- const highs=[],lows=[];
- for(let i=3;i<sourceBars.length-3;i++){
-  const p=sourceBars[i],win=sourceBars.slice(i-3,i+4);
-  if(p.h===Math.max(...win.map(x=>x.h))&&win.filter(x=>x.h===p.h).length===1)highs.push({index:i,price:p.h});
-  if(p.l===Math.min(...win.map(x=>x.l))&&win.filter(x=>x.l===p.l).length===1)lows.push({index:i,price:p.l});
- }
- const separatedPair=arr=>{
-  for(let j=arr.length-1;j>=1;j--){
-   for(let i=j-1;i>=0;i--)if(arr[j].index-arr[i].index>=14)return [arr[i],arr[j]];
-  }
-  return [];
- };
- const lines=[];
- const addTrend=(arr,key,label,color)=>{
-  const pair=separatedPair(arr);if(pair.length!==2)return;
-  const [a,b]=pair,midIndex=Math.floor((a.index+b.index)/2);
-  const midPrice=a.price+(b.price-a.price)*(midIndex-a.index)/(b.index-a.index);
-  lines.push({key,label,color,width:2,dashed:true,shape:'polyline',showLabel:true,
-   points:[{index:a.index,price:a.price},{index:midIndex,price:midPrice},{index:b.index,price:b.price}]});
- };
- addTrend(highs,'bai-trend-resistance','Trend resistance','#ff718b');
- addTrend(lows,'bai-trend-support','Trend support','#38d6a6');
- const latest=sourceBars.length-1;
- const nearestLevel=(arr,side)=>{
-  const candidates=arr.filter(p=>side==='resistance'?p.price>sourceBars[latest].c:p.price<sourceBars[latest].c);
-  if(!candidates.length)return null;
-  return candidates.reduce((best,p)=>!best||Math.abs(p.price-sourceBars[latest].c)<Math.abs(best.price-sourceBars[latest].c)?p:best,null);
- };
- const resistance=nearestLevel(highs,'resistance'),support=nearestLevel(lows,'support');
- if(resistance)lines.push({key:'bai-resistance-main',label:'Resistance',color:'#ff718b',width:1.7,shape:'horizontal_line',extendLeft:true,extendRight:true,showLabel:true,points:[{index:resistance.index,price:resistance.price}]});
- if(support)lines.push({key:'bai-support-main',label:'Support',color:'#38d6a6',width:1.7,shape:'horizontal_line',extendLeft:true,extendRight:true,showLabel:true,points:[{index:support.index,price:support.price}]});
- return {target:name,assetId:String(d.assetId),bars:sourceBars,lines};
+ // v4.11.6: calibrated Lightweight/SVG rendering owns all structure lines.
+ // Empty legacy requests clear extension-owned native shapes only.
+ return {target:name,assetId:String(d.assetId||''),bars:[],lines:[]};
 }
-
 // Send the currently qualified live signal through the native TradingView
 // shape API. The old release only sent the historical journal (TV_CANDLES)
 // and line series; it never sent the dedicated SIGNAL command, so the live
