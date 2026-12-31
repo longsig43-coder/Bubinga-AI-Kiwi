@@ -38,8 +38,8 @@ assert.ok(bridge.includes("const expected=action==='ma'?2:action==='bb'?1:action
 assert.ok(bridge.includes(":{ma:2,bb:1};"));
 assert.ok(bridge.includes("await removeKinds(f.c,'rsi')"));
 assert.ok(bridge.includes("await removeKinds(f.c,'stoch')"));
-assert.ok(panel.includes("const VERSION = '4.10.1'"));
-assert.ok(aiPanel.includes('AI詳細 4.10.1'));
+assert.ok(panel.includes("const VERSION = '4.11.0'"));
+assert.ok(aiPanel.includes('AI詳細 4.11.0'));
 assert.ok(aiPanel.includes('function nativeFiveMinuteBars527('),'5m data must come from the selected broker feed');
 assert.ok(aiPanel.includes('getTimeframeBars?.(id,300,now)'),'5m feed request must use a 300-second interval');
 assert.ok(aiPanel.includes('b.complete===true'),'only completed 5m candles may be used');
@@ -60,6 +60,35 @@ const fiveMinuteProjector=new Function('bstLwNormalizeBars','bstLwBuildStructure
   trendSupportPair:{a:{time:900,price:90},b:{time:1800,price:92}}
  }})
 );
+const trendContextStart=bridge.indexOf('function bstLwBuildTrendContext540(');
+const trendContextEnd=bridge.indexOf('function bstLwStructureLevelLabel540',trendContextStart);
+assert.ok(trendContextStart>=0&&trendContextEnd>trendContextStart,'5m/current timeframe trend context helper must exist');
+const trendContextFn=new Function('bstLwAtr540',
+ bridge.slice(trendContextStart,trendContextEnd)+';return bstLwBuildTrendContext540;')(
+ rows=>Math.max(.1,rows.at(-1).c*.002)
+);
+const risingBars=Array.from({length:60},(_,i)=>({t:i*60,c:100+i*.25}));
+const fallingBars=Array.from({length:60},(_,i)=>({t:i*60,c:115-i*.25}));
+const flatBars=Array.from({length:60},(_,i)=>({t:i*60,c:100+Math.sin(i/3)*.012}));
+assert.equal(trendContextFn(risingBars).direction,'UP','rising EMA9/20 spread must be classified as UP');
+assert.equal(trendContextFn(fallingBars).direction,'DOWN','falling EMA9/20 spread must be classified as DOWN');
+assert.equal(trendContextFn(flatBars).direction,'FLAT','near-zero EMA9/20 spread must be classified as FLAT');
+assert.equal(trendContextFn(risingBars.slice(0,23)).ready,false,'trend context waits for at least 24 bars');
+const levelInfoStart=bridge.indexOf('function bstLwStructureLevelInfo540(');
+const levelInfoEnd=bridge.indexOf('function bstLwBuildTrendContext540',levelInfoStart);
+assert.ok(levelInfoStart>=0&&levelInfoEnd>levelInfoStart,'retest strength helper must exist');
+const levelInfoFn=new Function(bridge.slice(levelInfoStart,levelInfoEnd)+';return bstLwStructureLevelInfo540;')();
+const retestBars=Array.from({length:24},(_,i)=>({h:i===3||i===8||i===14||i===20?110:105,l:95,c:100}));
+const levelInfo=levelInfoFn(retestBars,{price:110,index:3},'high',2,100);
+assert.equal(levelInfo.touchCount,4,'separated visits to the same resistance count as four retests');
+assert.equal(levelInfo.strength,'MEDIUM','four retests must be labelled medium strength');
+assert.equal(levelInfo.barsSinceTouch,3,'latest retest age must be reported');
+assert.ok(bridge.includes("higherTimeframeContext:higherStructure.context||null"));
+assert.ok(bridge.includes("structureContext:structureMeta.context||null"));
+assert.ok(bridge.includes("bstLwStructureLevelLabel540('5m Resistance',higherStructure.meta?.selectedHigh)"));
+assert.ok(aiPanel.includes('higherTimeframeContext')&&aiPanel.includes('方向比較中'));
+assert.ok(aiPanel.includes('節目接触：現在足 R '),'line panel must report clustered retests and relative strength');
+
 const bodyFitStart=bridge.indexOf('function bstLwRasterFitBodyPrice540(');
 const bodyFitEnd=bridge.indexOf('function bstLwRasterFindBarIndex540',bodyFitStart);
 assert.ok(bodyFitStart>=0&&bodyFitEnd>bodyFitStart,'body fallback price calibration helper must exist');

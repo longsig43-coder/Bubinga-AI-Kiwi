@@ -3142,6 +3142,52 @@
     }
     values.sort((a,b)=>a-b);return values.length?values[Math.floor(values.length/2)]:Math.max(1e-9,Math.abs(rows.at(-1)?.c||1)*.0001);
   }
+  // v4.11.0: expose market structure quality without changing any line data.
+  // Touches are clustered so consecutive candles at one level count as one visit.
+  function bstLwStructureLevelInfo540(rows,pivot,side,atr,current){
+    if(!pivot||!Number.isFinite(Number(pivot.price)))return null;
+    const price=Number(pivot.price),tolerance=Math.max(Number(atr)*.24,Math.abs(price)*.000015);
+    let touchCount=0,lastTouchIndex=-1,lastCluster=-99;
+    for(let i=0;i<rows.length;i++){
+      const value=side==='high'?Number(rows[i]?.h):Number(rows[i]?.l);
+      if(!Number.isFinite(value)||Math.abs(value-price)>tolerance||i-lastCluster<3)continue;
+      touchCount++;lastTouchIndex=i;lastCluster=i;
+    }
+    const distanceAtr=Number.isFinite(Number(current))&&Number(atr)>0
+      ?Math.abs(price-Number(current))/Number(atr):null;
+    const strength=touchCount>=5?'STRONG':touchCount>=3?'MEDIUM':'LIGHT';
+    return {...pivot,touchCount,lastTouchIndex,barsSinceTouch:lastTouchIndex>=0?rows.length-1-lastTouchIndex:null,
+      distanceAtr:Number.isFinite(distanceAtr)?distanceAtr:null,strength};
+  }
+  function bstLwBuildTrendContext540(bars,atrOverride=null){
+    const rows=Array.isArray(bars)?bars:[];
+    if(rows.length<24)return {ready:false,barCount:rows.length,direction:'UNKNOWN'};
+    const closes=rows.map(b=>Number(b?.c));
+    if(closes.some(v=>!Number.isFinite(v)))return {ready:false,barCount:rows.length,direction:'UNKNOWN'};
+    const ema=period=>{
+      const k=2/(period+1),out=[];let value=closes[0];
+      for(let i=0;i<closes.length;i++){value=i?value+(closes[i]-value)*k:closes[i];out.push(value);}
+      return out;
+    };
+    const fast=ema(9),slow=ema(20),atr=Number(atrOverride)||bstLwAtr540(rows);
+    if(!Number.isFinite(atr)||atr<=0)return {ready:false,barCount:rows.length,direction:'UNKNOWN'};
+    const spreadAtr=(fast.at(-1)-slow.at(-1))/atr,lookback=Math.min(3,fast.length-1);
+    const slopeFastAtr=(fast.at(-1)-fast.at(-1-lookback))/atr;
+    const direction=spreadAtr>.08&&slopeFastAtr>.015?'UP':
+      spreadAtr<-.08&&slopeFastAtr<-.015?'DOWN':'FLAT';
+    return {ready:true,barCount:rows.length,direction,ema9:fast.at(-1),ema20:slow.at(-1),
+      spreadAtr,slopeFastAtr,atr,close:closes.at(-1)};
+  }
+  function bstLwStructureLevelLabel540(prefix,level){
+    const count=Math.max(0,Math.floor(Number(level?.touchCount)||0));
+    return count?String(prefix)+' ×'+count:String(prefix);
+  }
+  function bstLwStructureLevelsSummary540(meta={}){
+    const pack=p=>p?{touchCount:Number(p.touchCount)||0,strength:String(p.strength||'LIGHT'),
+      distanceAtr:Number.isFinite(Number(p.distanceAtr))?Number(p.distanceAtr):null,
+      barsSinceTouch:Number.isFinite(Number(p.barsSinceTouch))?Number(p.barsSinceTouch):null}:null;
+    return {resistance:pack(meta.selectedHigh),support:pack(meta.selectedLow)};
+  }
   function bstLwBarPivots(bars,lookback=360){
     const highs=[],lows=[],rows=Array.isArray(bars)?bars:[];
     const start=Math.max(3,rows.length-Math.min(lookback,900));
@@ -3189,7 +3235,10 @@
       return ranked[0]||null;
     };
     const chosenHigh=selectLevel(highs,'high'),chosenLow=selectLevel(lows,'low');
-    out.meta.selectedHigh=chosenHigh;out.meta.selectedLow=chosenLow;
+    out.meta.selectedHigh=bstLwStructureLevelInfo540(rows,chosenHigh,'high',atr,current);
+    out.meta.selectedLow=bstLwStructureLevelInfo540(rows,chosenLow,'low',atr,current);
+    out.meta.context=bstLwBuildTrendContext540(rows,atr);
+    out.meta.atr=atr;out.meta.current=current;
     const buildLevel=(p,key)=>{
       if(!p)return;
       out[key]=rows.map(q=>({time:q.t,value:p.price}));
@@ -3244,6 +3293,8 @@
     out.resistance=buildLevel(meta.selectedHigh);
     out.support=buildLevel(meta.selectedLow);
     out.meta=meta;
+    out.context=meta.context||bstLwBuildTrendContext540(source);
+    out.levels=bstLwStructureLevelsSummary540(meta);
     out.ready=out.trendResistance.length>=2||out.trendSupport.length>=2||out.resistance.length>=2||out.support.length>=2;
     return out;
   }
@@ -3620,11 +3671,15 @@
       const structure=bstLwDrawStructureSvg(svg,rect.width,rect.height,
         highs.length?highs.map(p=>({x:p.x,y:p.y})):[],
         lows.length?lows.map(p=>({x:p.x,y:p.y})):[],
-        nearestHigh?{x:0,y:nearestHigh.y}:null,nearestLow?{x:0,y:nearestLow.y}:null);
+        nearestHigh?{x:0,y:nearestHigh.y}:null,nearestLow?{x:0,y:nearestLow.y}:null,{
+          resistanceLabel:bstLwStructureLevelLabel540('R',currentMeta.selectedHigh),
+          supportLabel:bstLwStructureLevelLabel540('S',currentMeta.selectedLow)
+        });
       // Keep the visible-candle fallback self-contained. v4.10.0 referenced
       // higherStructure/higherStructureDraw in its result without defining them,
       // so an uncalibrated mobile chart threw and discarded every SVG line.
       const sourceRows=bstLwNormalizeBars(sourceBars);
+      const currentStructure=bstLwBuildStructureSeries(sourceRows),currentMeta=currentStructure.meta||{};
       const higherStructure=bstLwBuild5mStructureSeries540(req?.higherTimeframeBars,sourceRows);
       const bodyPriceFit=bstLwRasterFitBodyPrice540(sourceRows,groups);
       const mapHigherSeries=series=>{
@@ -3650,14 +3705,17 @@
       const higherStructureDraw=bodyPriceFit?bstLwDrawStructureSvg(svg,rect.width,rect.height,higherTrendHigh,higherTrendLow,
         Number.isFinite(higherHighY)?{x:0,y:higherHighY}:null,Number.isFinite(higherLowY)?{x:0,y:higherLowY}:null,{
           resistanceColor:'#F4AC45',supportColor:'#43B5F2',trendResistanceColor:'#F4AC45',trendSupportColor:'#43B5F2',
-          resistanceLabel:'5m R',supportLabel:'5m S',trendResistanceLabel:'5m TR',trendSupportLabel:'5m TS'
+          resistanceLabel:bstLwStructureLevelLabel540('5m R',higherStructure.meta?.selectedHigh),supportLabel:bstLwStructureLevelLabel540('5m S',higherStructure.meta?.selectedLow),trendResistanceLabel:'5m TR',trendSupportLabel:'5m TS'
         }):{lines:0,levels:0,trends:0};
       const result={ok:indicatorLines>=3,indicatorsOk:indicatorLines>=3,marksOk:items.length===0,
         mode:'VISIBLE_CANDLE_BODY_PIXEL_ALIGNED',api:'visible-candle-body-pixels',target:String(req?.target||''),
         root:{width:Math.round(rect.width),height:Math.round(rect.height)},bars:valid.length,totalBars:valid.length,
         candlesDetected:groups.length,bodyCandles:valid.length,bodyRatio:Number(ratio.toFixed(3)),
         indicatorLines,indicatorPoints,indicatorCounts:{ema9:ema9.length,ema20:ema20.length,bbUpper:upper.length,bbMid:middle.length,bbLower:lower.length},
-        structureLines:structure.lines,structureLevels:structure.levels,trendLines:structure.trends,higherTimeframeBars:higherStructure.barCount,higherTimeframeLines:higherStructureDraw.lines,higherTimeframeLevels:higherStructureDraw.levels,higherTimeframeTrends:higherStructureDraw.trends,
+        structureLines:structure.lines,structureLevels:structure.levels,trendLines:structure.trends,
+        structureContext:currentMeta.context||null,structureLevelsDetail:bstLwStructureLevelsSummary540(currentMeta),
+        higherTimeframeBars:higherStructure.barCount,higherTimeframeLines:higherStructureDraw.lines,higherTimeframeLevels:higherStructureDraw.levels,higherTimeframeTrends:higherStructureDraw.trends,
+        higherTimeframeContext:higherStructure.context||null,higherTimeframeLevelsDetail:higherStructure.levels||bstLwStructureLevelsSummary540(higherStructure.meta||{}),
         projection:{method:'VISIBLE_CANDLE_BODY_AFFINE',x:'actual-candle-center',y:'actual-candle-close-pixel',
           priceAxis:'linear-affine',priceTimeAlignmentRequired:false},reason:indicatorLines>=3?'':'VISIBLE_INDICATOR_POINTS_INSUFFICIENT',
         calibrationFallback:fitFailure||'OHLC_PRICE_FIT_UNAVAILABLE'};
@@ -3762,7 +3820,10 @@
       const trendLow=structureMeta.trendSupportPair?[structureMeta.trendSupportPair.a,structureMeta.trendSupportPair.b].map(p=>({x:xOf(p.index+fit.start),y:yOf(p.price)})):[];
       const highLevel=structureMeta.selectedHigh?{x:0,y:yOf(structureMeta.selectedHigh.price)}:null;
       const lowLevel=structureMeta.selectedLow?{x:0,y:yOf(structureMeta.selectedLow.price)}:null;
-      const structure=bstLwDrawStructureSvg(svg,rect.width,rect.height,trendHigh,trendLow,highLevel,lowLevel);
+      const structure=bstLwDrawStructureSvg(svg,rect.width,rect.height,trendHigh,trendLow,highLevel,lowLevel,{
+        resistanceLabel:bstLwStructureLevelLabel540('R',structureMeta.selectedHigh),
+        supportLabel:bstLwStructureLevelLabel540('S',structureMeta.selectedLow)
+      });
       const higherStructure=bstLwBuild5mStructureSeries540(req?.higherTimeframeBars,barsWindow);
       const visibleIndex=new Map(barsWindow.map((bar,i)=>[bar.t,i+fit.start]));
       const trendEndpoints=series=>{
@@ -3776,7 +3837,7 @@
       const higherLowLevel=higherStructure.support.length?{x:0,y:yOf(higherStructure.support.at(-1).value)}:null;
       const higherStructureDraw=bstLwDrawStructureSvg(svg,rect.width,rect.height,higherTrendHigh,higherTrendLow,higherHighLevel,higherLowLevel,{
         resistanceColor:'#F4AC45',supportColor:'#43B5F2',trendResistanceColor:'#F4AC45',trendSupportColor:'#43B5F2',
-        resistanceLabel:'5m R',supportLabel:'5m S',trendResistanceLabel:'5m TR',trendSupportLabel:'5m TS'
+        resistanceLabel:bstLwStructureLevelLabel540('5m R',higherStructure.meta?.selectedHigh),supportLabel:bstLwStructureLevelLabel540('5m S',higherStructure.meta?.selectedLow),trendResistanceLabel:'5m TR',trendSupportLabel:'5m TS'
       });
       const barIndexFor=(time,priceHint,field)=>bstLwPriceTimeIndex(bars,fit.start,fit.end,time,priceHint,field,interval);
       const addBadge=(x,y,label,color,fill)=>{if(!Number.isFinite(x)||!Number.isFinite(y)||y<-30||y>rect.height+30)return false;const g=bstLwRasterSvgEl('g',{},svg);bstLwRasterSvgEl('circle',{cx:x,cy:y,r:7.1,fill:fill||'#102235',stroke:color,'stroke-width':1.7},g);bstLwRasterSvgEl('text',{x,y:y+.35,'text-anchor':'middle','dominant-baseline':'central',fill:color,'font-size':label.length>1?7.6:10.5,'font-weight':'800','font-family':'Arial,sans-serif'},g).textContent=label;return true};
@@ -3794,7 +3855,11 @@
       const offscreenMarkerCount=offscreenEntryCount+offscreenResultCount;
       const indicatorsOk=req?.indicatorsEnabled===false||indicatorLines>=1,marksOk=items.length===0||markerCount>0;
       const mode=req?.indicatorsEnabled===false?'RASTER_MARKERS_ONLY':'DOM_RASTER_OVERLAY';
-      const result={ok:indicatorsOk,indicatorsOk,marksOk,mode,api:'canvas-pixel-calibrated-svg',target:String(req?.target||''),root:{width:Math.round(rect.width),height:Math.round(rect.height)},bars:barsWindow.length,totalBars:bars.length,interval,sourceInterval,candlesDetected:groups.length,matchedStart:fit.start,matchedEnd:fit.end,projection:{method:fit.source||'OHLC_PIXEL_REGRESSION',medianErrorPx:Number(fit.median.toFixed(2)),meanErrorPx:Number(fit.mean.toFixed(2)),r2:Number(fit.r2.toFixed(4)),directionMatch:Number(fit.directionMatch.toFixed(4))},indicatorLines,indicatorPoints,indicatorCounts:{ema9:featureMaps.ema9.size,ema20:featureMaps.ema20.size,bbUpper:featureMaps.bbUpper.size,bbMid:featureMaps.bbMid.size,bbLower:featureMaps.bbLower.size},markerCount,entryCount,resultCount,structureLines:structure.lines,structureLevels:structure.levels,trendLines:structure.trends,requestedMarks:items.length,offscreenMarkerCount,offscreenEntryCount,offscreenResultCount,reason:!indicatorsOk?'EMA9_LINE_NOT_RENDERED':!marksOk?'NO_VISIBLE_MARKERS_IN_VIEW':'',indicatorAvailability:{ema9:featureMaps.ema9.size>=1,ema20:featureMaps.ema20.size>=1,bb:featureMaps.bbUpper.size>=1&&featureMaps.bbMid.size>=1&&featureMaps.bbLower.size>=1},indicatorMinimums:{ema9:9,ema20:20,bb:20}};
+      const result={ok:indicatorsOk,indicatorsOk,marksOk,mode,api:'canvas-pixel-calibrated-svg',target:String(req?.target||''),root:{width:Math.round(rect.width),height:Math.round(rect.height)},bars:barsWindow.length,totalBars:bars.length,interval,sourceInterval,candlesDetected:groups.length,matchedStart:fit.start,matchedEnd:fit.end,projection:{method:fit.source||'OHLC_PIXEL_REGRESSION',medianErrorPx:Number(fit.median.toFixed(2)),meanErrorPx:Number(fit.mean.toFixed(2)),r2:Number(fit.r2.toFixed(4)),directionMatch:Number(fit.directionMatch.toFixed(4))},indicatorLines,indicatorPoints,indicatorCounts:{ema9:featureMaps.ema9.size,ema20:featureMaps.ema20.size,bbUpper:featureMaps.bbUpper.size,bbMid:featureMaps.bbMid.size,bbLower:featureMaps.bbLower.size},markerCount,entryCount,resultCount,structureLines:structure.lines,structureLevels:structure.levels,trendLines:structure.trends,
+        structureContext:structureMeta.context||null,structureLevelsDetail:bstLwStructureLevelsSummary540(structureMeta),
+        higherTimeframeBars:higherStructure.barCount,higherTimeframeLines:higherStructureDraw.lines,higherTimeframeLevels:higherStructureDraw.levels,higherTimeframeTrends:higherStructureDraw.trends,
+        higherTimeframeContext:higherStructure.context||null,higherTimeframeLevelsDetail:higherStructure.levels||bstLwStructureLevelsSummary540(higherStructure.meta||{}),
+        requestedMarks:items.length,offscreenMarkerCount,offscreenEntryCount,offscreenResultCount,reason:!indicatorsOk?'EMA9_LINE_NOT_RENDERED':!marksOk?'NO_VISIBLE_MARKERS_IN_VIEW':'',indicatorAvailability:{ema9:featureMaps.ema9.size>=1,ema20:featureMaps.ema20.size>=1,bb:featureMaps.bbUpper.size>=1&&featureMaps.bbMid.size>=1&&featureMaps.bbLower.size>=1},indicatorMinimums:{ema9:9,ema20:20,bb:20}};
       bstLwRasterRenderCache.set(root,{signature,svg,result});return result;
     }catch(e){return {ok:false,reason:'DOM_RASTER_OVERLAY_ERROR',error:String(e?.message||e).slice(0,140)}}
   }
@@ -3868,11 +3933,11 @@
     // Draw one confirmed resistance, one support and the two corresponding
     // pivot-to-current trend lines as native chart series. This keeps them
     // anchored through pan/zoom and avoids the separate Drawing API.
-    const structureData=bstLwBuildStructureSeries(bars),structureStyles={
+    const structureData=bstLwBuildStructureSeries(bars),structureMeta=structureData.meta||{},structureStyles={
       trendResistance:{color:'#FF718B',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'Trend Resistance'},
       trendSupport:{color:'#38D6A6',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'Trend Support'},
-      resistance:{color:'#E58A9D',lineWidth:1.5,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'Resistance'},
-      support:{color:'#3FC59B',lineWidth:1.5,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'Support'}
+      resistance:{color:'#E58A9D',lineWidth:1.5,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:bstLwStructureLevelLabel540('Resistance',structureMeta.selectedHigh)},
+      support:{color:'#3FC59B',lineWidth:1.5,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:bstLwStructureLevelLabel540('Support',structureMeta.selectedLow)}
     },structureCounts={};
     for(const k of Object.keys(structureStyles)){
       const d=structureData[k]||[];
@@ -3883,8 +3948,8 @@
     const higherStructure=bstLwBuild5mStructureSeries540(req?.higherTimeframeBars,bars),higherStyles={
       htf5mTrendResistance:{color:'#F4AC45',lineWidth:2.5,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'5m Trend Resistance'},
       htf5mTrendSupport:{color:'#43B5F2',lineWidth:2.5,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'5m Trend Support'},
-      htf5mResistance:{color:'#F4AC45',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'5m Resistance'},
-      htf5mSupport:{color:'#43B5F2',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:'5m Support'}
+      htf5mResistance:{color:'#F4AC45',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:bstLwStructureLevelLabel540('5m Resistance',higherStructure.meta?.selectedHigh)},
+      htf5mSupport:{color:'#43B5F2',lineWidth:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,title:bstLwStructureLevelLabel540('5m Support',higherStructure.meta?.selectedLow)}
     },higherCounts={};
     for(const [key,style] of Object.entries(higherStyles)){
       const data=key==='htf5mTrendResistance'?higherStructure.trendResistance:key==='htf5mTrendSupport'?higherStructure.trendSupport:key==='htf5mResistance'?higherStructure.resistance:higherStructure.support;
@@ -3939,7 +4004,10 @@
       const nativeFallback=bstLwRasterFallback({...req,nativeStudiesPresent:{ma:counts.ema9===true&&counts.ema20===true,bb:counts.bbUpper===true&&counts.bbMid===true&&counts.bbLower===true}},found,bars0,items,target);
       if(nativeFallback.ok)return {...nativeFallback,nativeAttempt:{ok:false,reason:'LINE_SERIES_CREATE_FAILED',indicators:counts},nativeFallback:true};
     }
-    return {ok,indicatorsOk,marksOk,mode:f.version,api:f.label,target,indicatorsEnabled,root:{width:Math.round(root.getBoundingClientRect().width),height:Math.round(root.getBoundingClientRect().height)},bars:bars.length,sourceBars:sourceBars.length,nativeCandleBars:nativeCandleBars.length,candleSource:useNativeCandles?'NATIVE_CHART_SERIES':'BUBINGA_FEED',candleSeries:nativeCandleRead?.label||'',interval,sourceInterval,indicators:counts,videoIndicators:videoCounts,structureLines,structureLevels:Number(structureCounts.resistance===true)+Number(structureCounts.support===true),trendLines:Number(structureCounts.trendResistance===true)+Number(structureCounts.trendSupport===true),structureCounts,higherTimeframeBars:higherStructure.barCount,higherTimeframeLines,higherTimeframeLevels,higherTimeframeTrends,higherTimeframeSource:'VERIFIED_1M_AGGREGATED_5M',videoScore:videoData.latest||{},markerCount,markerMode,requestedMarks:arrowItems.length,visibleCandidateMarks:markers.length,offscreenMarkerCount,reason:!indicatorsOk?'LINE_SERIES_CREATE_FAILED':!marksOk?'MARKER_API_UNAVAILABLE':''};
+    return {ok,indicatorsOk,marksOk,mode:f.version,api:f.label,target,indicatorsEnabled,root:{width:Math.round(root.getBoundingClientRect().width),height:Math.round(root.getBoundingClientRect().height)},bars:bars.length,sourceBars:sourceBars.length,nativeCandleBars:nativeCandleBars.length,candleSource:useNativeCandles?'NATIVE_CHART_SERIES':'BUBINGA_FEED',candleSeries:nativeCandleRead?.label||'',interval,sourceInterval,indicators:counts,videoIndicators:videoCounts,structureLines,structureLevels:Number(structureCounts.resistance===true)+Number(structureCounts.support===true),trendLines:Number(structureCounts.trendResistance===true)+Number(structureCounts.trendSupport===true),structureCounts,higherTimeframeBars:higherStructure.barCount,higherTimeframeLines,higherTimeframeLevels,higherTimeframeTrends,higherTimeframeSource:'VERIFIED_1M_AGGREGATED_5M',
+      structureContext:structureMeta.context||null,structureLevelsDetail:bstLwStructureLevelsSummary540(structureMeta),
+      higherTimeframeContext:higherStructure.context||null,higherTimeframeLevelsDetail:higherStructure.levels||bstLwStructureLevelsSummary540(higherStructure.meta||{}),
+      videoScore:videoData.latest||{},markerCount,markerMode,requestedMarks:arrowItems.length,visibleCandidateMarks:markers.length,offscreenMarkerCount,reason:!indicatorsOk?'LINE_SERIES_CREATE_FAILED':!marksOk?'MARKER_API_UNAVAILABLE':''};
   }
   document.addEventListener('bst31-lightweight-overlay-request',()=>{
     try{let req={};try{req=JSON.parse(document.documentElement.getAttribute('data-bst31-lightweight-overlay')||'{}')}catch(_){}

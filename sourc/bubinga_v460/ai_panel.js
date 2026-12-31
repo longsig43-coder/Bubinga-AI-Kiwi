@@ -100,10 +100,10 @@ root.innerHTML=`<style>
 .hudTrend{display:block;text-align:center;font-size:22px;font-weight:900;line-height:1.3;border-radius:8px;background:#27384b;color:#e3c789}
 .miniHud .hudTrend.HIGH{background:#0f5a41;color:#b9ffe2}.miniHud .hudTrend.LOW{background:#6b1f35;color:#ffd0da}
 .hudChips{display:flex;gap:4px}.hudChips span{flex:1;text-align:center;border-radius:5px;background:#1d2e43;font-size:11px}
-</style><button class="launch" id="toggle">AI詳細 4.10.1</button><section class="panel ${standalone?'standalone':''}" aria-label="ブビンガAI分析">
+</style><button class="launch" id="toggle">AI詳細 4.11.0</button><section class="panel ${standalone?'standalone':''}" aria-label="ブビンガAI分析">
 <div class="toolbar"><button id="move" class="dragbar" aria-label="パネルをドラッグで移動。矢印キーでも移動">⠿ 移動</button><button id="size" aria-label="パネルを3段階で縮小">通常</button><button id="reset" aria-label="位置と大きさを戻す">戻す</button><button id="arrange" type="button" aria-label="パネルとチャートを重ならないように整列">整列</button><button id="hud-control" aria-label="ミニHUD表示を切り替える">HUD ON</button><button id="chartOpen" type="button">チャート表示</button><button id="signalMonitorOpen" type="button">サイン監視</button><button id="returnUnified" type="button">統合画面へ戻る</button><button id="close" aria-label="パネルを閉じる">×</button></div><div class="dualSummary" aria-live="off"><span id="dualSymbol" class="label">BIN IDX・1分</span><strong id="dualSignal" class="primary WAIT">見送り</strong><span id="dualResults" class="secondary">勝率 -- ／ 連敗 --</span></div><div id="layoutHint">分析＋チャート 同時表示・どちらも移動できます</div><div class="panelbody">
 <div class="head"><div><div class="eyebrow">BUBINGA · AI RESEARCH</div><h1>ブビンガ 銘柄分析</h1></div></div>
-<p class="muted">v4.10.1 / 5分足構造線を追加・最新足シグナル</p>
+<p class="muted">v4.11.0 / 5分足構造線を追加・最新足シグナル</p>
 <div class="row"><select id="symbol" aria-label="銘柄"><option>BIN IDX</option><option>ASIA</option><option>LATAM</option><option>CSV / JSON</option></select><select id="horizon" aria-label="判定時間"><option value="1">1分判定</option><option value="3">3分判定</option><option value="5">5分判定</option></select></div>
 <div class="alertPrefs"><label><input id="autoFollow" type="checkbox" checked> 本体の銘柄に自動追従（分析で手動選択すると解除）</label><label><input id="alertSound" type="checkbox" checked> 通知音</label><label><input id="alertVibration" type="checkbox" checked> 振動</label><label><input id="alertBanner" type="checkbox" checked> バナー</label></div>
 
@@ -452,7 +452,7 @@ function notifyUnifiedChartStatus(data={}){
  try{
   const clean={target:String(data.target||''),channel:String(data.channel||'overlay'),status:String(data.status||'').slice(0,320),ok:data.ok===true,reason:String(data.reason||'').slice(0,120)};
   if(data.details&&typeof data.details==='object'){
-   const allowed=['api','mode','error','bars','totalBars','sourceBars','interval','sourceInterval','candlesDetected','indicatorLines','indicatorPoints','indicatorCounts','markerCount','entryCount','resultCount','requestedMarks','visibleCandidateMarks','offscreenMarkerCount','offscreenEntryCount','offscreenResultCount','matchedStart','matchedEnd','projection','roots','apiCandidates','scanned','cleared','markerMode','indicators','indicatorsEnabled','marksOk','indicatorsOk','indicatorAvailability','indicatorMinimums','nativeStudiesPresent','indicatorEngine','nativeCandleBars','candleSource','candleSeries','structureLines','structureLevels','trendLines','structureCounts','higherTimeframeBars','higherTimeframeLines','higherTimeframeLevels','higherTimeframeTrends','videoIndicators','videoScore','videoArrowCount','videoSeriesPoints','nativePath','priceGap','tolerance','quoteClose','sourceClose','candles','candidates','requiredForEMA9','requiredForEMA20AndBB','reason'];
+   const allowed=['api','mode','error','bars','totalBars','sourceBars','interval','sourceInterval','candlesDetected','indicatorLines','indicatorPoints','indicatorCounts','markerCount','entryCount','resultCount','requestedMarks','visibleCandidateMarks','offscreenMarkerCount','offscreenEntryCount','offscreenResultCount','matchedStart','matchedEnd','projection','roots','apiCandidates','scanned','cleared','markerMode','indicators','indicatorsEnabled','marksOk','indicatorsOk','indicatorAvailability','indicatorMinimums','nativeStudiesPresent','indicatorEngine','nativeCandleBars','candleSource','candleSeries','structureLines','structureLevels','trendLines','structureCounts','structureContext','structureLevelsDetail','higherTimeframeBars','higherTimeframeLines','higherTimeframeLevels','higherTimeframeTrends','higherTimeframeContext','higherTimeframeLevelsDetail','videoIndicators','videoScore','videoArrowCount','videoSeriesPoints','nativePath','priceGap','tolerance','quoteClose','sourceClose','candles','candidates','requiredForEMA9','requiredForEMA20AndBB','reason'];
    const details={};for(const k of allowed)if(data.details[k]!==undefined)details[k]=data.details[k];clean.details=details;
   }
   window.postMessage({__BAI_UNIFIED_BRIDGE__:'4.5.45',kind:'NATIVE_CHART_STATUS',data:clean},'*');
@@ -1706,15 +1706,25 @@ if(!standalone){
     const structureLines=Number(result.structureLines||0),structureLevels=Number(result.structureLevels||0),trendLines=Number(result.trendLines||0);
     const htfBars=Number(result.higherTimeframeBars||0),htfLevels=Number(result.higherTimeframeLevels||0),htfTrends=Number(result.higherTimeframeTrends||0);
     const higherText=htfBars>=24?' / 5分足：支持・抵抗 '+htfLevels+'本／トレンド '+htfTrends+'本':' / 5分足データ蓄積中 '+htfBars+'/24本';
+    const trendName=d=>d==='UP'?'上昇':d==='DOWN'?'下降':d==='FLAT'?'横ばい':'判定中';
+    const activeContext=result.structureContext||{},fiveContext=result.higherTimeframeContext||{};
+    const levelText=(level)=>level?String(level.touchCount||0)+'回（'+(level.strength==='STRONG'?'強':level.strength==='MEDIUM'?'中':'弱')+'）':'未検出';
+    const directionText=fiveContext.ready?' / 方向：現在足 '+trendName(activeContext.direction)+'・5分 '+trendName(fiveContext.direction):'';
+    const aligned=activeContext.ready&&fiveContext.ready&&activeContext.direction!=='FLAT'&&fiveContext.direction!=='FLAT'
+      ?(activeContext.direction===fiveContext.direction?'方向一致':'方向逆行'):'方向比較中';
+    const spreadText=fiveContext.ready?'（EMA9/20差 '+(Number(fiveContext.spreadAtr)>=0?'+':'')+Number(fiveContext.spreadAtr).toFixed(2)+' ATR）':'';
+    const fiveContextText=fiveContext.ready?' / 5分足 '+trendName(fiveContext.direction)+spreadText+'・'+aligned:'';
+    const currentLevels=result.structureLevelsDetail||{},fiveLevels=result.higherTimeframeLevelsDetail||{};
+    const levelContext=' / 節目接触：現在足 R '+levelText(currentLevels.resistance)+'・S '+levelText(currentLevels.support)+' ／ 5分 R '+levelText(fiveLevels.resistance)+'・S '+levelText(fiveLevels.support);
     const structureText=structureLines>0?' / 支持・抵抗 '+structureLevels+'本・トレンド '+trendLines+'本':'';
     const candleSummary=Number(result.nativeCandleBars||0)>0?' / 本体ローソク足 '+Number(result.nativeCandleBars)+'本を照合':'';
     const detail=nativeLabel?(nativeLabel+(result.ok?' / Lightweight系列・動画参考指標 '+videoLines+'本':' / '+String(result.reason||'補助描画待ち'))+videoSummary+markerSummary):
       result.ok?(result.mode==='DOM_RASTER_OVERLAY'?'価格軸校正済みEMA9/20・BB表示'+videoSummary+markerSummary:result.mode==='VISIBLE_CANDLE_BODY_PIXEL_ALIGNED'?'ローソク足実ピクセル同期EMA9/20・BB表示'+videoSummary+markerSummary:result.mode==='PIXEL_SPACE_INDICATORS'?'表示中ローソク足ピクセルからEMA/BB表示'+videoSummary+markerSummary:'Lightweight Charts：EMA9/20・BB表示'+videoSummary+markerSummary):
       result.indicatorsOk?'EMA9/20・BB表示済み / 動画参考指標・矢印状態を確認中：'+String(result.reason||'未確認')+videoSummary+markerSummary:
       'TradingView study / Lightweight API / Bubinga OHLC fallback：'+String(result.reason||'表示待ち')+' / API候補 '+Number(result.apiCandidates||0)+' / 足 '+Number(result.bars||0);
-    if(el)el.textContent=target+'：'+detail+structureText+higherText+candleSummary;
+    if(el)el.textContent=target+'：'+detail+structureText+higherText+fiveContextText+levelContext+candleSummary;
     const lineStatus=$('#nativeLineStatus');
-    if(lineStatus)lineStatus.textContent=target+'：1分足 支持・抵抗 '+structureLevels+'本／トレンド '+trendLines+'本、5分足 支持・抵抗 '+htfLevels+'本／トレンド '+htfTrends+'本';
+    if(lineStatus)lineStatus.textContent=target+'：現在足 支持・抵抗 '+structureLevels+'本／トレンド '+trendLines+'本、5分足 支持・抵抗 '+htfLevels+'本／トレンド '+htfTrends+'本'+directionText+fiveContextText+levelContext;
     notifyUnifiedChartStatus({target,channel:'lightweight',ok:result.ok===true|| (tvMa&&tvBb),reason:result.reason||'',status:detail,details:{...result,nativeStudiesPresent:{ma:tvMa,bb:tvBb},indicatorEngine:'TRADINGVIEW_NATIVE_FIRST_BUBINGA_OHLC_FALLBACK'}});
     return;
    }if(e.data.kind==='TV_CANDLES'){
