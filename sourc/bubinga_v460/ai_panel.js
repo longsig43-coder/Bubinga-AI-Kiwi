@@ -100,10 +100,10 @@ root.innerHTML=`<style>
 .hudTrend{display:block;text-align:center;font-size:22px;font-weight:900;line-height:1.3;border-radius:8px;background:#27384b;color:#e3c789}
 .miniHud .hudTrend.HIGH{background:#0f5a41;color:#b9ffe2}.miniHud .hudTrend.LOW{background:#6b1f35;color:#ffd0da}
 .hudChips{display:flex;gap:4px}.hudChips span{flex:1;text-align:center;border-radius:5px;background:#1d2e43;font-size:11px}
-</style><button class="launch" id="toggle">AI詳細 4.11.1</button><section class="panel ${standalone?'standalone':''}" aria-label="ブビンガAI分析">
+</style><button class="launch" id="toggle">AI詳細 4.11.2</button><section class="panel ${standalone?'standalone':''}" aria-label="ブビンガAI分析">
 <div class="toolbar"><button id="move" class="dragbar" aria-label="パネルをドラッグで移動。矢印キーでも移動">⠿ 移動</button><button id="size" aria-label="パネルを3段階で縮小">通常</button><button id="reset" aria-label="位置と大きさを戻す">戻す</button><button id="arrange" type="button" aria-label="パネルとチャートを重ならないように整列">整列</button><button id="hud-control" aria-label="ミニHUD表示を切り替える">HUD ON</button><button id="chartOpen" type="button">チャート表示</button><button id="signalMonitorOpen" type="button">サイン監視</button><button id="returnUnified" type="button">統合画面へ戻る</button><button id="close" aria-label="パネルを閉じる">×</button></div><div class="dualSummary" aria-live="off"><span id="dualSymbol" class="label">BIN IDX・1分</span><strong id="dualSignal" class="primary WAIT">見送り</strong><span id="dualResults" class="secondary">勝率 -- ／ 連敗 --</span></div><div id="layoutHint">分析＋チャート 同時表示・どちらも移動できます</div><div class="panelbody">
 <div class="head"><div><div class="eyebrow">BUBINGA · AI RESEARCH</div><h1>ブビンガ 銘柄分析</h1></div></div>
-<p class="muted">v4.11.1 / 5分足構造線を追加・最新足シグナル</p>
+<p class="muted">v4.11.2 / 5分足構造線を追加・最新足シグナル</p>
 <div class="row"><select id="symbol" aria-label="銘柄"><option>BIN IDX</option><option>ASIA</option><option>LATAM</option><option>CSV / JSON</option></select><select id="horizon" aria-label="判定時間"><option value="1">1分判定</option><option value="3">3分判定</option><option value="5">5分判定</option></select></div>
 <div class="alertPrefs"><label><input id="autoFollow" type="checkbox" checked> 本体の銘柄に自動追従（分析で手動選択すると解除）</label><label><input id="alertSound" type="checkbox" checked> 通知音</label><label><input id="alertVibration" type="checkbox" checked> 振動</label><label><input id="alertBanner" type="checkbox" checked> バナー</label></div>
 
@@ -682,6 +682,26 @@ function nativeChartHostEvidence535(target,assetId){
  return value;
 }
 const nativeFiveMinuteCache527=new Map();
+function nativeAggregateConfirmedFiveMinuteBars527(sourceBars,sourceInterval=60,now=Date.now()){
+ if(Math.round(Number(sourceInterval))!==60||!Array.isArray(sourceBars))return [];
+ const nowSec=Math.floor(Number(now)/1000),groups=new Map();
+ for(const row of sourceBars){
+  let t=Number(row?.t);if(t>1e12)t=Math.floor(t/1000);else t=Math.floor(t);
+  const o=Number(row?.o),h=Number(row?.h),l=Number(row?.l),c=Number(row?.c);
+  if(![t,o,h,l,c].every(Number.isFinite)||t%60!==0||o<=0||h<Math.max(o,c)||l>Math.min(o,c)||h<l||nowSec<t+60)continue;
+  const bucket=Math.floor(t/300)*300;if(nowSec<bucket+300)continue;
+  let group=groups.get(bucket);if(!group)groups.set(bucket,group=new Map());
+  group.set(t,{t,o,h,l,c});
+ }
+ const out=[];
+ for(const [bucket,minutes] of [...groups.entries()].sort((a,b)=>a[0]-b[0])){
+  const rows=Array.from({length:5},(_,i)=>minutes.get(bucket+i*60));
+  if(rows.some(x=>!x)||minutes.size!==5)continue;
+  out.push({t:bucket*1000,o:rows[0].o,h:Math.max(...rows.map(x=>x.h)),l:Math.min(...rows.map(x=>x.l)),c:rows[4].c});
+ }
+ return out.slice(-180);
+}
+
 function nativeFiveMinuteBars527(target,assetId,now=Date.now()){
  if(target!==$('#symbol')?.value||!assetId)return [];
  const id=String(assetId),key=String(target)+'|'+id,cached=nativeFiveMinuteCache527.get(key);
@@ -712,7 +732,10 @@ function nativeLightweightPayload527(target){
  }
  const gaps=[];for(let i=1;i<bars.length;i++){const dt=(bars[i].t-bars[i-1].t)/1000;if(dt>=5&&dt<=3600)gaps.push(dt)}gaps.sort((a,b)=>a-b);
  const sourceInterval=gaps.length?gaps[Math.floor(gaps.length/2)]:60;
- const higherTimeframeBars=nativeFiveMinuteBars527(target,d.assetId,Date.now());
+ const fiveMinuteNow=Date.now(),feedFiveMinuteBars=nativeFiveMinuteBars527(target,d.assetId,fiveMinuteNow);
+ const rebuiltFiveMinuteBars=nativeAggregateConfirmedFiveMinuteBars527(bars,sourceInterval,fiveMinuteNow);
+ const higherTimeframeBars=feedFiveMinuteBars.length>=17||rebuiltFiveMinuteBars.length<=feedFiveMinuteBars.length?feedFiveMinuteBars:rebuiltFiveMinuteBars;
+ const higherTimeframeSource=feedFiveMinuteBars.length>=17?'VERIFIED_FEED_5M':higherTimeframeBars===rebuiltFiveMinuteBars?'VERIFIED_1M_LOCAL_AGGREGATION':'VERIFIED_FEED_5M_PARTIAL';
  let marks=[];
  {
   const horizon=Number($('#horizon').value)||1,all=[...nativeMarks(),...nativeMonitorMarks527(target,d.assetId,horizon)],live=nativeLivePendingMark542(target,d.assetId,horizon),byKey=new Map();
@@ -738,7 +761,7 @@ function nativeLightweightPayload527(target){
  const studyState=nativeStudyResults.get(target)||{};
  const nativeStudiesPresent={ma:studyState.ma===true,bb:studyState.bb===true};
  const hideBb=false; // Keep the BB pixel/OHLC fallback enabled until TradingView BB is positively verified.
- return {target,assetId:String(d.assetId||''),horizon:Number($('#horizon').value)||1,sourceInterval,sourceBars:bars,higherTimeframeBars,marks,videoSeries,liveQuote:live?.bar?.c??null,indicatorsEnabled:nativeStudiesEnabled!==false,nativeStudiesPresent,hideBb,indicatorEngine:'TRADINGVIEW_NATIVE_FIRST_BUBINGA_OHLC_FLUX_STYLE',hostVerification};
+ return {target,assetId:String(d.assetId||''),horizon:Number($('#horizon').value)||1,sourceInterval,sourceBars:bars,higherTimeframeBars,higherTimeframeSource,marks,videoSeries,liveQuote:live?.bar?.c??null,indicatorsEnabled:nativeStudiesEnabled!==false,nativeStudiesPresent,hideBb,indicatorEngine:'TRADINGVIEW_NATIVE_FIRST_BUBINGA_OHLC_FLUX_STYLE',hostVerification};
 }
 let nativeStudiesEnabled=true,nativeStudyGeneration=0,nativeOverlaySignature545="";
 const nativeLightweightResults527=new Map();
@@ -1705,7 +1728,7 @@ if(!standalone){
     const videoLines=result.videoIndicators?Object.values(result.videoIndicators).filter(Boolean).length:0;
     const structureLines=Number(result.structureLines||0),structureLevels=Number(result.structureLevels||0),trendLines=Number(result.trendLines||0);
     const htfBars=Number(result.higherTimeframeBars||0),htfLevels=Number(result.higherTimeframeLevels||0),htfTrends=Number(result.higherTimeframeTrends||0);
-    const higherText=htfBars>=24?' / 5分足：支持・抵抗 '+htfLevels+'本／トレンド '+htfTrends+'本':' / 5分足データ蓄積中 '+htfBars+'/24本';
+    const higherText=htfBars>=17?' / 5分足：支持・抵抗 '+htfLevels+'本／トレンド '+htfTrends+'本':' / 5分足データ蓄積中 '+htfBars+'/17本';
     const trendName=d=>d==='UP'?'上昇':d==='DOWN'?'下降':d==='FLAT'?'横ばい':'判定中';
     const activeContext=result.structureContext||{},fiveContext=result.higherTimeframeContext||{};
     const levelText=(level)=>level?String(level.touchCount||0)+'回（'+(level.strength==='STRONG'?'強':level.strength==='MEDIUM'?'中':'弱')+'）':'未検出';

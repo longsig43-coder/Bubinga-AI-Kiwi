@@ -3213,9 +3213,9 @@
     }
     return {highs,lows};
   }
-  function bstLwBuildStructureSeries(bars){
+  function bstLwBuildStructureSeries(bars,minBars=24){
     const rows=Array.isArray(bars)?bars:[],out={trendResistance:[],trendSupport:[],resistance:[],support:[],meta:{}};
-    if(rows.length<24)return out;
+    if(rows.length<Math.max(8,Math.floor(Number(minBars)||24)))return out;
     const {highs,lows}=bstLwBarPivots(rows),current=Number(rows.at(-1)?.c),atr=bstLwAtr540(rows);
     if(!Number.isFinite(current)||!Number.isFinite(atr)||atr<=0)return out;
     const selectLevel=(points,side)=>{
@@ -3291,15 +3291,66 @@
     const source=bstLwNormalizeBars(Array.isArray(higherBars)?higherBars:[]);
     const target=bstLwNormalizeBars(Array.isArray(chartBars)?chartBars:[]);
     const out={trendResistance:[],trendSupport:[],resistance:[],support:[],barCount:source.length,ready:false,meta:{}};
-    if(source.length<24||target.length<2)return out;
-    const structure=bstLwBuildStructureSeries(source),meta=structure.meta||{};
-    const buildTrend=(pair)=>{
+    // Seventeen completed 5m bars provide enough left/right swing context for
+    // confirmed pivots; current-chart structure keeps its original 24-bar gate.
+    if(source.length<17||target.length<2)return out;
+    const structure=bstLwBuildStructureSeries(source,17),meta={...(structure.meta||{})};
+    const pivots=bstLwBarPivots(source),current=Number(source.at(-1)?.c),atr=bstLwAtr540(source);
+    const fallbackLevel=side=>{
+      const points=(side==='high'?pivots.highs:pivots.lows).filter(p=>Number.isFinite(Number(p?.price)));
+      const eligible=points.filter(p=>side==='high'?Number(p.price)>current:Number(p.price)<current);
+      const pool=(eligible.length?eligible:points).slice().sort((a,b)=>Math.abs(Number(a.price)-current)-Math.abs(Number(b.price)-current));
+      if(pool.length)return pool[0];
+      let index=0;
+      for(let i=1;i<source.length;i++){
+        const better=side==='high'?source[i].h>source[index].h:source[i].l<source[index].l;
+        if(better)index=i;
+      }
+      const row=source[index];
+      return row?{index,time:row.t,price:side==='high'?row.h:row.l,prominence:0}:null;
+    };
+    const fallbackPair=(points,side)=>{
+      const pool=(Array.isArray(points)?points:[]).slice(-14).filter(p=>
+        Number.isFinite(Number(p?.index))&&Number.isFinite(Number(p?.time))&&Number.isFinite(Number(p?.price)));
+      let best=null;
+      const minSpan=Math.max(4,Math.floor(source.length*.06));
+      for(let i=0;i<pool.length-1;i++)for(let j=i+1;j<pool.length;j++){
+        const a=pool[i],b=pool[j],span=Number(b.index)-Number(a.index),dt=Number(b.time)-Number(a.time);
+        if(span<minSpan||dt<=0)continue;
+        const slope=(Number(b.price)-Number(a.price))/dt;
+        const projected=Number(b.price)+slope*(Number(source.at(-1).t)-Number(b.time));
+        const drift=Math.abs(projected-Number(b.price))/Math.max(atr,1e-12);
+        if(!Number.isFinite(projected)||drift>8)continue;
+        const score=(Number(a.prominence||0)+Number(b.prominence||0))/Math.max(atr,1e-12)+Math.log1p(span)*.28-drift*.2;
+        if(!best||score>best.score)best={a,b,score};
+      }
+      if(best)return {a:best.a,b:best.b};
+      // If strict swing detection found fewer than two pivots, use separated
+      // real 5m extremes as a conservative line rather than returning no line.
+      const split=Math.max(1,Math.floor(source.length/2));
+      const extreme=(from,to)=>{
+        let index=from;
+        for(let i=from+1;i<to;i++){
+          const better=side==='high'?source[i].h>source[index].h:source[i].l<source[index].l;
+          if(better)index=i;
+        }
+        const row=source[index];
+        return row?{index,time:row.t,price:side==='high'?row.h:row.l,prominence:0}:null;
+      };
+      const a=extreme(0,split),b=extreme(split,source.length);
+      return a&&b&&b.time>a.time?{a,b}:null;
+    };
+    if(!meta.selectedHigh)meta.selectedHigh=fallbackLevel('high');
+    if(!meta.selectedLow)meta.selectedLow=fallbackLevel('low');
+    if(!meta.trendResistancePair)meta.trendResistancePair=fallbackPair(pivots.highs,'high');
+    if(!meta.trendSupportPair)meta.trendSupportPair=fallbackPair(pivots.lows,'low');
+    const buildTrend=pair=>{
       const a=pair?.a,b=pair?.b,t1=Number(a?.time),t2=Number(b?.time),p1=Number(a?.price),p2=Number(b?.price);
       if(![t1,t2,p1,p2].every(Number.isFinite)||t2<=t1)return [];
       const slope=(p2-p1)/(t2-t1);
       return target.filter(row=>row.t>=t1).map(row=>({time:row.t,value:p1+slope*(row.t-t1)})).filter(row=>Number.isFinite(row.value));
     };
-    const buildLevel=(pivot)=>{
+    const buildLevel=pivot=>{
       const time=Number(pivot?.time),price=Number(pivot?.price);
       if(!Number.isFinite(time)||!Number.isFinite(price))return [];
       return target.filter(row=>row.t>=time).map(row=>({time:row.t,value:price}));
@@ -3694,14 +3745,19 @@
       // higherStructure/higherStructureDraw in its result without defining them,
       // so an uncalibrated mobile chart threw and discarded every SVG line.
       const sourceRows=bstLwNormalizeBars(sourceBars);
+      const higherRows=bstLwNormalizeBars(req?.higherTimeframeBars);
+      const useFiveMinuteCalibration=Math.abs(Number(interval)-300)<1&&higherRows.length>=17;
+      const calibrationRows=useFiveMinuteCalibration?higherRows:sourceRows;
+      const structureTargetRows=useFiveMinuteCalibration?higherRows:sourceRows;
       const currentStructure=bstLwBuildStructureSeries(sourceRows),currentMeta=currentStructure.meta||{};
-      const higherStructure=bstLwBuild5mStructureSeries540(req?.higherTimeframeBars,sourceRows);
-      const bodyPriceFit=bstLwRasterFitBodyPrice540(sourceRows,groups);
+      const higherStructure=bstLwBuild5mStructureSeries540(higherRows.length?higherRows:req?.higherTimeframeBars,structureTargetRows);
+      const bodyPriceFit=bstLwRasterFitBodyPrice540(calibrationRows,groups);
       const mapHigherSeries=series=>{
         if(!bodyPriceFit||!Array.isArray(series))return [];
         const mapped=[];
+        const mappedRows=bodyPriceFit.rows||calibrationRows;
         for(const row of series){
-          const index=bstLwRasterFindBarIndex540(sourceRows,row?.time,interval);
+          const index=bstLwRasterFindBarIndex540(mappedRows,row?.time,interval);
           if(index<bodyPriceFit.rowOffset||index<0)continue;
           const groupIndex=bodyPriceFit.groupOffset+(index-bodyPriceFit.rowOffset),g=groups[groupIndex];
           if(!g||!Number.isFinite(g.cx))continue;
@@ -3733,7 +3789,7 @@
         higherTimeframeContext:higherStructure.context||null,higherTimeframeLevelsDetail:higherStructure.levels||bstLwStructureLevelsSummary540(higherStructure.meta||{}),
         projection:{method:'VISIBLE_CANDLE_BODY_AFFINE',x:'actual-candle-center',y:'actual-candle-close-pixel',
           priceAxis:'linear-affine',priceTimeAlignmentRequired:false},reason:indicatorLines>=3?'':'VISIBLE_INDICATOR_POINTS_INSUFFICIENT',
-        calibrationFallback:fitFailure||'OHLC_PRICE_FIT_UNAVAILABLE'};
+        calibrationFallback:fitFailure||'OHLC_PRICE_FIT_UNAVAILABLE',bodyCalibrationSource:useFiveMinuteCalibration?'VERIFIED_5M':'SOURCE_INTERVAL'};
       bstLwRasterCanvasByRoot.set(root,canvas);bstLwRasterRenderCache.set(root,{signature,svg,result});return result;
     }catch(e){return {ok:false,reason:'VISIBLE_CANDLE_PIXEL_RENDER_ERROR',error:String(e?.message||e).slice(0,140)}}
   }

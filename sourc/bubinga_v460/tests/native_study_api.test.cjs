@@ -38,9 +38,23 @@ assert.ok(bridge.includes("const expected=action==='ma'?2:action==='bb'?1:action
 assert.ok(bridge.includes(":{ma:2,bb:1};"));
 assert.ok(bridge.includes("await removeKinds(f.c,'rsi')"));
 assert.ok(bridge.includes("await removeKinds(f.c,'stoch')"));
-assert.ok(panel.includes("const VERSION = '4.11.1'"));
-assert.ok(aiPanel.includes('AI詳細 4.11.1'));
+assert.ok(panel.includes("const VERSION = '4.11.2'"));
+assert.ok(aiPanel.includes('AI詳細 4.11.2'));
 assert.ok(aiPanel.includes('function nativeFiveMinuteBars527('),'5m data must come from the selected broker feed');
+const fiveMinuteAggregationStart=aiPanel.indexOf('function nativeAggregateConfirmedFiveMinuteBars527(');
+const fiveMinuteAggregationEnd=aiPanel.indexOf('function nativeFiveMinuteBars527(',fiveMinuteAggregationStart);
+assert.ok(fiveMinuteAggregationStart>=0&&fiveMinuteAggregationEnd>fiveMinuteAggregationStart,'verified 1m bars must have a local 5m aggregation fallback');
+const aggregate5mFn=new Function(aiPanel.slice(fiveMinuteAggregationStart,fiveMinuteAggregationEnd)+';return nativeAggregateConfirmedFiveMinuteBars527;')();
+const completeMinuteBars=Array.from({length:100},(_,i)=>({t:i*60000,o:100+i*.01,h:100+i*.01+.08,l:100+i*.01-.08,c:100+i*.01+.02}));
+const confirmedFiveMinuteBars=aggregate5mFn(completeMinuteBars,60,100*60000);
+assert.equal(confirmedFiveMinuteBars.length,20,'only complete 5x1m buckets must form 5m candles');
+assert.equal(confirmedFiveMinuteBars[0].t,0);
+assert.equal(confirmedFiveMinuteBars[0].o,100);
+assert.ok(Math.abs(confirmedFiveMinuteBars[0].h-100.12)<1e-9);
+assert.equal(confirmedFiveMinuteBars[0].c,100.06);
+assert.equal(aggregate5mFn(completeMinuteBars.slice(0,4),60,5*60000).length,0,'incomplete 5m buckets must be rejected');
+assert.equal(aggregate5mFn(completeMinuteBars,300,100*60000).length,0,'fallback must never reinterpret non-1m source bars');
+
 assert.ok(aiPanel.includes('getTimeframeBars?.(id,300,now)'),'5m feed request must use a 300-second interval');
 assert.ok(aiPanel.includes('b.complete===true'),'only completed 5m candles may be used');
 assert.ok(aiPanel.includes('higherTimeframeBars.slice(-3)'),'fast overlay signature must observe the latest completed 5m candles');
@@ -54,9 +68,10 @@ assert.ok(bridge.includes('higherTimeframeSource:\'VERIFIED_1M_AGGREGATED_5M\'')
 const fiveMinuteStart=bridge.indexOf('function bstLwBuild5mStructureSeries540(');
 const fiveMinuteEnd=bridge.indexOf('function bstLwRasterSymbolMatches',fiveMinuteStart);
 assert.ok(fiveMinuteStart>=0&&fiveMinuteEnd>fiveMinuteStart,'5m structure projector must be isolated for deterministic checks');
-const fiveMinuteProjector=new Function('bstLwNormalizeBars','bstLwBuildStructureSeries','bstLwBuildTrendContext540','bstLwStructureLevelsSummary540',
+const fiveMinuteProjector=new Function('bstLwNormalizeBars','bstLwBuildStructureSeries','bstLwBarPivots','bstLwBuildTrendContext540','bstLwStructureLevelsSummary540',
  bridge.slice(fiveMinuteStart,fiveMinuteEnd)+';return bstLwBuild5mStructureSeries540;')(
  rows=>(Array.isArray(rows)?rows:[]).filter(b=>b&&Number.isFinite(b.t)).sort((a,b)=>a.t-b.t),
+ ()=>({highs:[],lows:[]}),
  ()=>({meta:{
   selectedHigh:{time:900,price:115},selectedLow:{time:600,price:95},
   trendResistancePair:{a:{time:600,price:110},b:{time:1500,price:112}},
@@ -118,7 +133,10 @@ const bodyRenderStart=bridge.indexOf('function bstLwRasterDrawBodyAligned540(');
 const bodyRenderEnd=bridge.indexOf('function bstLwRasterMedian540',bodyRenderStart);
 assert.ok(bodyRenderStart>=0&&bodyRenderEnd>bodyRenderStart);
 const bodyRender=bridge.slice(bodyRenderStart,bodyRenderEnd);
-assert.ok(bodyRender.includes('const higherStructure=bstLwBuild5mStructureSeries540(req?.higherTimeframeBars,sourceRows)'));
+assert.ok(bodyRender.includes('const higherRows=bstLwNormalizeBars(req?.higherTimeframeBars)'));
+assert.ok(bodyRender.includes('const useFiveMinuteCalibration=Math.abs(Number(interval)-300)<1&&higherRows.length>=17'));
+assert.ok(bodyRender.includes('const bodyPriceFit=bstLwRasterFitBodyPrice540(calibrationRows,groups)'));
+assert.ok(bodyRender.includes('const mappedRows=bodyPriceFit.rows||calibrationRows'));
 assert.ok(bodyRender.includes('const higherStructureDraw=bodyPriceFit?bstLwDrawStructureSvg'));
 assert.ok(bodyRender.includes('higherTimeframeLines:higherStructureDraw.lines'));
 assert.ok(bridge.includes("bstLwRasterDrawBodyAligned540(req,root,best,items,interval,sourceInterval,'PRICE_TIME_ALIGNMENT_FAILED',bars)"),
@@ -133,6 +151,28 @@ assert.equal(projected5m.resistance[0].time,900);
 assert.equal(projected5m.resistance.at(-1).time,9000);
 assert.equal(projected5m.trendResistance[0].time,600);
 assert.equal(projected5m.trendResistance.at(-1).time,9000);
+const fiveMinuteFallbackProjector=new Function('bstLwNormalizeBars','bstLwBuildStructureSeries','bstLwBarPivots','bstLwAtr540','bstLwBuildTrendContext540','bstLwStructureLevelsSummary540',
+ bridge.slice(fiveMinuteStart,fiveMinuteEnd)+';return bstLwBuild5mStructureSeries540;')(
+ rows=>(Array.isArray(rows)?rows:[]).filter(b=>b&&Number.isFinite(b.t)).sort((a,b)=>a.t-b.t),
+ ()=>({meta:{}}),
+ ()=>({highs:[
+  {index:2,time:600,price:105,prominence:2},
+  {index:13,time:3900,price:106,prominence:3}
+ ],lows:[
+  {index:4,time:1200,price:95,prominence:2},
+  {index:15,time:4500,price:94,prominence:3}
+ ]}),
+ ()=>1,
+ rows=>({ready:rows.length>=24,barCount:rows.length,direction:'FLAT'}),
+ ()=>({resistance:null,support:null})
+);
+const fallback5mBars=Array.from({length:20},(_,i)=>({t:i*300,o:100,h:104+(i%7===0?2:0),l:96-(i%6===0?2:0),c:100}));
+const fallback5m=fiveMinuteFallbackProjector(fallback5mBars,fallback5mBars);
+assert.equal(fallback5m.barCount,20);
+assert.ok(fallback5m.ready,'5m structure should render from 17 completed candles');
+assert.ok(fallback5m.resistance.length>=2&&fallback5m.support.length>=2,'missing selected levels must fall back to real 5m swing extremes');
+assert.ok(fallback5m.trendResistance.length>=2&&fallback5m.trendSupport.length>=2,'missing trend pairs must fall back to separated 5m pivots');
+
 assert.ok(Math.abs(projected5m.trendResistance.at(-1).value-(110+(9000-600)*2/900))<1e-9);
 assert.equal(projected5m.support[0].time,600);
 assert.equal(projected5m.trendSupport[0].time,900);
