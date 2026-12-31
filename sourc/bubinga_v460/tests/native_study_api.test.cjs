@@ -91,7 +91,7 @@ const fiveMinuteProjector=new Function('bstLwNormalizeBars','bstLwBuildStructure
  ()=>({meta:{
   selectedHigh:{time:900,price:115},selectedLow:{time:600,price:95},
   trendResistancePair:{a:{index:2,time:600,price:115},b:{index:5,time:1500,price:114.8}},
-  trendSupportPair:{a:{index:3,time:900,price:99},b:{index:6,time:1800,price:99.1}}
+  trendSupportPair:{a:{index:3,time:900,price:90},b:{index:6,time:1800,price:91}}
  }}),
  ()=>({highs:[],lows:[]}),
  ()=>1,
@@ -161,7 +161,7 @@ assert.ok(bodyRender.includes('higherTimeframeLines:higherStructureDraw.lines'))
 assert.ok(bridge.includes("bstLwRasterDrawBodyAligned540(req,root,best,items,interval,sourceInterval,'PRICE_TIME_ALIGNMENT_FAILED',bars)"),
  'pixel fallback must receive chart OHLC for verified 5m price projection');
 
-const fiveMinuteBars=Array.from({length:30},(_,i)=>({t:i*300,o:100,h:102,l:98,c:101}));
+const fiveMinuteBars=Array.from({length:30},(_,i)=>({t:i*300,o:100,h:102,l:89+i/3,c:101}));
 const minuteChartBars=Array.from({length:151},(_,i)=>({t:i*60,o:100,h:102,l:98,c:101}));
 const projected5m=fiveMinuteProjector(fiveMinuteBars,minuteChartBars);
 assert.equal(projected5m.barCount,30);
