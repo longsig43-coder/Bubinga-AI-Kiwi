@@ -1,10 +1,10 @@
-/* Bubinga Signal Desk + Integrated Currency Switcher v4.12.12 */
+/* Bubinga Signal Desk + Integrated Currency Switcher v4.12.14 */
 (function (g) {
   'use strict';
   if (typeof document === 'undefined' || window.top !== window || g.BAI_SIGNAL_MONITOR ||
       document.getElementById('bai-app') || !g.BubingaSignalMonitor) return;
 
-  const VERSION = '4.12.12';
+  const VERSION = '4.12.14';
   const STORAGE_KEY = 'bai_signal_monitor_v1';
   const OTC_KEY = 'bai_allow_otc_broker_429';
   const SYMBOLS = ['GBP/JPY', 'USD/JPY', 'EUR/USD', 'EUR/JPY', 'AUD/JPY', 'LATAM', 'BIN IDX', 'ASIA'];
@@ -857,14 +857,20 @@
       for (const h of [1,3,5]) view.querySelector('[data-horizon="'+h+'"]').setAttribute('aria-pressed',String((context?.horizon||1)===h));
       const candidate=['HIGH','LOW'].includes(state.candidate)?state.candidate:'WAIT';
       const isEntry=state.phase==='ENTRY' && ['HIGH','LOW'].includes(state.direction);
-      const direction=isEntry?state.direction:state.phase==='STANDBY'?candidate:'WAIT';
-      const phaseNames={HOLD:'確認待ち',BASELINE:'次の確定待ち',STANDBY:'STANDBY',ENTRY:'ENTRY',WAIT:'見送り',PAUSED:'記録停止'};
+      const retained=state.phase==='STANDBY' && ['HIGH','LOW'].includes(state.direction) &&
+        (candidate==='WAIT' || String(state.reason||'').includes('直前シグナル'));
+      const direction=isEntry?state.direction:retained?state.direction:state.phase==='STANDBY'?candidate:'WAIT';
+      const phaseNames={HOLD:'確認待ち',BASELINE:'次の確定待ち',STANDBY:retained?'直前シグナル保持':'候補待機',ENTRY:'ENTRY',WAIT:'見送り',PAUSED:'記録停止'};
       const displayDirection=direction==='HIGH'?'▲ HIGH':direction==='LOW'?'▼ LOW':phaseNames[state.phase]||'確認待ち';
       const guide=$('#decisionGuide');
       if(isEntry){
         guide.className='decisionGuide ENTRY';
         $('#decisionTitle').textContent=`ENTRY成立：${direction==='HIGH'?'▲ HIGH（上方向）':'▼ LOW（下方向）'}`;
         $('#decisionBody').textContent=`${context?.symbol||'選択銘柄'} の${context?.horizon||1}分判定。端末時計基準の確認帯に確定した参考サインです。実際の注文受付可否はBubinga本体で確認してください。`;
+      }else if(retained){
+        guide.className='decisionGuide CANDIDATE';
+        $('#decisionTitle').textContent=`直前シグナル保持：${direction==='HIGH'?'▲ HIGH（上方向）':'▼ LOW（下方向）'} ／ 受付終了`;
+        $('#decisionBody').textContent='これは直前に確定した方向の参考表示です。現在のエントリー受付時間は終了しています。次の新しいENTRY判定を待ってください。';
       }else if(state.phase==='STANDBY'&&['HIGH','LOW'].includes(candidate)){
         guide.className='decisionGuide CANDIDATE';
         $('#decisionTitle').textContent=`方向候補あり：${candidate==='HIGH'?'▲ HIGH（上方向）':'▼ LOW（下方向）'} ／ まだENTRYではありません`;
