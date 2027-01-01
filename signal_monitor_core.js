@@ -153,11 +153,15 @@
       state.nextCloseAt = minute(now, stepMs) + stepMs;
       state.countdownMs = Math.max(0, state.nextCloseAt - now);
       if (state.phase === 'ENTRY' && now > state.entryAt + entryWindowMs) {
-        state.phase = DIRECTIONS.has(state.candidate) ? 'STANDBY' : 'WAIT';
-        state.direction = 'WAIT'; state.reason = '前回確定足の候補／次回判定待ち';
+        // Keep the last confirmed direction visible after the short entry window.
+        // The phase changes to STANDBY so the UI does not imply that entry is still open.
+        state.phase = 'STANDBY';
+        state.reason = '直前シグナルを保持中／この足の新規エントリー受付時間は終了';
       }
       if (now - state.updatedAt > observationGapMs) {
-        state.phase = 'HOLD'; state.direction = 'WAIT'; state.reason = '監視データの更新待ち';
+        // A feed gap must not erase the last known direction. HOLD communicates
+        // that freshness is lost while direction/latestId remain available as context.
+        state.phase = 'HOLD'; state.reason = '監視データの更新待ち／直前シグナルは参考表示';
       }
       return state;
     }
@@ -250,6 +254,19 @@
           state.phase = 'HOLD'; state.reason = (Array.isArray(result.reasons) ? result.reasons.map(text).join(' ／ ') : '') || '既存判定の条件確認待ち';
         } else if (!DIRECTIONS.has(candidate) || !result.checks.model) {
           state.phase = 'WAIT'; state.reason = '前回確定足はサイン条件に未到達';
+          // Preserve the previous confirmed signal as a clearly-labelled reference
+          // until the next candle cycle, rather than replacing it with WAIT instantly.
+          const previousRecord = previousState && previousState.latestId ? records.get(previousState.latestId) : null;
+          if (previousRecord && now <= previousRecord.expiryAt + stepMs) {
+            state.phase = 'STANDBY'; state.direction = previousRecord.direction;
+            state.strong = previousRecord.strong; state.medium = previousRecord.medium || false;
+            state.strengthLevel = previousRecord.strengthLevel || (previousRecord.strong ? 'STRONG' : 'MEDIUM');
+            state.strengthLabel = previousRecord.strengthLabel || (previousRecord.strong ? '強' : '中');
+            state.confidencePct = previousRecord.confidencePct ?? state.confidencePct;
+            state.weightedScore = previousRecord.weightedScore; state.agreement = previousRecord.agreement;
+            state.latestId = previousRecord.id;
+            state.reason = '直前シグナルを保持中／新しい確定シグナル待ち（エントリー受付中ではありません）';
+          }
         } else if (now - result.entryAt > entryWindowMs || !result.checks.timing || result.stage !== 'READY' || !DIRECTIONS.has(result.signal)) {
           state.phase = 'STANDBY'; state.reason = '前回確定足の候補／次回判定待ち';
         } else if (result.signal !== candidate) {
