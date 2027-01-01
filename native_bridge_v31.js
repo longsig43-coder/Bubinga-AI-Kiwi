@@ -3743,12 +3743,19 @@
   }
   function bstLwRasterFitBodyPrice540(sourceBars,groups){
     const rows=bstLwNormalizeBars(sourceBars),candles=Array.isArray(groups)?groups:[];
-    const count=Math.min(rows.length,candles.length);
-    if(count<24)return null;
-    const rowOffset=rows.length-count,groupOffset=candles.length-count,samples=[];
+    if(rows.length<24||candles.length<24||rows.length<candles.length)return null;
+    // Align the visible candle sequence to its actual position in the retained
+    // OHLC history. Never assume the viewport is showing the newest candles:
+    // after a horizontal pan, tail-to-tail matching shifts every long MA.
+    const windowFit=bstLwRasterFitWindow(rows,candles);
+    if(!windowFit||!Number.isInteger(windowFit.start)||!Number.isInteger(windowFit.end)||
+       windowFit.start<0||windowFit.end>=rows.length||
+       windowFit.end-windowFit.start+1!==candles.length)return null;
+    const count=candles.length,rowOffset=windowFit.start,groupOffset=0,samples=[];
     for(let i=0;i<count;i++){
-      const row=rows[rowOffset+i],group=candles[groupOffset+i],y=bstLwPixelCloseFromCandle540(group);
-      if(Number.isFinite(Number(row?.c))&&Number.isFinite(y))samples.push({price:Number(row.c),y,time:row.t,rowIndex:rowOffset+i,groupIndex:groupOffset+i});
+      const row=rows[rowOffset+i],group=candles[i],y=bstLwPixelCloseFromCandle540(group);
+      if(Number.isFinite(Number(row?.c))&&Number.isFinite(y))
+        samples.push({price:Number(row.c),y,time:row.t,rowIndex:rowOffset+i,groupIndex:i});
     }
     if(samples.length<24)return null;
     const meanX=samples.reduce((a,p)=>a+p.price,0)/samples.length,meanY=samples.reduce((a,p)=>a+p.y,0)/samples.length;
@@ -3758,13 +3765,12 @@
     const slope=xy/xx,intercept=meanY-slope*meanX,r2=Math.max(0,Math.min(1,xy*xy/(xx*yy)));
     const errors=samples.map(p=>Math.abs(p.y-(intercept+slope*p.price))).sort((a,b)=>a-b);
     const medianError=errors[Math.floor(errors.length/2)];
-    const bodyHeights=candles.slice(groupOffset).map(g=>Math.max(1,Number(g?.y1)-Number(g?.y0))).filter(Number.isFinite).sort((a,b)=>a-b);
+    const bodyHeights=candles.map(g=>Math.max(1,Number(g?.y1)-Number(g?.y0))).filter(Number.isFinite).sort((a,b)=>a-b);
     const medianBody=bodyHeights.length?bodyHeights[Math.floor(bodyHeights.length/2)]:4;
     const last=samples.at(-1),lastError=Math.abs(last.y-(intercept+slope*last.price));
-    // Only project broker 5m prices when the visible candle bodies prove a
-    // reliable, downward price-to-pixel affine mapping on the same timeframe.
     if(!(slope<0)||r2<.78||medianError>Math.max(7,medianBody*2.2)||lastError>Math.max(10,medianBody*2.8))return null;
-    return {intercept,slope,r2,sampleCount:samples.length,medianError,lastError,rowOffset,groupOffset,rows};
+    return {intercept,slope,r2,sampleCount:samples.length,medianError,lastError,rowOffset,groupOffset,rows,
+      windowScore:Number(windowFit.score),windowMedian:Number(windowFit.median),windowR2:Number(windowFit.r2)};
   }
   function bstLwRasterFindBarIndex540(rows,time,interval){
     const list=Array.isArray(rows)?rows:[],target=Number(time);
