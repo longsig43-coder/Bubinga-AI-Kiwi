@@ -1791,7 +1791,7 @@
             try{await removeKinds(f.c,'stoch')}catch(_){}
           }
           const result=await preset(f.c,rawAction,f.owner||null);
-          const expected=action==='ma'?2:action==='bb'?1:action==='rsi'?1:action==='stoch'?1:3;
+          const expected=action==='ma'?4:action==='bb'?1:action==='rsi'?1:action==='stoch'?1:5;
           const created=result.length===expected&&result.every(x=>x.ok);
           if(!created){failures.push(String(f.symbol||f.label)+':CREATE');continue;}
           const verify=await verifyCreated203(f.c,action,result,beforePaneCount,action==='rsi'?5600:4800);
