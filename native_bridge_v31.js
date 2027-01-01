@@ -191,7 +191,7 @@
         let blob='';
         try{blob=JSON.stringify(st,(_k,v)=>typeof v==='function'?undefined:v)||'';}catch(_){blob='';}
         const txt=[st?.name,st?.title,st?.description,st?.shortDescription,st?.studyType,st?.type,st?.metaInfo?.name,st?.metaInfo?.description,st?.metaInfo?.shortDescription,blob].filter(Boolean).join(' ');
-        const isMA=/\bEMA\b|Exponential Moving Average|Moving Average Exponential|指数移動平均|moving_average_exponential|MovingAverageExponential|EMA@/i.test(txt);
+        const isMA=/\bEMA\b|Exponential Moving Average|Moving Average Exponential|Simple Moving Average|\bMoving Average\b|指数移動平均|moving_average_exponential|MovingAverageExponential|EMA@/i.test(txt);
         const isBB=/Bollinger Bands|ボリンジャー|\bBB\b|bollinger_bands|BollingerBands|BB@/i.test(txt);
         const isRSI=/Relative Strength Index|\bRSI\b|相対力指数|relative_strength_index/i.test(txt);
         const isStoch=/Stochastic|ストキャス|stochastic/i.test(txt);
@@ -209,12 +209,12 @@
   }
   async function countKinds666(chart,action){
     let n=0;
-    try{const all=await Promise.resolve(chart.getAllStudies?.()||[]);for(const st of all||[]){let blob='';try{blob=JSON.stringify(st,(_k,v)=>typeof v==='function'?undefined:v)||'';}catch(_){blob='';}const txt=[st?.name,st?.title,st?.description,st?.shortDescription,st?.studyType,st?.type,st?.metaInfo?.name,st?.metaInfo?.description,st?.metaInfo?.shortDescription,blob].filter(Boolean).join(' ');const isMA=/\bEMA\b|Exponential Moving Average|Moving Average Exponential|指数移動平均|moving_average_exponential|MovingAverageExponential|EMA@/i.test(txt),isBB=/Bollinger Bands|ボリンジャー|\bBB\b|bollinger_bands|BollingerBands|BB@/i.test(txt),isRSI=/Relative Strength Index|\bRSI\b|相対力指数|relative_strength_index/i.test(txt),isStoch=/Stochastic|ストキャス|stochastic/i.test(txt);if((action==='ma'&&isMA)||(action==='bb'&&isBB)||(action==='rsi'&&isRSI)||(action==='stoch'&&isStoch)||(action==='all'&&(isMA||isBB||isRSI||isStoch)))n++;}}catch(_){}return n;
+    try{const all=await Promise.resolve(chart.getAllStudies?.()||[]);for(const st of all||[]){let blob='';try{blob=JSON.stringify(st,(_k,v)=>typeof v==='function'?undefined:v)||'';}catch(_){blob='';}const txt=[st?.name,st?.title,st?.description,st?.shortDescription,st?.studyType,st?.type,st?.metaInfo?.name,st?.metaInfo?.description,st?.metaInfo?.shortDescription,blob].filter(Boolean).join(' ');const isMA=/\bEMA\b|Exponential Moving Average|Moving Average Exponential|Simple Moving Average|\bMoving Average\b|指数移動平均|moving_average_exponential|MovingAverageExponential|EMA@/i.test(txt),isBB=/Bollinger Bands|ボリンジャー|\bBB\b|bollinger_bands|BollingerBands|BB@/i.test(txt),isRSI=/Relative Strength Index|\bRSI\b|相対力指数|relative_strength_index/i.test(txt),isStoch=/Stochastic|ストキャス|stochastic/i.test(txt);if((action==='ma'&&isMA)||(action==='bb'&&isBB)||(action==='rsi'&&isRSI)||(action==='stoch'&&isStoch)||(action==='all'&&(isMA||isBB||isRSI||isStoch)))n++;}}catch(_){}return n;
   }
   async function createMA(chart){
     const out=[];
-    const emas=[[9,'#ffd400'],[20,'#00d9ff']];
-    for(const [len,color] of emas){
+    const emas=[[9,'#ffd400','ema'],[20,'#00d9ff','ema'],[100,'#ff9f43','sma'],[200,'#b58cff','sma']];
+    for(const [len,color,kind] of emas){
       let r={ok:false};
       const ov={
         'plot.color':color,'plot.linewidth':2,'plot.lineWidth':2,
@@ -225,10 +225,10 @@
       };
       // Exact built-in study name; named input object is required by the
       // current TradingView Advanced Charts API.
-      for(const nm of ['Moving Average Exponential','Exponential Moving Average','EMA']){
+      for(const nm of (kind==='sma'?['Moving Average','Simple Moving Average']:['Moving Average Exponential','Exponential Moving Average','EMA'])){
         r=await createOne(chart,nm,{length:len},ov); if(r.ok)break;
       }
-      out.push({kind:'ema',len,...r}); if(!r.ok)break;
+      out.push({kind,len,...r}); if(!r.ok)break;
     }
     return out;
   }
@@ -403,7 +403,7 @@
       for(const st of (Array.isArray(all)?all:[])){
         const txt=studyText278(st);
         const id=st?.id||st?.entityId||st?.studyId||st?.sourceId||'';
-        if(/\bEMA\b|Exponential Moving Average|Moving Average Exponential|指数移動平均|MovingAverageExponential|EMA@/i.test(txt))found.ma.push({kind:'ema',ok:true,existing:true,id:String(id)});
+        if(/\bEMA\b|Exponential Moving Average|Moving Average Exponential|Simple Moving Average|\bMoving Average\b|指数移動平均|MovingAverageExponential|EMA@/i.test(txt))found.ma.push({kind:'ema',ok:true,existing:true,id:String(id)});
         else if(/Bollinger Bands|ボリンジャー|\bBB\b|bollinger_bands|BollingerBands|BB@/i.test(txt))found.bb.push({kind:'bb',ok:true,existing:true,id:String(id)});
         else if(/Relative Strength Index|\bRSI\b|相対力指数|relative_strength_index/i.test(txt))found.rsi.push({kind:'rsi',ok:true,existing:true,id:String(id)});
         else if(/Stochastic|ストキャス|\bStoch\b|stochastic/i.test(txt))found.stoch.push({kind:'stoch',ok:true,existing:true,id:String(id)});
@@ -413,14 +413,14 @@
   }
   async function dedupeStudies409(chart){
     try{
-      const ex=await existingKinds278(chart),limits={ma:2,bb:1,rsi:1,stoch:1};let removed=0;
+      const ex=await existingKinds278(chart),limits={ma:4,bb:1,rsi:1,stoch:1};let removed=0;
       for(const g of Object.keys(limits)){const arr=Array.isArray(ex[g])?ex[g]:[];for(const it of arr.slice(limits[g])){const id=it?.id;if(id!=null&&id!==''){try{await Promise.resolve(chart.removeEntity?.(id));removed++;}catch(_){}}}}
       return removed;
     }catch(_){return 0;}
   }
 
   async function ensureGroup278(chart,group,existing,studyHost=null){
-    const need=group==='ma'?2:group==='bb'?1:group==='rsi'?1:1;
+    const need=group==='ma'?4:group==='bb'?1:group==='rsi'?1:1;
     const current=Array.isArray(existing[group])?existing[group].slice(0,need):[];
     if(current.length>=need){await ensureGroupVisible278(chart,current);return current;}
     await removeKinds(chart,group);
@@ -471,7 +471,7 @@
   // Stoch are applied strictly one after another.
   async function verifyCreated203(chart,action,result,beforePaneCount,timeout=4800){
     const ids=(Array.isArray(result)?result:[]).filter(x=>x&&x.ok&&x.id!=null).map(x=>x.id);
-    const expected=action==='ma'?{ma:2}:action==='bb'?{bb:1}:action==='rsi'?{rsi:1}:action==='stoch'?{stoch:1}:{ma:2,bb:1};
+    const expected=action==='ma'?{ma:4}:action==='bb'?{bb:1}:action==='rsi'?{rsi:1}:action==='stoch'?{stoch:1}:{ma:4,bb:1};
     const total=Object.values(expected).reduce((a,b)=>a+b,0);
     const until=Date.now()+Math.max(1200,timeout|0);
     let inspectable=false,lastCounts=null;
@@ -3492,7 +3492,7 @@
       Object.assign(svg.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',display:'block'});
     }catch(_){}
   }
-  // v4.12.12: the SVG overlay is viewport-fixed. On mobile, scrolling the
+  // v4.12.13: recover observation when Bubinga replaces chart canvases in-place. On mobile, scrolling the
   // page or Bubinga's nested chart container can move the canvas without
   // triggering ResizeObserver. Reposition the existing SVG from the live
   // canvas rectangle only; do not rescan pixels or rebuild indicator paths.
@@ -3550,21 +3550,29 @@
           if(container&&!bstLwParentMutationObservers540.has(container)&&typeof MutationObserver==='function'){
             const mo=new MutationObserver(records=>{
               let chartTreeChanged=false;
+              let canvasTreeChanged=false;
               for(const rec of records){
                 for(const node of [...(rec.addedNodes||[]),...(rec.removedNodes||[])]){
                   if(node?.nodeType!==1)continue;
-                  try{if(node.matches?.('.tv-lightweight-charts')||node.querySelector?.('.tv-lightweight-charts')){chartTreeChanged=true;break;}}catch(_){}
+                  try{
+                    if(node.matches?.('.tv-lightweight-charts')||node.querySelector?.('.tv-lightweight-charts')){chartTreeChanged=true;break;}
+                    // Bubinga can replace only its plot canvases while keeping
+                    // the Lightweight Charts root. Re-observe those new canvas
+                    // nodes as well; otherwise ResizeObserver remains attached
+                    // to detached canvases and later resizes go unnoticed.
+                    if(node.matches?.('canvas')||node.querySelector?.('canvas'))canvasTreeChanged=true;
+                  }catch(_){}
                 }
                 if(chartTreeChanged)break;
               }
               if(bstLwResizeTimer540)clearTimeout(bstLwResizeTimer540);
               bstLwResizeTimer540=setTimeout(()=>{
                 bstLwResizeTimer540=0;bstLwObserveRoots540();
-                // Bubinga replaces the chart root during instrument changes.
-                // Re-apply the last verified request only after the new root has
-                // had time to mount; do not touch currency-selection controls.
-                if(chartTreeChanged&&bstLwLastRequest540&&!document.hidden){
-                  const req={...bstLwLastRequest540,__layoutRefresh:Date.now(),__layoutReason:'chart-root-replaced'};
+                // A replaced root needs a longer mount delay; a canvas-only
+                // replacement can be refreshed quickly without a full rescan
+                // during the user's active gesture.
+                if((chartTreeChanged||canvasTreeChanged)&&bstLwLastRequest540&&!document.hidden){
+                  const req={...bstLwLastRequest540,__layoutRefresh:Date.now(),__layoutReason:chartTreeChanged?'chart-root-replaced':'chart-canvas-replaced'};
                   void bstLwDrainRequests540(req);
                 }
               },chartTreeChanged?900:180);
