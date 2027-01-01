@@ -1,10 +1,10 @@
-/* Bubinga Signal Desk + Integrated Currency Switcher v4.12.14 */
+/* Bubinga Signal Desk + Integrated Currency Switcher v4.12.15 */
 (function (g) {
   'use strict';
   if (typeof document === 'undefined' || window.top !== window || g.BAI_SIGNAL_MONITOR ||
       document.getElementById('bai-app') || !g.BubingaSignalMonitor) return;
 
-  const VERSION = '4.12.14';
+  const VERSION = '4.12.15';
   const STORAGE_KEY = 'bai_signal_monitor_v1';
   const OTC_KEY = 'bai_allow_otc_broker_429';
   const SYMBOLS = ['GBP/JPY', 'USD/JPY', 'EUR/USD', 'EUR/JPY', 'AUD/JPY', 'LATAM', 'BIN IDX', 'ASIA'];
@@ -693,7 +693,7 @@
     if (!state || state.symbol!==context.symbol || String(state.assetId)!==String(context.assetId) || state.horizon!==context.horizon) {
       return {phase:'BASELINE',reason:'次の新しい確定足から記録します',direction:'WAIT'};
     }
-    if (state.phase==='ENTRY' && now-state.entryAt>10000) return {...state,phase:state.candidate==='HIGH'||state.candidate==='LOW'?'STANDBY':'WAIT',direction:'WAIT',reason:'サイン確認時間終了。直近確定足の参考候補です。次の確定を待ちます'};
+    if (state.phase==='ENTRY' && now-state.entryAt>10000) return {...state,phase:state.direction==='HIGH'||state.direction==='LOW'?'STANDBY':'WAIT',direction:state.direction,reason:'直前シグナル保持：受付終了／次の確定シグナル待ち（現在エントリー受付中ではありません）'};
     return state;
   }
   function renderFooter() {
