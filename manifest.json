@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
-  "name": "Bubinga AI Signal — Kiwi v4.12.12",
-  "version": "4.12.12",
+  "name": "Bubinga AI Signal — Kiwi v4.12.29",
+  "version": "4.12.29",
   "description": "Bubinga chart timeframe-aware analysis. No automatic trading.",
   "permissions": [
     "storage",
@@ -83,6 +83,6 @@
     "asset_discovery.js"
   ],
   "browser_action": {
-    "default_title": "Bubinga AI 4.12.12"
+    "default_title": "Bubinga AI 4.12.29"
   }
 }
