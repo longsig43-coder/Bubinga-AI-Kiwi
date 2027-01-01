@@ -38,9 +38,9 @@ jobs:
           sha256sum dist/Bubinga_AI_Kiwi_v${VERSION}_install.zip > dist/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Bubinga_AI_Kiwi_v${{ env.VERSION }}_install
+          name: Bubinga_AI_Kiwi_v4.12.14_install
           path: |
-            dist/Bubinga_AI_Kiwi_v${VERSION}_install.zip
+            dist/Bubinga_AI_Kiwi_v*_install.zip
             dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
