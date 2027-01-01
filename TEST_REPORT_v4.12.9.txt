@@ -1,0 +1,14 @@
+v4.12.9 静的検査レポート
+
+変更:
+- manifest.json の version/name/browser_action.default_title を 4.12.9 に統一。
+- v4.12.8 のトレンド線補助ロジック、v4.12.7 のライブシグナル優先ロジックは維持。
+- 通貨切り替え、シグナル閾値、MA/BB計算式、売買実行処理は変更していない。
+
+検査:
+- 全ルート JavaScript ファイルの node --check
+- manifest JSON の構文とバージョン一致
+- ZIP 整合性
+- currency_switcher.js のSHA-1 Git blob ID照合
+
+実機のKiwi/Bubinga表示確認は未実施。

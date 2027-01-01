@@ -1,0 +1,6 @@
+v4.12.10 静的検査レポート
+
+- raster render cache key includes latest signal direction/time/score and verified quote-match state.
+- no changes to currency switcher, MA/BB formulas, signal thresholds, or entry logic.
+- JavaScript syntax, manifest, archive integrity and currency switcher Git blob ID checked.
+- live Kiwi/Bubinga device verification not performed.

@@ -1,0 +1,15 @@
+v4.12.7 静的検査レポート
+
+変更箇所: ai_panel.js / nativeLightweightPayload527()
+- 重複キーの優先度を修正。検証済み kind=live を kind=monitor および保存済み履歴より優先。
+- 決着済み○/×/△は従来どおりこの矢印レイヤーから除外。
+- entry / assetId / interval / horizon の一致条件、時刻・価格の照合、シグナル判定基準は変更なし。
+
+検査項目
+- 全ルートJavaScriptファイルの node --check
+- manifest.json のJSON構文・バージョン・表示名
+- ライブ優先の重複整理ロジックを使った競合ケース検査
+- ZIP整合性・アーカイブ内ルート構成
+- currency_switcher.js のGit blob SHA-1がv4.12.3基準と一致すること
+
+実機テスト: 未実施（ユーザーのPixel 7a / Kiwi / Bubinga環境で要確認）

@@ -1,0 +1,22 @@
+Bubinga AI Kiwi v4.12.5 - Validation Report
+
+Implemented: conservative latest-candle direction marker in the pixel-aligned fallback only.
+
+Marker safety gates:
+- Live chart C quote must match one of the recent source bars.
+- Latest source bar close must independently match live C quote.
+- Signal direction must be HIGH or LOW.
+- Signal entry timestamp must fall within the latest source bar window (bounded by chart interval).
+- Otherwise no arrow is drawn and a diagnostic reason is returned.
+
+Automated checks:
+- All root JavaScript files pass node --check.
+- Manifest reports version 4.12.5.
+- ZIP integrity passes.
+- currency_switcher.js SHA-256 is identical to v4.12.4.
+- Static assertions confirm the marker is gated by live quote, latest bar, and timestamp checks.
+
+Limitations:
+- No full browser DOM/canvas simulation is available here.
+- No live Pixel 7a / Kiwi / Bubinga chart test has been performed.
+- Marker intentionally suppressed when mapping cannot be proven.

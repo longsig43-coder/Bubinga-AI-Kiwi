@@ -1,0 +1,7 @@
+v4.12.12 検査結果
+- ルートJSファイル構文検査
+- manifest JSON / version確認
+- AIパネル・Signal Desk表示バージョン確認
+- document capture scroll / visualViewport scroll・resize登録確認
+- currency_switcher.js 無変更
+- 実機動作は未検証

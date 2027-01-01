@@ -1,0 +1,6 @@
+v4.12.11 静的検査レポート
+
+変更: manifest、AIパネル表示、診断出力、Signal Deskのバージョン表記を4.12.11に統一。
+
+検査: 全ルートJavaScriptのnode --check、manifest JSON、バージョン表記、ZIP整合性、currency_switcher.js Git blob SHA-1。
+実機Kiwi/Bubingaでの表示確認は未実施。

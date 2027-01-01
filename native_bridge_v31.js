@@ -2915,6 +2915,12 @@
       // A settled outcome replaces the entry arrow on the same candle.
       if(old&&old.kind==='result'&&item.kind!=='result')return;
       if(old&&item.kind==='result'){groups.set(time,{time,...item});return}
+      // A current live signal must win over an older journal/monitor arrow
+      // mapped to the same candle. Otherwise the latest direction can be
+      // silently hidden by whichever historical mark happened to arrive first.
+      if(old&&item.sourceKind==='live'&&old.sourceKind!=='live'){
+        groups.set(time,{time,...item});return;
+      }
       if(!old)groups.set(time,{time,...item});
     };
     for(const m of (Array.isArray(items)?items:[])){
@@ -2925,8 +2931,10 @@
       const t=nearestTime(m.entry,price,'o');
       const video=m.kind==='STLR'||m.kind==='ZONE',score=Number(m.prob),scoreText=video&&Number.isFinite(score)?Math.round(score)+'%':'';
       const glyph=dir==='HIGH'?'▲':'▼',prefix=m.kind==='ZONE'?'CZ':'ST';
-      add(t,{kind:'signal',position:dir==='HIGH'?'belowBar':'aboveBar',
-        color:dir==='HIGH'?'#18F0A3':'#FF7189',shape:dir==='HIGH'?'arrowUp':'arrowDown',text:video?(prefix+glyph+(scoreText?' '+scoreText:'')):glyph});
+      const live=m.kind==='live';
+      add(t,{kind:'signal',sourceKind:String(m.kind||''),position:dir==='HIGH'?'belowBar':'aboveBar',
+        color:dir==='HIGH'?'#18F0A3':'#FF7189',shape:dir==='HIGH'?'arrowUp':'arrowDown',
+        text:live?('NOW '+glyph):(video?(prefix+glyph+(scoreText?' '+scoreText:'')):glyph)});
     }
     return [...groups.values()].sort((a,b)=>a.time-b.time)
       .map(g=>({time:g.time,position:g.position,color:g.color,shape:g.shape,text:g.text})).slice(-60);
@@ -3328,6 +3336,36 @@
       out[key]=rows.slice(pair.a.index).map((q,offset)=>({time:q.t,value:pair.a.price+pair.slope*offset})).filter(q=>Number.isFinite(q.value));
     };
     buildTrend(highs,'trendResistance','high');buildTrend(lows,'trendSupport','low');
+    // v4.12.8: when the strict confirmed-pivot pair search finds no line,
+    // try a conservative two-half swing pair. The same slope, projection,
+    // and candle-breach checks are applied before any fallback line is drawn.
+    const buildTrendFallback=(side,key)=>{
+      if(out[key].length||rows.length<30)return;
+      const split=Math.max(4,Math.floor(rows.length/2)),pick=(from,to)=>{
+        let index=from;
+        for(let i=from+1;i<to;i++){
+          if(side==='high'?Number(rows[i]?.h)>Number(rows[index]?.h):Number(rows[i]?.l)<Number(rows[index]?.l))index=i;
+        }
+        const b=rows[index];
+        return b?{index,time:b.t,price:Number(side==='high'?b.h:b.l),prominence:0}:null;
+      };
+      const a=pick(0,split),b=pick(split,rows.length);
+      if(!a||!b||b.index-a.index<Math.max(8,Math.floor(rows.length*.12)))return;
+      const slope=(b.price-a.price)/(b.index-a.index),tolerance=Math.max(atr*.22,Math.abs(current)*.000015);
+      const projected=a.price+slope*(rows.length-1-a.index);
+      if(!Number.isFinite(projected)||(side==='high'&&(slope>atr*.015||projected<current-tolerance))||
+        (side==='low'&&(slope< -atr*.015||projected>current+tolerance)))return;
+      let violations=0;
+      for(let k=a.index;k<rows.length;k++){
+        const line=a.price+slope*(k-a.index),edge=Number(side==='high'?rows[k]?.h:rows[k]?.l);
+        if(Number.isFinite(edge)&&(side==='high'?edge-line:line-edge)>tolerance)violations++;
+      }
+      if(violations>Math.max(1,Math.floor((rows.length-a.index)*.06)))return;
+      out[key]=rows.slice(a.index).map((q,offset)=>({time:q.t,value:a.price+slope*offset})).filter(q=>Number.isFinite(q.value));
+      if(out[key].length>=2)out.meta[key+'Fallback']='TWO_HALF_SWING_VALIDATED';
+      else out[key]=[];
+    };
+    buildTrendFallback('high','trendResistance');buildTrendFallback('low','trendSupport');
     buildLevel(chosenHigh,'resistance');buildLevel(chosenLow,'support');
     return out;
   }
@@ -3454,6 +3492,18 @@
       Object.assign(svg.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',display:'block'});
     }catch(_){}
   }
+  // v4.12.12: the SVG overlay is viewport-fixed. On mobile, scrolling the
+  // page or Bubinga's nested chart container can move the canvas without
+  // triggering ResizeObserver. Reposition the existing SVG from the live
+  // canvas rectangle only; do not rescan pixels or rebuild indicator paths.
+  let bstLwPositionFrame540=0;
+  function bstLwSchedulePositionSync540(){
+    if(bstLwPositionFrame540)return;
+    bstLwPositionFrame540=requestAnimationFrame(()=>{
+      bstLwPositionFrame540=0;
+      try{for(const root of bstLwVisibleRoots540())bstLwRepositionExisting540(root)}catch(_){}
+    });
+  }
   function bstLwCleanupOrphanOverlays540(){
     try{
       for(const svg of document.querySelectorAll('svg[data-bst539-pixel-indicators],svg[data-bst528-raster-overlay],svg[data-bst488-calibrated-overlay],svg[data-bst489-candle-overlay]')){
@@ -3563,7 +3613,10 @@
   document.addEventListener('touchend',bstLwRasterInvalidateFromEvent540,{capture:true,passive:true});
   document.addEventListener('touchcancel',bstLwRasterInvalidateFromEvent540,{capture:true,passive:true});
   document.addEventListener('wheel',bstLwRasterInvalidateFromEvent540,{capture:true,passive:true});
-  window.addEventListener('resize',()=>{try{for(const root of document.querySelectorAll('.tv-lightweight-charts'))bstLwScheduleRestore540(root,'window-resize');bstLwObserveRoots540()}catch(_){}},{passive:true});
+  window.addEventListener('resize',()=>{try{for(const root of document.querySelectorAll('.tv-lightweight-charts'))bstLwScheduleRestore540(root,'window-resize');bstLwObserveRoots540();bstLwSchedulePositionSync540()}catch(_){}},{passive:true});
+  // Capture nested scrolling too (mobile chart panes can scroll independently).
+  document.addEventListener('scroll',bstLwSchedulePositionSync540,{capture:true,passive:true});
+  try{const vv=window.visualViewport;if(vv){vv.addEventListener('scroll',bstLwSchedulePositionSync540,{passive:true});vv.addEventListener('resize',bstLwSchedulePositionSync540,{passive:true});}}catch(_){}
   try{bstLwObserveRoots540()}catch(_){}
   function bstLwRasterSignature(req,canvas,groups,rect,extra=''){
     const tail=Array.isArray(req?.sourceBars)?req.sourceBars.slice(-3).map(b=>[b?.t,b?.o,b?.h,b?.l,b?.c].join(':')).join('|'):'';
@@ -3713,7 +3766,7 @@
     }
     return best?[{x:Number(best.a.x),y:Number(best.a.y)},{x:best.lastX,y:best.projectedY}]:[];
   }
-    function bstLwRasterDrawBodyAligned540(req,root,candidate,items,interval,sourceInterval,fitFailure,sourceBars=[]){
+    function bstLwRasterDrawBodyAligned540(req,root,candidate,items,interval,sourceInterval,fitFailure,sourceBars=[],liveQuoteMatches=false,quoteClose=NaN){
     try{
       const canvas=candidate?.canvas,groups=candidate?.groups||[];
       if(!canvas||!canvas.isConnected||groups.length<24)return {ok:false,reason:'VISIBLE_BODY_GROUPS_INSUFFICIENT',candles:groups.length,fitFailure};
@@ -3756,9 +3809,21 @@
       ];
       const parent=document.body||document.documentElement;if(!parent)return {ok:false,reason:'FRAME_BODY_NOT_READY'};
       const htfTail=(Array.isArray(req?.higherTimeframeBars)?req.higherTimeframeBars.slice(-3).map(b=>[b?.t,b?.h,b?.l,b?.c].join(':')).join('|'):'');
+      // The raster cache must also track the live marker inputs. Candle pixels
+      // can remain unchanged while a new signal arrives; omitting these fields
+      // would return an old SVG and hide the new direction marker.
+      const cacheSignal=(Array.isArray(items)?items:[]).filter(m=>{
+        const dir=String(m?.dir||'').toUpperCase(),entry=bstLwTime(m?.entry);
+        return ['HIGH','LOW'].includes(dir)&&Number.isFinite(entry);
+      }).sort((a,b)=>bstLwTime(b?.entry)-bstLwTime(a?.entry))[0];
+      const cacheLatestBar=Array.isArray(sourceBars)&&sourceBars.length?bstLwNormalizeBars(sourceBars).at(-1):null;
+      const cacheQuoteMatches=!!liveQuoteMatches&&Number.isFinite(Number(quoteClose))&&!!cacheLatestBar&&
+        Math.abs(Number(cacheLatestBar.c)-Number(quoteClose))<=Math.max(Math.abs(Number(quoteClose))*.00003,Number(cacheLatestBar.h-cacheLatestBar.l)*1.5,1e-8);
+      const markerCacheKey=[String(cacheSignal?.dir||''),Number.isFinite(bstLwTime(cacheSignal?.entry))?bstLwTime(cacheSignal?.entry):'',
+        cacheSignal?.confidence??cacheSignal?.score??'',cacheQuoteMatches?1:0].join(':');
       const signature=[String(req?.target||''),canvas.width,canvas.height,Math.round(rect.left),Math.round(rect.top),
         Math.round(interval||0),valid.length,valid.slice(-5).map(q=>q.x.toFixed(1)+':'+q.y.toFixed(1)).join('|'),
-        req?.indicatorsEnabled,req?.nativeStudiesPresent?.ma,req?.nativeStudiesPresent?.bb,htfTail].join('~');
+        req?.indicatorsEnabled,req?.nativeStudiesPresent?.ma,req?.nativeStudiesPresent?.bb,htfTail,markerCacheKey].join('~');
       const cached=bstLwRasterRenderCache.get(root);
       if(cached&&cached.signature===signature&&cached.svg?.isConnected)return {...cached.result,cached:true};
       let svg=bstLwRasterSvgByRoot.get(root);
@@ -3769,6 +3834,31 @@
       Object.assign(svg.style,{position:'fixed',left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px',
         overflow:'hidden',pointerEvents:'none',zIndex:'2147483000',display:'block',visibility:'visible'});
       let indicatorLines=0,indicatorPoints=0;const paths={};
+      // Draw only the newest direction marker in the pixel-only fallback, and
+      // only when the live quote independently matches recent source OHLC.
+      // Historical timestamps are deliberately suppressed here because this
+      // fallback does not prove full viewport-to-feed time alignment.
+      let latestSignalMarkerCount=0,latestSignalMarkerReason='NO_CURRENT_SIGNAL';
+      if(liveQuoteMatches&&Number.isFinite(Number(quoteClose))&&valid.length&&Array.isArray(sourceBars)&&sourceBars.length){
+        const latestBar=bstLwNormalizeBars(sourceBars).at(-1),latestBody=valid.at(-1);
+        const latestBarMatches=!!latestBar&&Math.abs(Number(latestBar.c)-Number(quoteClose))<=Math.max(Math.abs(Number(quoteClose))*.00003,Number(latestBar.h-latestBar.l)*1.5,1e-8);
+        const currentSignals=(Array.isArray(items)?items:[]).filter(m=>{
+          const dir=String(m?.dir||'').toUpperCase();if(!['HIGH','LOW'].includes(dir))return false;
+          const entry=bstLwTime(m?.entry);if(!Number.isFinite(entry)||!Number.isFinite(Number(latestBar?.t)))return false;
+          return Math.abs(entry-Number(latestBar.t))<=Math.max(10,Number(interval)||60);
+        }).sort((a,b)=>bstLwTime(b?.entry)-bstLwTime(a?.entry));
+        const signal=currentSignals.at(0);
+        if(signal&&latestBar&&latestBody&&latestBarMatches){
+          const dir=String(signal.dir).toUpperCase(),x=cssX(latestBody.x);
+          const closeY=cssY(latestBody.y);
+          const y=dir==='HIGH'?Math.min(rect.height-14,closeY+16):Math.max(14,closeY-16);
+          const color=dir==='HIGH'?'#35e6a1':'#ff8192',glyph=dir==='HIGH'?'▲':'▼';
+          const g=bstLwRasterSvgEl('g',{'data-bst-current-signal':'1'},svg);
+          bstLwRasterSvgEl('circle',{cx:x,cy:y,r:10,fill:'#102235',stroke:color,'stroke-width':2},g);
+          bstLwRasterSvgEl('text',{x,y:y+.5,'text-anchor':'middle','dominant-baseline':'central',fill:color,'font-size':12,'font-weight':'900','font-family':'Arial,sans-serif'},g).textContent=glyph;
+          latestSignalMarkerCount=1;latestSignalMarkerReason='LIVE_QUOTE_AND_ENTRY_TIME_MATCHED';
+        }else latestSignalMarkerReason=latestBarMatches?'NO_SIGNAL_MATCHING_LATEST_BAR':'LATEST_BAR_PRICE_NOT_MATCHED';
+      }else latestSignalMarkerReason='LIVE_QUOTE_NOT_VERIFIED';
       if(req?.indicatorsEnabled!==false){
         for(const [name,points,color,width,dash] of definitions){
           const d=bstLwSmoothPath539(points,maxGap);
@@ -3870,7 +3960,8 @@
         }):{lines:0,levels:0,trends:0};
       const indicatorsExpected=Math.abs(Number(interval)-60)<1&&req?.indicatorsEnabled!==false;
       const indicatorsOk=!indicatorsExpected||indicatorLines>=3;
-      const result={ok:indicatorsOk,indicatorsOk,marksOk:items.length===0,
+      const result={ok:indicatorsOk,indicatorsOk,marksOk:items.length===0||latestSignalMarkerCount>0,
+        latestSignalMarkerCount,latestSignalMarkerReason,
         mode:'VISIBLE_CANDLE_BODY_PIXEL_ALIGNED',api:'visible-candle-body-pixels',target:String(req?.target||''),interval,sourceInterval,
         root:{width:Math.round(rect.width),height:Math.round(rect.height)},bars:valid.length,totalBars:valid.length,
         candlesDetected:groups.length,bodyCandles:valid.length,bodyRatio:Number(ratio.toFixed(3)),
@@ -3938,7 +4029,7 @@
           .sort((a,b)=>(b.bodyCount*b.bodyRatio)-(a.bodyCount*a.bodyRatio));
         const best=pixelCandidates[0],second=pixelCandidates[1];
         if(best&&(!second||(best.bodyCount*best.bodyRatio-second.bodyCount*second.bodyRatio)>=Math.max(3,best.bodyCount*.055))){
-          const pixelResult=bstLwRasterDrawBodyAligned540(req,root,best,items,interval,sourceInterval,'PRICE_TIME_ALIGNMENT_FAILED',bars);
+          const pixelResult=bstLwRasterDrawBodyAligned540(req,root,best,items,interval,sourceInterval,'PRICE_TIME_ALIGNMENT_FAILED',bars,liveQuoteMatches,quoteClose);
           if(pixelResult.ok)return pixelResult;
         }
         const bestGroups=Math.max(0,...canvasCandidates.map(x=>x.groups.length));
