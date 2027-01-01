@@ -3256,7 +3256,7 @@
     const {highs,lows}=bstLwBarPivots(rows),current=Number(rows.at(-1)?.c),atr=bstLwAtr540(rows);
     if(!Number.isFinite(current)||!Number.isFinite(atr)||atr<=0)return out;
     const selectLevel=(points,side)=>{
-      const minGap=Math.max(atr*1.15,Math.abs(current)*.00006),softGap=Math.max(atr*.62,Math.abs(current)*.000035);
+      const minGap=Math.max(atr*1.15,Math.abs(current)*.00006),softGap=Math.max(atr*.95,Math.abs(current)*.00005);
       const maxGap=Math.max(atr*12,Math.abs(current)*.012);
       const score=p=>{
         const distance=side==='high'?p.price-current:current-p.price;
@@ -3382,7 +3382,7 @@
     const pivots=bstLwBarPivots(source),current=Number(source.at(-1)?.c),atr=bstLwAtr540(source);
     const fallbackLevel=side=>{
       const points=(side==='high'?pivots.highs:pivots.lows).filter(p=>Number.isFinite(Number(p?.price)));
-      const softGap=Math.max(atr*.62,Math.abs(current)*.000035),maxGap=Math.max(atr*12,Math.abs(current)*.012);
+      const softGap=Math.max(atr*.95,Math.abs(current)*.00005),maxGap=Math.max(atr*12,Math.abs(current)*.012);
       return points.filter(p=>{const d=side==='high'?Number(p.price)-current:current-Number(p.price);return d>=softGap&&d<=maxGap;})
         .sort((a,b)=>Math.abs(Number(a.price)-current)-Math.abs(Number(b.price)-current))[0]||null;
     };
