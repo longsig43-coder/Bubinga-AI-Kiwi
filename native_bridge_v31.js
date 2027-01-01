@@ -471,7 +471,7 @@
   // Stoch are applied strictly one after another.
   async function verifyCreated203(chart,action,result,beforePaneCount,timeout=4800){
     const ids=(Array.isArray(result)?result:[]).filter(x=>x&&x.ok&&x.id!=null).map(x=>x.id);
-    const expected=action==='ma'?{ma:2}:action==='bb'?{bb:1}:action==='rsi'?{rsi:1}:action==='stoch'?{stoch:1}:{ma:2,bb:1};
+    const expected=action==='ma'?{ma:4}:action==='bb'?{bb:1}:action==='rsi'?{rsi:1}:action==='stoch'?{stoch:1}:{ma:4,bb:1};
     const total=Object.values(expected).reduce((a,b)=>a+b,0);
     const until=Date.now()+Math.max(1200,timeout|0);
     let inspectable=false,lastCounts=null;
