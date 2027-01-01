@@ -2811,7 +2811,7 @@
     // Calculate with the full available history up to endAt, but return only
     // the latest 50 points for every visible indicator series.
     const rows=Array.isArray(bars)?bars:[];
-    const out={ema9:[],ema20:[],bbUpper:[],bbMid:[],bbLower:[]};
+    const out={ema9:[],ema20:[],sma100:[],sma200:[],bbUpper:[],bbMid:[],bbLower:[]};
     const last=Number.isInteger(endAt)?Math.min(rows.length-1,Math.max(-1,endAt)):rows.length-1;
     const first=Math.max(0,last-49);
     const ema=(period)=>{
@@ -2825,6 +2825,8 @@
       return a;
     };
     out.ema9=ema(9);out.ema20=ema(20);
+    const sma=(period)=>{const a=[];if(!rows.length||last<period-1)return a;let sum=0;for(let i=0;i<=last;i++){const c=Number(rows[i]?.c);if(!Number.isFinite(c))continue;sum+=c;if(i>=period)sum-=Number(rows[i-period]?.c)||0;if(i>=period-1&&i>=first)a.push({time:rows[i].t,value:sum/period});}return a;};
+    out.sma100=sma(100);out.sma200=sma(200);
     let sum=0,sumSq=0;const win=[];
     for(let i=0;i<=last;i++){
       const close=Number(rows[i]?.c);if(!Number.isFinite(close))continue;
@@ -3820,9 +3822,14 @@
         const variance=w.reduce((a,p)=>a+(p.y-mean)**2,0)/20,sd=Math.sqrt(Math.max(0,variance)),p=closePoints[i];
         middle.push({x:p.x,y:mean});upper.push({x:p.x,y:mean-2*sd});lower.push({x:p.x,y:mean+2*sd});
       }
+      const sma=(period)=>{const out=[];let total=0;for(let i=0;i<closePoints.length;i++){total+=closePoints[i].y;if(i>=period)total-=closePoints[i-period].y;if(i>=period-1&&i>=indicatorStart)out.push({x:closePoints[i].x,y:total/period});}return out;};
+      const sma100=sma(100),sma200=sma(200);
       const native=req?.nativeStudiesPresent||{},oneMinuteOnly=Math.abs(Number(interval)-60)<1,definitions=[
         ...(oneMinuteOnly&&req?.indicatorsEnabled!==false&&native.ma!==true?[
           ['EMA9',ema9,'#FFD84D',2.8,''],['EMA20',ema20,'#24D8D0',2.6,'']
+        ]:[]),
+        ...(oneMinuteOnly&&req?.indicatorsEnabled!==false?[
+          ['SMA100',sma100,'#FF9F43',2.4,''],['SMA200',sma200,'#B58CFF',2.6,'']
         ]:[]),
         ...(oneMinuteOnly&&req?.indicatorsEnabled!==false&&native.bb!==true&&!req?.hideBb?[
           ['BB上限',upper,'#AFA0FF',1.5,''],['BB中央',middle,'#E3DCFF',1.25,'6 4'],['BB下限',lower,'#AFA0FF',1.5,'']
@@ -3986,7 +3993,7 @@
         mode:'VISIBLE_CANDLE_BODY_PIXEL_ALIGNED',api:'visible-candle-body-pixels',target:String(req?.target||''),interval,sourceInterval,
         root:{width:Math.round(rect.width),height:Math.round(rect.height)},bars:valid.length,totalBars:valid.length,
         candlesDetected:groups.length,bodyCandles:valid.length,bodyRatio:Number(ratio.toFixed(3)),
-        indicatorLines,indicatorPoints,indicatorCounts:{ema9:ema9.length,ema20:ema20.length,bbUpper:upper.length,bbMid:middle.length,bbLower:lower.length},
+        indicatorLines,indicatorPoints,indicatorCounts:{ema9:ema9.length,ema20:ema20.length,sma100:sma100.length,sma200:sma200.length,bbUpper:upper.length,bbMid:middle.length,bbLower:lower.length},
         structureLines:structure.lines,structureLevels:structure.levels,trendLines:structure.trends,
         structureContext:currentMeta.context||null,structureLevelsDetail:bstLwStructureLevelsSummary540(currentMeta),
         higherTimeframeBars:higherStructure.barCount,higherTimeframeLines:higherStructureDraw.lines,higherTimeframeLevels:higherStructureDraw.levels,higherTimeframeTrends:higherStructureDraw.trends,
@@ -4075,7 +4082,7 @@
       const yOf=price=>(fit.intercept+fit.slope*price)*rect.height/canvas.height;
       const displayStart=Math.max(fit.start,fit.end-49),barsWindow=bars.slice(displayStart,fit.end+1),features=bstLwIndicators(bars,fit.end),featureMaps={};
       for(const [key,arr] of Object.entries(features))if(Array.isArray(arr))featureMaps[key]=new Map(arr.filter(q=>Number.isFinite(Number(q.value))).map(q=>[q.time,q.value]));
-      const native=req?.nativeStudiesPresent||{},oneMinuteOnly=Math.abs(Number(interval)-60)<1,defs=[...(oneMinuteOnly&&req?.indicatorsEnabled!==false&&native.ma!==true?[['ema9','#FFD84D',2.8,''],['ema20','#24D8D0',2.6,'']]:[]),...(oneMinuteOnly&&req?.indicatorsEnabled!==false&&native.bb!==true&&!req?.hideBb?[['bbUpper','#AFA0FF',1.45,''],['bbMid','#E3DCFF',1.25,'6 4'],['bbLower','#AFA0FF',1.45,'']]:[])];
+      const native=req?.nativeStudiesPresent||{},oneMinuteOnly=Math.abs(Number(interval)-60)<1,defs=[...(oneMinuteOnly&&req?.indicatorsEnabled!==false&&native.ma!==true?[['ema9','#FFD84D',2.8,''],['ema20','#24D8D0',2.6,'']]:[]),...(oneMinuteOnly&&req?.indicatorsEnabled!==false?[['sma100','#FF9F43',2.4,''],['sma200','#B58CFF',2.6,'']]:[]),...(oneMinuteOnly&&req?.indicatorsEnabled!==false&&native.bb!==true&&!req?.hideBb?[['bbUpper','#AFA0FF',1.45,''],['bbMid','#E3DCFF',1.25,'6 4'],['bbLower','#AFA0FF',1.45,'']]:[])];
       let indicatorPoints=0,indicatorLines=0;const indicatorPaths={};
       const candleGaps=groups.slice(1).map((g,i)=>g.cx-groups[i].cx).filter(x=>x>=3&&x<canvas.width*.25).sort((a,b)=>a-b);
       const medianSpacing=candleGaps.length?candleGaps[Math.floor(candleGaps.length/2)]:Math.max(8,canvas.width/Math.max(20,groups.length));
@@ -4138,11 +4145,11 @@
       const indicatorsExpected=req?.indicatorsEnabled!==false&&Math.abs(Number(interval)-60)<1;
       const indicatorsOk=!indicatorsExpected||indicatorLines>=1,marksOk=items.length===0||markerCount>0;
       const mode=!indicatorsExpected?'RASTER_MARKERS_ONLY':'DOM_RASTER_OVERLAY';
-      const result={ok:indicatorsOk,indicatorsOk,marksOk,mode,api:'canvas-pixel-calibrated-svg',target:String(req?.target||''),root:{width:Math.round(rect.width),height:Math.round(rect.height)},bars:barsWindow.length,totalBars:bars.length,interval,sourceInterval,candlesDetected:groups.length,matchedStart:fit.start,matchedEnd:fit.end,projection:{method:fit.source||'OHLC_PIXEL_REGRESSION',medianErrorPx:Number(fit.median.toFixed(2)),meanErrorPx:Number(fit.mean.toFixed(2)),r2:Number(fit.r2.toFixed(4)),directionMatch:Number(fit.directionMatch.toFixed(4))},indicatorLines,indicatorPoints,indicatorCounts:{ema9:featureMaps.ema9.size,ema20:featureMaps.ema20.size,bbUpper:featureMaps.bbUpper.size,bbMid:featureMaps.bbMid.size,bbLower:featureMaps.bbLower.size},markerCount,entryCount,resultCount,structureLines:structure.lines,structureLevels:structure.levels,trendLines:structure.trends,
+      const result={ok:indicatorsOk,indicatorsOk,marksOk,mode,api:'canvas-pixel-calibrated-svg',target:String(req?.target||''),root:{width:Math.round(rect.width),height:Math.round(rect.height)},bars:barsWindow.length,totalBars:bars.length,interval,sourceInterval,candlesDetected:groups.length,matchedStart:fit.start,matchedEnd:fit.end,projection:{method:fit.source||'OHLC_PIXEL_REGRESSION',medianErrorPx:Number(fit.median.toFixed(2)),meanErrorPx:Number(fit.mean.toFixed(2)),r2:Number(fit.r2.toFixed(4)),directionMatch:Number(fit.directionMatch.toFixed(4))},indicatorLines,indicatorPoints,indicatorCounts:{ema9:featureMaps.ema9.size,ema20:featureMaps.ema20.size,sma100:featureMaps.sma100.size,sma200:featureMaps.sma200.size,bbUpper:featureMaps.bbUpper.size,bbMid:featureMaps.bbMid.size,bbLower:featureMaps.bbLower.size},markerCount,entryCount,resultCount,structureLines:structure.lines,structureLevels:structure.levels,trendLines:structure.trends,
         structureContext:structureMeta.context||null,structureLevelsDetail:bstLwStructureLevelsSummary540(structureMeta),
         higherTimeframeBars:higherStructure.barCount,higherTimeframeLines:higherStructureDraw.lines,higherTimeframeLevels:higherStructureDraw.levels,higherTimeframeTrends:higherStructureDraw.trends,
         higherTimeframeContext:higherStructure.context||null,higherTimeframeLevelsDetail:higherStructure.levels||bstLwStructureLevelsSummary540(higherStructure.meta||{}),
-        requestedMarks:items.length,offscreenMarkerCount,offscreenEntryCount,offscreenResultCount,maBbVisible:indicatorsExpected,reason:!indicatorsOk?'EMA9_LINE_NOT_RENDERED':!marksOk?'NO_VISIBLE_MARKERS_IN_VIEW':'',indicatorAvailability:{ema9:indicatorsExpected&&featureMaps.ema9.size>=1,ema20:indicatorsExpected&&featureMaps.ema20.size>=1,bb:indicatorsExpected&&featureMaps.bbUpper.size>=1&&featureMaps.bbMid.size>=1&&featureMaps.bbLower.size>=1},indicatorMinimums:{ema9:9,ema20:20,bb:20}};
+        requestedMarks:items.length,offscreenMarkerCount,offscreenEntryCount,offscreenResultCount,maBbVisible:indicatorsExpected,reason:!indicatorsOk?'EMA9_LINE_NOT_RENDERED':!marksOk?'NO_VISIBLE_MARKERS_IN_VIEW':'',indicatorAvailability:{ema9:indicatorsExpected&&featureMaps.ema9.size>=1,ema20:indicatorsExpected&&featureMaps.ema20.size>=1,sma100:indicatorsExpected&&featureMaps.sma100.size>=1,sma200:indicatorsExpected&&featureMaps.sma200.size>=1,bb:indicatorsExpected&&featureMaps.bbUpper.size>=1&&featureMaps.bbMid.size>=1&&featureMaps.bbLower.size>=1},indicatorMinimums:{ema9:9,ema20:20,sma100:100,sma200:200,bb:20}};
       bstLwRasterRenderCache.set(root,{signature,svg,result});return result;
     }catch(e){return {ok:false,reason:'DOM_RASTER_OVERLAY_ERROR',error:String(e?.message||e).slice(0,140)}}
   }
@@ -4202,10 +4209,10 @@
     let state=bstLwOwned.get(chart);if(!state){state={series:{},lastMarks:[],root,interval,api:f.label};bstLwOwned.set(chart,state)}state.root=root;state.interval=interval;
     const features=bstLwIndicators(bars),closeData=bars.map(b=>({time:b.t,value:b.c})),indicatorsEnabled=req?.indicatorsEnabled!==false,native=req?.nativeStudiesPresent||{};
     const oneMinuteOnly=Math.abs(Number(interval)-60)<1,showMaBb=indicatorsEnabled&&oneMinuteOnly;
-    const styles={ema9:{color:'#FFE04A',lineWidth:3.0,lineType:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'EMA9'},ema20:{color:'#16E0D0',lineWidth:2.8,lineType:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'EMA20'},bbUpper:{color:'#AFA0FF',lineWidth:1.7,lineType:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'BB Upper'},bbMid:{color:'#E3DCFF',lineWidth:1.4,lineType:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'BB Middle'},bbLower:{color:'#AFA0FF',lineWidth:1.7,lineType:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'BB Lower'},markers:{color:'rgba(0,0,0,0)',lineVisible:false,lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'Bubinga markers'}};
-    const counts={};for(const k of ['ema9','ema20','bbUpper','bbMid','bbLower']){
-      const group=k==='ema9'||k==='ema20'?'ma':'bb';
-      if(!showMaBb||native[group]===true||(group==='bb'&&req?.hideBb)){try{const old=state.series[k];if(old)chart.removeSeries?.(old)}catch(_){}delete state.series[k];if(state.dataCache)delete state.dataCache[k];counts[k]=true;}
+    const styles={ema9:{color:'#FFE04A',lineWidth:3.0,lineType:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'EMA9'},ema20:{color:'#16E0D0',lineWidth:2.8,lineType:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'EMA20'},sma100:{color:'#FF9F43',lineWidth:2.6,lineType:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'SMA100'},sma200:{color:'#B58CFF',lineWidth:2.8,lineType:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'SMA200'},bbUpper:{color:'#AFA0FF',lineWidth:1.7,lineType:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'BB Upper'},bbMid:{color:'#E3DCFF',lineWidth:1.4,lineType:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'BB Middle'},bbLower:{color:'#AFA0FF',lineWidth:1.7,lineType:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'BB Lower'},markers:{color:'rgba(0,0,0,0)',lineVisible:false,lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'Bubinga markers'}};
+    const counts={};for(const k of ['ema9','ema20','sma100','sma200','bbUpper','bbMid','bbLower']){
+      const group=k==='ema9'||k==='ema20'?'ma':k==='sma100'||k==='sma200'?'sma':'bb';
+      if(!showMaBb||(group==='ma'&&native.ma===true)||(group==='bb'&&(native.bb===true||req?.hideBb))){try{const old=state.series[k];if(old)chart.removeSeries?.(old)}catch(_){}delete state.series[k];if(state.dataCache)delete state.dataCache[k];counts[k]=true;}
       else counts[k]=bstLwAddOrUpdate(chart,state,k,styles[k],features[k]);
     }
     // Remove legacy video-derived duplicate chart overlays. Strategy analysis
