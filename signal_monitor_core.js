@@ -4,7 +4,7 @@
  */
 (function (root) {
   'use strict';
-  const STEP = 60000, SCHEMA = 2, VERSION = '1.3.0';
+  const STEP = 60000, SCHEMA = 2, VERSION = '1.3.1';
   const DIRECTIONS = new Set(['HIGH', 'LOW']);
   const RESULTS = new Set(['PENDING', 'WIN', 'LOSS', 'TIE', 'MISSING']);
   const METHODS = ['RCI・DMI', 'kNN類似', '順張り', '高安突破', 'BB反発', 'MA反発', '足の勢い', 'ストキャス・一目', 'Supertrend', 'EMAリボン', 'トレンドゾーン', 'BBスクイーズ突破', 'RSIレジーム', '3分足トレンド', '5分足トレンド', '市場構造', 'RSIダイバージェンス'];
