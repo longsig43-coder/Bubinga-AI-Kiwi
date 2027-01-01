@@ -2808,12 +2808,12 @@
     return [...map.values()].sort((a,b)=>a.t-b.t);
   }
   function bstLwIndicators(bars,endAt=null){
-    // Calculate with the full available history up to endAt, but return only
-    // the latest 50 points for every visible indicator series.
+    // Calculate from the full available history and retain up to 500 points.
+    // This keeps overlays visible when the user zooms out to 100+ candles.
     const rows=Array.isArray(bars)?bars:[];
     const out={ema9:[],ema20:[],sma100:[],sma200:[],bbUpper:[],bbMid:[],bbLower:[]};
     const last=Number.isInteger(endAt)?Math.min(rows.length-1,Math.max(-1,endAt)):rows.length-1;
-    const first=Math.max(0,last-49);
+    const first=Math.max(0,last-499);
     const ema=(period)=>{
       const a=[];if(!rows.length||last<0)return a;
       const k=2/(period+1);let v=rows[0].c;
@@ -4080,7 +4080,7 @@
       Object.assign(svg.style,{position:'fixed',left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px',overflow:'visible',pointerEvents:'none',zIndex:'2147483000',display:'block',visibility:'visible'});
       const xOf=i=>groups[i-fit.start].cx*rect.width/canvas.width;
       const yOf=price=>(fit.intercept+fit.slope*price)*rect.height/canvas.height;
-      const displayStart=Math.max(fit.start,fit.end-49),barsWindow=bars.slice(displayStart,fit.end+1),features=bstLwIndicators(bars,fit.end),featureMaps={};
+      const displayStart=Math.max(fit.start,fit.end-499),barsWindow=bars.slice(displayStart,fit.end+1),features=bstLwIndicators(bars,fit.end),featureMaps={};
       for(const [key,arr] of Object.entries(features))if(Array.isArray(arr))featureMaps[key]=new Map(arr.filter(q=>Number.isFinite(Number(q.value))).map(q=>[q.time,q.value]));
       const native=req?.nativeStudiesPresent||{},oneMinuteOnly=Math.abs(Number(interval)-60)<1,defs=[...(oneMinuteOnly&&req?.indicatorsEnabled!==false&&native.ma!==true?[['ema9','#FFD84D',2.8,''],['ema20','#24D8D0',2.6,'']]:[]),...(oneMinuteOnly&&req?.indicatorsEnabled!==false?[['sma100','#FF9F43',2.4,''],['sma200','#B58CFF',2.6,'']]:[]),...(oneMinuteOnly&&req?.indicatorsEnabled!==false&&native.bb!==true&&!req?.hideBb?[['bbUpper','#AFA0FF',1.45,''],['bbMid','#E3DCFF',1.25,'6 4'],['bbLower','#AFA0FF',1.45,'']]:[])];
       let indicatorPoints=0,indicatorLines=0;const indicatorPaths={};
@@ -4203,7 +4203,7 @@
     const nativeLast=nativeCandleBars.at(-1),feedLast=sourceBars.at(-1);
     const closeTolerance=Math.max(Math.abs(Number(nativeLast?.c||0))*.00005,Math.abs(Number(nativeLast?.h)-Number(nativeLast?.l))*1.5,1e-8);
     const feedMatchesNative=!!nativeLast&&!!feedLast&&Math.abs(Number(feedLast.c)-Number(nativeLast.c))<=closeTolerance&&Math.abs(Number(feedLast.t)-Number(nativeLast.t))<=Math.max(120,interval0*2);
-    const preferLongFeedHistory=sourceBars.length>=200&&sourceBars.length>nativeCandleBars.length&&feedMatchesNative;
+    const preferLongFeedHistory=sourceBars.length>nativeCandleBars.length&&feedMatchesNative;
     const useNativeCandles=nativeCandleBars.length>=20&&(nativeCandleRead.quoteClose!=null||nativeCandleBars.length>=sourceBars.length)&&!preferLongFeedHistory;
     const bars0=useNativeCandles?nativeCandleBars:sourceBars;
     if(!bars0.length){bstLwSetOwnedVisible540(chart,false);return {ok:false,reason:'SOURCE_BARS_TEMPORARILY_EMPTY',target,api:f.label,nativeCandleRead,preservedOwnedSeries:true};}
