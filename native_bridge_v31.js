@@ -191,7 +191,7 @@
         let blob='';
         try{blob=JSON.stringify(st,(_k,v)=>typeof v==='function'?undefined:v)||'';}catch(_){blob='';}
         const txt=[st?.name,st?.title,st?.description,st?.shortDescription,st?.studyType,st?.type,st?.metaInfo?.name,st?.metaInfo?.description,st?.metaInfo?.shortDescription,blob].filter(Boolean).join(' ');
-        const isMA=/\bEMA\b|Exponential Moving Average|Moving Average Exponential|Simple Moving Average|\\bMoving Average\\b|指数移動平均|moving_average_exponential|MovingAverageExponential|EMA@/i.test(txt);
+        const isMA=/\bEMA\b|Exponential Moving Average|Moving Average Exponential|Simple Moving Average|\bMoving Average\b|指数移動平均|moving_average_exponential|MovingAverageExponential|EMA@/i.test(txt);
         const isBB=/Bollinger Bands|ボリンジャー|\bBB\b|bollinger_bands|BollingerBands|BB@/i.test(txt);
         const isRSI=/Relative Strength Index|\bRSI\b|相対力指数|relative_strength_index/i.test(txt);
         const isStoch=/Stochastic|ストキャス|stochastic/i.test(txt);
@@ -209,7 +209,7 @@
   }
   async function countKinds666(chart,action){
     let n=0;
-    try{const all=await Promise.resolve(chart.getAllStudies?.()||[]);for(const st of all||[]){let blob='';try{blob=JSON.stringify(st,(_k,v)=>typeof v==='function'?undefined:v)||'';}catch(_){blob='';}const txt=[st?.name,st?.title,st?.description,st?.shortDescription,st?.studyType,st?.type,st?.metaInfo?.name,st?.metaInfo?.description,st?.metaInfo?.shortDescription,blob].filter(Boolean).join(' ');const isMA=/\bEMA\b|Exponential Moving Average|Moving Average Exponential|Simple Moving Average|\\bMoving Average\\b|指数移動平均|moving_average_exponential|MovingAverageExponential|EMA@/i.test(txt),isBB=/Bollinger Bands|ボリンジャー|\bBB\b|bollinger_bands|BollingerBands|BB@/i.test(txt),isRSI=/Relative Strength Index|\bRSI\b|相対力指数|relative_strength_index/i.test(txt),isStoch=/Stochastic|ストキャス|stochastic/i.test(txt);if((action==='ma'&&isMA)||(action==='bb'&&isBB)||(action==='rsi'&&isRSI)||(action==='stoch'&&isStoch)||(action==='all'&&(isMA||isBB||isRSI||isStoch)))n++;}}catch(_){}return n;
+    try{const all=await Promise.resolve(chart.getAllStudies?.()||[]);for(const st of all||[]){let blob='';try{blob=JSON.stringify(st,(_k,v)=>typeof v==='function'?undefined:v)||'';}catch(_){blob='';}const txt=[st?.name,st?.title,st?.description,st?.shortDescription,st?.studyType,st?.type,st?.metaInfo?.name,st?.metaInfo?.description,st?.metaInfo?.shortDescription,blob].filter(Boolean).join(' ');const isMA=/\bEMA\b|Exponential Moving Average|Moving Average Exponential|Simple Moving Average|\bMoving Average\b|指数移動平均|moving_average_exponential|MovingAverageExponential|EMA@/i.test(txt),isBB=/Bollinger Bands|ボリンジャー|\bBB\b|bollinger_bands|BollingerBands|BB@/i.test(txt),isRSI=/Relative Strength Index|\bRSI\b|相対力指数|relative_strength_index/i.test(txt),isStoch=/Stochastic|ストキャス|stochastic/i.test(txt);if((action==='ma'&&isMA)||(action==='bb'&&isBB)||(action==='rsi'&&isRSI)||(action==='stoch'&&isStoch)||(action==='all'&&(isMA||isBB||isRSI||isStoch)))n++;}}catch(_){}return n;
   }
   async function createMA(chart){
     const out=[];
@@ -403,7 +403,7 @@
       for(const st of (Array.isArray(all)?all:[])){
         const txt=studyText278(st);
         const id=st?.id||st?.entityId||st?.studyId||st?.sourceId||'';
-        if(/\bEMA\b|Exponential Moving Average|Moving Average Exponential|Simple Moving Average|\\bMoving Average\\b|指数移動平均|MovingAverageExponential|EMA@/i.test(txt))found.ma.push({kind:'ema',ok:true,existing:true,id:String(id)});
+        if(/\bEMA\b|Exponential Moving Average|Moving Average Exponential|Simple Moving Average|\bMoving Average\b|指数移動平均|MovingAverageExponential|EMA@/i.test(txt))found.ma.push({kind:'ema',ok:true,existing:true,id:String(id)});
         else if(/Bollinger Bands|ボリンジャー|\bBB\b|bollinger_bands|BollingerBands|BB@/i.test(txt))found.bb.push({kind:'bb',ok:true,existing:true,id:String(id)});
         else if(/Relative Strength Index|\bRSI\b|相対力指数|relative_strength_index/i.test(txt))found.rsi.push({kind:'rsi',ok:true,existing:true,id:String(id)});
         else if(/Stochastic|ストキャス|\bStoch\b|stochastic/i.test(txt))found.stoch.push({kind:'stoch',ok:true,existing:true,id:String(id)});
