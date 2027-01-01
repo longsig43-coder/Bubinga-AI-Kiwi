@@ -392,7 +392,7 @@
           <div class="miniJournalHead"><b>直近サイン履歴・本体チャート連携</b><small id="journalMiniSummary">同期待ち</small></div>
           <div id="lastTen" class="lastTen"><span class="muted">記録を待っています</span></div>
           <label class="nativeChartToggle"><input id="nativeChartDrawToggle" type="checkbox" checked> 本体チャート表示：BUY/SELL矢印のみ</label>
-          <label class="nativeChartToggle"><input id="nativeStudyDrawToggle" type="checkbox" checked> 本体チャートに方向線を表示（EMA9/20・SuperTrend）</label>
+          <label class="nativeChartToggle"><input id="nativeStudyDrawToggle" type="checkbox" checked> 本体チャートに方向線を表示（EMA9/20/100/200・SuperTrend）</label>
           <div class="controls" style="margin-top:4px"><button type="button" id="syncNativeNow" class="quietBtn" style="min-height:30px;font-size:11px">標準EMA・BB／矢印を再同期</button></div>
           <div id="nativeChartStatus" class="nativeChartStatus">1分足・同一通貨・価格照合後に本体チャートへ直接描画します。</div>
         </div>
@@ -738,7 +738,7 @@
         }
       }else if(ind.ok===true){
         const count=Number(d.indicatorLines||0), native=d.nativeStudiesPresent||{};
-        label=native.ma&&native.bb?'TradingView指標 EMA9/20・BB 表示':native.ma?'TradingView EMA9/20 表示'+(count?' / 補助線 '+count+'本':''):native.bb?'TradingView BB 表示'+(count?' / 補助線 '+count+'本':''):'指標 EMA9/20・BB 表示'+(count?'（'+count+'線）':'');
+        label=native.ma&&native.bb?'TradingView指標 EMA9/20/100/200・BB 表示':native.ma?'TradingView EMA9/20/100/200 表示'+(count?' / 補助線 '+count+'本':''):native.bb?'TradingView BB 表示'+(count?' / 補助線 '+count+'本':''):'指標 EMA9/20/100/200・BB 表示'+(count?'（'+count+'線）':'');
       }else label='指標描画：'+String(ind.reason||'結果確認待ち');
       parts.push(label);
     }
@@ -1093,7 +1093,7 @@
     const enabled=e.target.checked===true;
     const st=$('#nativeChartStatus');
     if(st)st.textContent=enabled
-      ?'TradingViewへEMA9/20の追加を要求中…'
+      ?'TradingViewへEMA9/20/100/200の追加を要求中…'
       :'本体チャートのインジケータ表示をOFFにしました。';
     try{window.postMessage({__BST31:true,kind:'NATIVE_STUDY_SET',enabled},location.origin);}catch(_){}
   };
