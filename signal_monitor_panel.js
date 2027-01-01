@@ -1,10 +1,10 @@
-/* Bubinga Signal Desk + Integrated Currency Switcher v4.12.18 */
+/* Bubinga Signal Desk + Integrated Currency Switcher v4.12.19 */
 (function (g) {
   'use strict';
   if (typeof document === 'undefined' || window.top !== window || g.BAI_SIGNAL_MONITOR ||
       document.getElementById('bai-app') || !g.BubingaSignalMonitor) return;
 
-  const VERSION = '4.12.18';
+  const VERSION = '4.12.19';
   const STORAGE_KEY = 'bai_signal_monitor_v1';
   const OTC_KEY = 'bai_allow_otc_broker_429';
   const SYMBOLS = ['GBP/JPY', 'USD/JPY', 'EUR/USD', 'EUR/JPY', 'AUD/JPY', 'LATAM', 'BIN IDX', 'ASIA'];
@@ -939,14 +939,20 @@
         const pctVal=pctRaw==null?'--':pctRaw;
         const lvTag=dir==='WAIT'?'':(strongFlag?'[強]':mediumFlag?'[中]':'[候補]');
         const arrowText=dir==='HIGH'?`▲ HIGH ${lvTag}`:dir==='LOW'?`▼ LOW ${lvTag}`:'― 待機';
+        const bars=Number(diag.barCount)||0;
+        const ageSec=Number.isFinite(row.updatedAt)?Math.max(0,Math.floor((now-row.updatedAt)/1000)):null;
+        const feedText=fresh
+          ?`LIVE ${ageSec===null?'時刻不明':ageSec+'秒前'}${diag.feedOk===true?'・価格OK':''}`
+          :(row.ok?'STALE・更新停止':'FEED待ち');
+        const historyText=diag.historyReady===true&&diag.stale!==true?'履歴OK':`履歴準備中(${bars}本)`;
         const timingSub=dir==='WAIT'
           ?(fresh?`方向条件未成立 ｜ スコア差 ${Number(row.weightedScore||0)>=0?'+':''}${Number(row.weightedScore||0).toFixed(2)}`:'履歴確認中')
           :`方向スコア ${pctVal}/100 ｜ ${liveOverride?'ENTRY成立・本体注文は未確認':(isWinOpen?'確認帯内・ENTRY未成立':'受付終了・次回確認帯待ち')}`;
-        const bars=Number(diag.barCount)||0;
+
         const stSym=symStatsMap.get(row.symbol);
         const wrText=(stSym&&stSym.resolved>0&&Number.isFinite(stSym.winRate))?` ｜ 参考的中率${(stSym.winRate*100).toFixed(0)}%・検証${stSym.resolved}件`:'';
         const lowWrWarn=(stSym&&stSym.resolved>=4&&Number.isFinite(stSym.winRate)&&stSym.winRate<0.55);
-        const simpleStatus=!fresh?(row.reason||'データ確認中'):(dir==='WAIT'?`方向一致待ち（履歴${bars}本${wrText}）`:`${lg.locked?'[ロック中] ':lowWrWarn?'[参考的中率低め] ':''}${strongFlag?'★強シグナル':mediumFlag?'◆中シグナル':'方向候補（強度条件未達）'}（履歴${bars}本${wrText}）`);
+        const simpleStatus=`${feedText} ｜ ${historyText} ｜ ${!fresh?(row.reason||'方向判定停止'):(dir==='WAIT'?'方向一致待ち':`${lg.locked?'[ロック中] ':lowWrWarn?'[参考的中率低め] ':''}${strongFlag?'★強シグナル':mediumFlag?'◆中シグナル':'方向候補（強度条件未達）'}`)}${wrText}`;
         return `<button class="asset${selected?' selected':''}${dir!=='WAIT'?' hasSignal'+dir:''}" type="button" data-symbol="${esc(row.symbol)}" ${working?'disabled':''}>
           <div class="assetMain">
             <div class="assetTitleRow">
