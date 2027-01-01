@@ -1,15 +1,17 @@
-/* Bubinga Signal Desk + Integrated Currency Switcher v4.12.17 */
+/* Bubinga Signal Desk + Integrated Currency Switcher v4.12.18 */
 (function (g) {
   'use strict';
   if (typeof document === 'undefined' || window.top !== window || g.BAI_SIGNAL_MONITOR ||
       document.getElementById('bai-app') || !g.BubingaSignalMonitor) return;
 
-  const VERSION = '4.12.17';
+  const VERSION = '4.12.18';
   const STORAGE_KEY = 'bai_signal_monitor_v1';
   const OTC_KEY = 'bai_allow_otc_broker_429';
   const SYMBOLS = ['GBP/JPY', 'USD/JPY', 'EUR/USD', 'EUR/JPY', 'AUD/JPY', 'LATAM', 'BIN IDX', 'ASIA'];
   const ALL_PAIRS = ['LATAM', 'BIN IDX', 'ASIA', 'GBP/JPY', 'USD/JPY', 'EUR/USD', 'EUR/JPY', 'AUD/JPY', 'AUD/USD', 'GBP/USD', 'USD/CAD', 'USD/CHF', 'NZD/USD'];
   const ANALYSIS_SET = new Set(SYMBOLS);
+  // Keep the three Bubinga index assets visible even when the strong-only filter is enabled.
+  const CORE_INDEX_SYMBOLS = new Set(['LATAM', 'BIN IDX', 'ASIA']);
 
   const engine = g.BubingaSignalMonitor.create({now: Date.now(), maxRecords: 1000});
   const host = document.createElement('div');
@@ -134,7 +136,7 @@
   label.check{display:inline-flex;align-items:center;gap:5px;min-height:36px;font-size:12px;color:#cfdeea}
   input[type=checkbox]{width:17px;height:17px;accent-color:#69d7b8}
   /* Unified Currency + Trade Timing Cards */
-  .assets{display:grid;gap:6px}
+  .assets{display:grid;gap:6px;max-height:46vh;overflow-y:auto;overscroll-behavior:contain;padding-right:2px}
   .asset{width:100%;display:flex;gap:8px;justify-content:space-between;align-items:center;text-align:left;min-height:60px;padding:8px 10px;background:#122032;border:1px solid #2b435a;border-radius:11px}
   .asset.selected{border-color:#72f0c3;background:#163832;box-shadow:inset 0 0 0 1px #4bc99c55}
   .asset.hasSignalHIGH{border-color:#359a7b}
@@ -909,8 +911,10 @@
       $('#referenceStatus').textContent=`履歴準備 ${historyCount}/${SYMBOLS.length} ｜ サイン評価 ${freshCount}/${SYMBOLS.length} ｜ 本体：${actualBroker||'未確認'}`;
       $('#standbyCount').textContent=String(rows.filter(r=>isFresh(r)&&['HIGH','LOW'].includes(r.candidate)).length);
 
-      let visible=rows.filter(r=>!ui.strongOnly || (r.strong===true && isFresh(r)));
+      let visible=rows.filter(r=>CORE_INDEX_SYMBOLS.has(r.symbol)||!ui.strongOnly||(r.strong===true&&isFresh(r)));
       visible.sort((a,b)=>{
+        const coreA=CORE_INDEX_SYMBOLS.has(a.symbol)?1:0,coreB=CORE_INDEX_SYMBOLS.has(b.symbol)?1:0;
+        if(coreA!==coreB)return coreB-coreA;
         const sa=(isFresh(a)&&['HIGH','LOW'].includes(a.candidate))?(a.strong?3:2):0;
         const sb=(isFresh(b)&&['HIGH','LOW'].includes(b.candidate))?(b.strong?3:2):0;
         if(sb!==sa)return sb-sa;
