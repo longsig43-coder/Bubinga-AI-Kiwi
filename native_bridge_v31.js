@@ -4197,9 +4197,14 @@
     const f=matched[0],chart=f.chart,root=f.root;
     const nativeCandleRead=bstLwNativeSeriesBars540(chart,root);
     const nativeCandleBars=nativeCandleRead?.ok?bstLwNormalizeBars(nativeCandleRead.bars):[];
-    // Prefer verified native candles whenever available; they use the exact
-    // time values and history loaded by this visible chart. Feed OHLC remains fallback.
-    const useNativeCandles=nativeCandleBars.length>=20&&(nativeCandleRead.quoteClose!=null||nativeCandleBars.length>=sourceBars.length);
+    // Prefer the native candle series for exact chart timestamps, but do not
+    // discard a longer verified Bubinga feed history when the native series is
+    // truncated. SMA100/SMA200 need at least 100/200 completed candles.
+    const nativeLast=nativeCandleBars.at(-1),feedLast=sourceBars.at(-1);
+    const closeTolerance=Math.max(Math.abs(Number(nativeLast?.c||0))*.00005,Math.abs(Number(nativeLast?.h)-Number(nativeLast?.l))*1.5,1e-8);
+    const feedMatchesNative=!!nativeLast&&!!feedLast&&Math.abs(Number(feedLast.c)-Number(nativeLast.c))<=closeTolerance&&Math.abs(Number(feedLast.t)-Number(nativeLast.t))<=Math.max(120,interval0*2);
+    const preferLongFeedHistory=sourceBars.length>=200&&sourceBars.length>nativeCandleBars.length&&feedMatchesNative;
+    const useNativeCandles=nativeCandleBars.length>=20&&(nativeCandleRead.quoteClose!=null||nativeCandleBars.length>=sourceBars.length)&&!preferLongFeedHistory;
     const bars0=useNativeCandles?nativeCandleBars:sourceBars;
     if(!bars0.length){bstLwSetOwnedVisible540(chart,false);return {ok:false,reason:'SOURCE_BARS_TEMPORARILY_EMPTY',target,api:f.label,nativeCandleRead,preservedOwnedSeries:true};}
     const interval=bstLwInterval(root,bars0,interval0),sourceInterval=interval0;
