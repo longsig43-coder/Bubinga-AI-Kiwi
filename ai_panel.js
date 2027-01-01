@@ -1833,7 +1833,7 @@ if(!standalone){
   const target=$('#symbol')?.value;if(!target||!allowed421.has(target))return;
   try{
    const payload=nativeSignalPayload(nativeDisplaySignal430),sig=payload.signal;
-   const signature=JSON.stringify([target,sig?.dir||'WAIT',sig?.time||0,sig?.price||0,sig?.prob||0,sig?.quality||'',sig?.reason||'']);
+   const signature=JSON.stringify([target,sig?.dir||'WAIT',sig?.time||0,sig?.price||0,sig?.prob||0,sig?.quality||'',sig?.current===true,sig?.result||'',sig?.reason||'']);
    if(!force&&signature===fastSignalSignature527)return;
    fastSignalSignature527=signature;
    window.postMessage({__BST31_CMD:true,cmd:'SIGNAL',payload},location.origin);
