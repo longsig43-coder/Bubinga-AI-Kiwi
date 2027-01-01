@@ -191,7 +191,7 @@
         let blob='';
         try{blob=JSON.stringify(st,(_k,v)=>typeof v==='function'?undefined:v)||'';}catch(_){blob='';}
         const txt=[st?.name,st?.title,st?.description,st?.shortDescription,st?.studyType,st?.type,st?.metaInfo?.name,st?.metaInfo?.description,st?.metaInfo?.shortDescription,blob].filter(Boolean).join(' ');
-        const isMA=/\bEMA\b|Exponential Moving Average|Moving Average Exponential|指数移動平均|moving_average_exponential|MovingAverageExponential|EMA@/i.test(txt);
+        const isMA=/\bEMA\b|Exponential Moving Average|Moving Average Exponential|Simple Moving Average|\bMoving Average\b|指数移動平均|moving_average_exponential|MovingAverageExponential|EMA@/i.test(txt);
         const isBB=/Bollinger Bands|ボリンジャー|\bBB\b|bollinger_bands|BollingerBands|BB@/i.test(txt);
         const isRSI=/Relative Strength Index|\bRSI\b|相対力指数|relative_strength_index/i.test(txt);
         const isStoch=/Stochastic|ストキャス|stochastic/i.test(txt);
@@ -209,12 +209,12 @@
   }
   async function countKinds666(chart,action){
     let n=0;
-    try{const all=await Promise.resolve(chart.getAllStudies?.()||[]);for(const st of all||[]){let blob='';try{blob=JSON.stringify(st,(_k,v)=>typeof v==='function'?undefined:v)||'';}catch(_){blob='';}const txt=[st?.name,st?.title,st?.description,st?.shortDescription,st?.studyType,st?.type,st?.metaInfo?.name,st?.metaInfo?.description,st?.metaInfo?.shortDescription,blob].filter(Boolean).join(' ');const isMA=/\bEMA\b|Exponential Moving Average|Moving Average Exponential|指数移動平均|moving_average_exponential|MovingAverageExponential|EMA@/i.test(txt),isBB=/Bollinger Bands|ボリンジャー|\bBB\b|bollinger_bands|BollingerBands|BB@/i.test(txt),isRSI=/Relative Strength Index|\bRSI\b|相対力指数|relative_strength_index/i.test(txt),isStoch=/Stochastic|ストキャス|stochastic/i.test(txt);if((action==='ma'&&isMA)||(action==='bb'&&isBB)||(action==='rsi'&&isRSI)||(action==='stoch'&&isStoch)||(action==='all'&&(isMA||isBB||isRSI||isStoch)))n++;}}catch(_){}return n;
+    try{const all=await Promise.resolve(chart.getAllStudies?.()||[]);for(const st of all||[]){let blob='';try{blob=JSON.stringify(st,(_k,v)=>typeof v==='function'?undefined:v)||'';}catch(_){blob='';}const txt=[st?.name,st?.title,st?.description,st?.shortDescription,st?.studyType,st?.type,st?.metaInfo?.name,st?.metaInfo?.description,st?.metaInfo?.shortDescription,blob].filter(Boolean).join(' ');const isMA=/\bEMA\b|Exponential Moving Average|Moving Average Exponential|Simple Moving Average|\bMoving Average\b|指数移動平均|moving_average_exponential|MovingAverageExponential|EMA@/i.test(txt),isBB=/Bollinger Bands|ボリンジャー|\bBB\b|bollinger_bands|BollingerBands|BB@/i.test(txt),isRSI=/Relative Strength Index|\bRSI\b|相対力指数|relative_strength_index/i.test(txt),isStoch=/Stochastic|ストキャス|stochastic/i.test(txt);if((action==='ma'&&isMA)||(action==='bb'&&isBB)||(action==='rsi'&&isRSI)||(action==='stoch'&&isStoch)||(action==='all'&&(isMA||isBB||isRSI||isStoch)))n++;}}catch(_){}return n;
   }
   async function createMA(chart){
     const out=[];
-    const emas=[[9,'#ffd400'],[20,'#00d9ff']];
-    for(const [len,color] of emas){
+    const emas=[[9,'#ffd400','ema'],[20,'#00d9ff','ema'],[100,'#ff9f43','sma'],[200,'#b58cff','sma']];
+    for(const [len,color,kind] of emas){
       let r={ok:false};
       const ov={
         'plot.color':color,'plot.linewidth':2,'plot.lineWidth':2,
@@ -225,10 +225,10 @@
       };
       // Exact built-in study name; named input object is required by the
       // current TradingView Advanced Charts API.
-      for(const nm of ['Moving Average Exponential','Exponential Moving Average','EMA']){
+      for(const nm of (kind==='sma'?['Moving Average','Simple Moving Average']:['Moving Average Exponential','Exponential Moving Average','EMA'])){
         r=await createOne(chart,nm,{length:len},ov); if(r.ok)break;
       }
-      out.push({kind:'ema',len,...r}); if(!r.ok)break;
+      out.push({kind,len,...r}); if(!r.ok)break;
     }
     return out;
   }
@@ -403,7 +403,7 @@
       for(const st of (Array.isArray(all)?all:[])){
         const txt=studyText278(st);
         const id=st?.id||st?.entityId||st?.studyId||st?.sourceId||'';
-        if(/\bEMA\b|Exponential Moving Average|Moving Average Exponential|指数移動平均|MovingAverageExponential|EMA@/i.test(txt))found.ma.push({kind:'ema',ok:true,existing:true,id:String(id)});
+        if(/\bEMA\b|Exponential Moving Average|Moving Average Exponential|Simple Moving Average|\bMoving Average\b|指数移動平均|MovingAverageExponential|EMA@/i.test(txt))found.ma.push({kind:'ema',ok:true,existing:true,id:String(id)});
         else if(/Bollinger Bands|ボリンジャー|\bBB\b|bollinger_bands|BollingerBands|BB@/i.test(txt))found.bb.push({kind:'bb',ok:true,existing:true,id:String(id)});
         else if(/Relative Strength Index|\bRSI\b|相対力指数|relative_strength_index/i.test(txt))found.rsi.push({kind:'rsi',ok:true,existing:true,id:String(id)});
         else if(/Stochastic|ストキャス|\bStoch\b|stochastic/i.test(txt))found.stoch.push({kind:'stoch',ok:true,existing:true,id:String(id)});
@@ -413,14 +413,14 @@
   }
   async function dedupeStudies409(chart){
     try{
-      const ex=await existingKinds278(chart),limits={ma:2,bb:1,rsi:1,stoch:1};let removed=0;
+      const ex=await existingKinds278(chart),limits={ma:4,bb:1,rsi:1,stoch:1};let removed=0;
       for(const g of Object.keys(limits)){const arr=Array.isArray(ex[g])?ex[g]:[];for(const it of arr.slice(limits[g])){const id=it?.id;if(id!=null&&id!==''){try{await Promise.resolve(chart.removeEntity?.(id));removed++;}catch(_){}}}}
       return removed;
     }catch(_){return 0;}
   }
 
   async function ensureGroup278(chart,group,existing,studyHost=null){
-    const need=group==='ma'?2:group==='bb'?1:group==='rsi'?1:1;
+    const need=group==='ma'?4:group==='bb'?1:group==='rsi'?1:1;
     const current=Array.isArray(existing[group])?existing[group].slice(0,need):[];
     if(current.length>=need){await ensureGroupVisible278(chart,current);return current;}
     await removeKinds(chart,group);
@@ -471,7 +471,7 @@
   // Stoch are applied strictly one after another.
   async function verifyCreated203(chart,action,result,beforePaneCount,timeout=4800){
     const ids=(Array.isArray(result)?result:[]).filter(x=>x&&x.ok&&x.id!=null).map(x=>x.id);
-    const expected=action==='ma'?{ma:2}:action==='bb'?{bb:1}:action==='rsi'?{rsi:1}:action==='stoch'?{stoch:1}:{ma:2,bb:1};
+    const expected=action==='ma'?{ma:4}:action==='bb'?{bb:1}:action==='rsi'?{rsi:1}:action==='stoch'?{stoch:1}:{ma:4,bb:1};
     const total=Object.values(expected).reduce((a,b)=>a+b,0);
     const until=Date.now()+Math.max(1200,timeout|0);
     let inspectable=false,lastCounts=null;
@@ -1791,7 +1791,7 @@
             try{await removeKinds(f.c,'stoch')}catch(_){}
           }
           const result=await preset(f.c,rawAction,f.owner||null);
-          const expected=action==='ma'?2:action==='bb'?1:action==='rsi'?1:action==='stoch'?1:3;
+          const expected=action==='ma'?4:action==='bb'?1:action==='rsi'?1:action==='stoch'?1:5;
           const created=result.length===expected&&result.every(x=>x.ok);
           if(!created){failures.push(String(f.symbol||f.label)+':CREATE');continue;}
           const verify=await verifyCreated203(f.c,action,result,beforePaneCount,action==='rsi'?5600:4800);
@@ -2808,12 +2808,12 @@
     return [...map.values()].sort((a,b)=>a.t-b.t);
   }
   function bstLwIndicators(bars,endAt=null){
-    // Calculate with the full available history up to endAt, but return only
-    // the latest 50 points for every visible indicator series.
+    // Calculate from the full available history and retain up to 500 points.
+    // This keeps overlays visible when the user zooms out to 100+ candles.
     const rows=Array.isArray(bars)?bars:[];
-    const out={ema9:[],ema20:[],bbUpper:[],bbMid:[],bbLower:[]};
+    const out={ema9:[],ema20:[],sma100:[],sma200:[],bbUpper:[],bbMid:[],bbLower:[]};
     const last=Number.isInteger(endAt)?Math.min(rows.length-1,Math.max(-1,endAt)):rows.length-1;
-    const first=Math.max(0,last-49);
+    const first=Math.max(0,last-499);
     const ema=(period)=>{
       const a=[];if(!rows.length||last<0)return a;
       const k=2/(period+1);let v=rows[0].c;
@@ -2825,6 +2825,8 @@
       return a;
     };
     out.ema9=ema(9);out.ema20=ema(20);
+    const sma=(period)=>{const a=[];if(!rows.length||last<period-1)return a;let sum=0;for(let i=0;i<=last;i++){const c=Number(rows[i]?.c);if(!Number.isFinite(c))continue;sum+=c;if(i>=period)sum-=Number(rows[i-period]?.c)||0;if(i>=period-1&&i>=first)a.push({time:rows[i].t,value:sum/period});}return a;};
+    out.sma100=sma(100);out.sma200=sma(200);
     let sum=0,sumSq=0;const win=[];
     for(let i=0;i<=last;i++){
       const close=Number(rows[i]?.c);if(!Number.isFinite(close))continue;
@@ -3256,7 +3258,7 @@
     const {highs,lows}=bstLwBarPivots(rows),current=Number(rows.at(-1)?.c),atr=bstLwAtr540(rows);
     if(!Number.isFinite(current)||!Number.isFinite(atr)||atr<=0)return out;
     const selectLevel=(points,side)=>{
-      const minGap=Math.max(atr*1.15,Math.abs(current)*.00006),softGap=Math.max(atr*.62,Math.abs(current)*.000035);
+      const minGap=Math.max(atr*1.15,Math.abs(current)*.00006),softGap=Math.max(atr*.95,Math.abs(current)*.00005);
       const maxGap=Math.max(atr*12,Math.abs(current)*.012);
       const score=p=>{
         const distance=side==='high'?p.price-current:current-p.price;
@@ -3382,7 +3384,7 @@
     const pivots=bstLwBarPivots(source),current=Number(source.at(-1)?.c),atr=bstLwAtr540(source);
     const fallbackLevel=side=>{
       const points=(side==='high'?pivots.highs:pivots.lows).filter(p=>Number.isFinite(Number(p?.price)));
-      const softGap=Math.max(atr*.62,Math.abs(current)*.000035),maxGap=Math.max(atr*12,Math.abs(current)*.012);
+      const softGap=Math.max(atr*.95,Math.abs(current)*.00005),maxGap=Math.max(atr*12,Math.abs(current)*.012);
       return points.filter(p=>{const d=side==='high'?Number(p.price)-current:current-Number(p.price);return d>=softGap&&d<=maxGap;})
         .sort((a,b)=>Math.abs(Number(a.price)-current)-Math.abs(Number(b.price)-current))[0]||null;
     };
@@ -3492,7 +3494,7 @@
       Object.assign(svg.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',display:'block'});
     }catch(_){}
   }
-  // v4.12.12: the SVG overlay is viewport-fixed. On mobile, scrolling the
+  // v4.12.13: recover observation when Bubinga replaces chart canvases in-place. On mobile, scrolling the
   // page or Bubinga's nested chart container can move the canvas without
   // triggering ResizeObserver. Reposition the existing SVG from the live
   // canvas rectangle only; do not rescan pixels or rebuild indicator paths.
@@ -3515,7 +3517,22 @@
     }catch(_){}
   }
   const bstLwActiveGestures540=new WeakSet();
-  let bstLwActiveGestureRoot540=null;
+  let bstLwActiveGestureRoot540=null,bstLwGestureIdleTimer540=0;
+  // Some mobile chart implementations lose pointerup/touchend during a pan
+  // (pointer capture is transferred or the gesture ends outside the canvas).
+  // Recover after a short period with no movement so the raster overlay cannot
+  // remain hidden indefinitely.
+  function bstLwScheduleGestureIdleRecovery540(root){
+    if(!root)return;
+    if(bstLwGestureIdleTimer540)clearTimeout(bstLwGestureIdleTimer540);
+    bstLwGestureIdleTimer540=setTimeout(()=>{
+      bstLwGestureIdleTimer540=0;
+      if(!root||!bstLwActiveGestures540.has(root))return;
+      bstLwActiveGestures540.delete(root);
+      if(bstLwActiveGestureRoot540===root)bstLwActiveGestureRoot540=null;
+      bstLwScheduleRestore540(root,'gesture-idle-recovery',120,true);
+    },420);
+  }
   function bstLwSetGestureOverlay540(root,visible){
     try{const svg=root&&bstLwRasterSvgByRoot.get(root);if(svg?.isConnected)svg.style.visibility=visible?'visible':'hidden'}catch(_){}
   }
@@ -3550,21 +3567,29 @@
           if(container&&!bstLwParentMutationObservers540.has(container)&&typeof MutationObserver==='function'){
             const mo=new MutationObserver(records=>{
               let chartTreeChanged=false;
+              let canvasTreeChanged=false;
               for(const rec of records){
                 for(const node of [...(rec.addedNodes||[]),...(rec.removedNodes||[])]){
                   if(node?.nodeType!==1)continue;
-                  try{if(node.matches?.('.tv-lightweight-charts')||node.querySelector?.('.tv-lightweight-charts')){chartTreeChanged=true;break;}}catch(_){}
+                  try{
+                    if(node.matches?.('.tv-lightweight-charts')||node.querySelector?.('.tv-lightweight-charts')){chartTreeChanged=true;break;}
+                    // Bubinga can replace only its plot canvases while keeping
+                    // the Lightweight Charts root. Re-observe those new canvas
+                    // nodes as well; otherwise ResizeObserver remains attached
+                    // to detached canvases and later resizes go unnoticed.
+                    if(node.matches?.('canvas')||node.querySelector?.('canvas'))canvasTreeChanged=true;
+                  }catch(_){}
                 }
                 if(chartTreeChanged)break;
               }
               if(bstLwResizeTimer540)clearTimeout(bstLwResizeTimer540);
               bstLwResizeTimer540=setTimeout(()=>{
                 bstLwResizeTimer540=0;bstLwObserveRoots540();
-                // Bubinga replaces the chart root during instrument changes.
-                // Re-apply the last verified request only after the new root has
-                // had time to mount; do not touch currency-selection controls.
-                if(chartTreeChanged&&bstLwLastRequest540&&!document.hidden){
-                  const req={...bstLwLastRequest540,__layoutRefresh:Date.now(),__layoutReason:'chart-root-replaced'};
+                // A replaced root needs a longer mount delay; a canvas-only
+                // replacement can be refreshed quickly without a full rescan
+                // during the user's active gesture.
+                if((chartTreeChanged||canvasTreeChanged)&&bstLwLastRequest540&&!document.hidden){
+                  const req={...bstLwLastRequest540,__layoutRefresh:Date.now(),__layoutReason:chartTreeChanged?'chart-root-replaced':'chart-canvas-replaced'};
                   void bstLwDrainRequests540(req);
                 }
               },chartTreeChanged?900:180);
@@ -3579,20 +3604,26 @@
   function bstLwRasterInvalidateFromEvent540(ev){
     try{
       const fromTarget=ev?.target?.closest?.('.tv-lightweight-charts');
-      const root=fromTarget||(ev.type==='pointerup'||ev.type==='pointercancel'||ev.type==='touchend'||ev.type==='touchcancel'?bstLwActiveGestureRoot540:null);
+      const root=fromTarget||(ev.type==='pointerup'||ev.type==='pointercancel'||ev.type==='lostpointercapture'||ev.type==='touchend'||ev.type==='touchcancel'?bstLwActiveGestureRoot540:null);
       if(!root)return;
       if(ev.type==='pointerdown'||ev.type==='touchstart'){
         bstLwActiveGestures540.add(root);bstLwActiveGestureRoot540=root;
+        if(bstLwGestureIdleTimer540){clearTimeout(bstLwGestureIdleTimer540);bstLwGestureIdleTimer540=0;}
         if(bstLwResizeTimer540){clearTimeout(bstLwResizeTimer540);bstLwResizeTimer540=0;}
         bstLwSetGestureOverlay540(root,false);
         return;
       }
       if(ev.type==='pointermove'||ev.type==='touchmove'){
         const moving=ev.type==='touchmove'||Number(ev.buttons||0)>0||String(ev.pointerType||'')==='touch';
-        if(moving){bstLwActiveGestures540.add(root);bstLwActiveGestureRoot540=root;bstLwSetGestureOverlay540(root,false);}
+        if(moving){
+          bstLwActiveGestures540.add(root);bstLwActiveGestureRoot540=root;
+          bstLwSetGestureOverlay540(root,false);
+          bstLwScheduleGestureIdleRecovery540(root);
+        }
         return; // Never read the full canvas during a live drag/pinch.
       }
-      if(ev.type==='pointerup'||ev.type==='pointercancel'||ev.type==='touchend'||ev.type==='touchcancel'){
+      if(ev.type==='pointerup'||ev.type==='pointercancel'||ev.type==='lostpointercapture'||ev.type==='touchend'||ev.type==='touchcancel'){
+        if(bstLwGestureIdleTimer540){clearTimeout(bstLwGestureIdleTimer540);bstLwGestureIdleTimer540=0;}
         bstLwActiveGestures540.delete(root);
         if(bstLwActiveGestureRoot540===root)bstLwActiveGestureRoot540=null;
         bstLwScheduleRestore540(root,'gesture-end',100,false);
@@ -3608,6 +3639,7 @@
   document.addEventListener('pointermove',bstLwRasterInvalidateFromEvent540,{capture:true,passive:true});
   document.addEventListener('pointerup',bstLwRasterInvalidateFromEvent540,true);
   document.addEventListener('pointercancel',bstLwRasterInvalidateFromEvent540,true);
+  document.addEventListener('lostpointercapture',bstLwRasterInvalidateFromEvent540,true);
   document.addEventListener('touchstart',bstLwRasterInvalidateFromEvent540,{capture:true,passive:true});
   document.addEventListener('touchmove',bstLwRasterInvalidateFromEvent540,{capture:true,passive:true});
   document.addEventListener('touchend',bstLwRasterInvalidateFromEvent540,{capture:true,passive:true});
@@ -3616,6 +3648,18 @@
   window.addEventListener('resize',()=>{try{for(const root of document.querySelectorAll('.tv-lightweight-charts'))bstLwScheduleRestore540(root,'window-resize');bstLwObserveRoots540();bstLwSchedulePositionSync540()}catch(_){}},{passive:true});
   // Capture nested scrolling too (mobile chart panes can scroll independently).
   document.addEventListener('scroll',bstLwSchedulePositionSync540,{capture:true,passive:true});
+  // A mobile browser can suspend the page or lose pointer capture during a
+  // chart pinch/drag. Never leave the overlay hidden after returning to the tab.
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)return;
+    try{
+      const root=bstLwActiveGestureRoot540;
+      if(root){bstLwActiveGestures540.delete(root);bstLwSetGestureOverlay540(root,true);}
+      bstLwActiveGestureRoot540=null;
+      bstLwObserveRoots540();
+      for(const chartRoot of bstLwVisibleRoots540())bstLwScheduleRestore540(chartRoot,'visibility-resume',140,true);
+    }catch(_){}
+  });
   try{const vv=window.visualViewport;if(vv){vv.addEventListener('scroll',bstLwSchedulePositionSync540,{passive:true});vv.addEventListener('resize',bstLwSchedulePositionSync540,{passive:true});}}catch(_){}
   try{bstLwObserveRoots540()}catch(_){}
   function bstLwRasterSignature(req,canvas,groups,rect,extra=''){
@@ -3783,8 +3827,29 @@
       const xs=valid.slice(1).map((q,i)=>q.x-valid[i].x).filter(x=>x>=3&&x<canvas.width*.25).sort((a,b)=>a-b);
       const spacing=xs.length?xs[Math.floor(xs.length/2)]:canvas.width/Math.max(24,valid.length);
       const maxGap=spacing*2.4*rect.width/canvas.width;
+      // Use the complete verified feed history for long-period averages. The
+      // visible pixel groups may contain only 50-150 candles after zooming;
+      // that is insufficient to calculate SMA100/SMA200 correctly.
+      const sourceRows=bstLwNormalizeBars(sourceBars);
+      const bodyPriceFit=bstLwRasterFitBodyPrice540(sourceRows,groups);
       const closePoints=valid.map(q=>({x:cssX(q.x),y:cssY(q.y)}));
       const indicatorStart=Math.max(0,closePoints.length-50);
+      const historyFeatures=sourceRows.length?bstLwIndicators(sourceRows):null;
+      const historyIndexByTime=new Map(sourceRows.map((bar,index)=>[bar.t,index]));
+      const historySmaToPixels=(key)=>{
+        if(!bodyPriceFit||!historyFeatures||!Array.isArray(historyFeatures[key]))return [];
+        const out=[];
+        for(const point of historyFeatures[key]){
+          const index=historyIndexByTime.get(point.time);
+          if(!Number.isInteger(index)||index<bodyPriceFit.rowOffset)continue;
+          const groupIndex=bodyPriceFit.groupOffset+(index-bodyPriceFit.rowOffset);
+          const group=groups[groupIndex];
+          if(!group||!Number.isFinite(group.cx))continue;
+          const x=cssX(group.cx),y=cssY(bodyPriceFit.intercept+bodyPriceFit.slope*Number(point.value));
+          if(Number.isFinite(x)&&Number.isFinite(y)&&y>-80&&y<rect.height+80)out.push({x,y});
+        }
+        return out;
+      };
       const ema=(period)=>{
         const alpha=2/(period+1),out=[];let value=null;
         for(let i=0;i<closePoints.length;i++){
@@ -3799,9 +3864,15 @@
         const variance=w.reduce((a,p)=>a+(p.y-mean)**2,0)/20,sd=Math.sqrt(Math.max(0,variance)),p=closePoints[i];
         middle.push({x:p.x,y:mean});upper.push({x:p.x,y:mean-2*sd});lower.push({x:p.x,y:mean+2*sd});
       }
+      const sma=(period)=>{const out=[];let total=0;for(let i=0;i<closePoints.length;i++){total+=closePoints[i].y;if(i>=period)total-=closePoints[i-period].y;if(i>=period-1&&i>=indicatorStart)out.push({x:closePoints[i].x,y:total/period});}return out;};
+      // Long MAs are mapped from full OHLC history, not just visible pixels.
+      const sma100=historySmaToPixels('sma100'),sma200=historySmaToPixels('sma200');
       const native=req?.nativeStudiesPresent||{},oneMinuteOnly=Math.abs(Number(interval)-60)<1,definitions=[
         ...(oneMinuteOnly&&req?.indicatorsEnabled!==false&&native.ma!==true?[
           ['EMA9',ema9,'#FFD84D',2.8,''],['EMA20',ema20,'#24D8D0',2.6,'']
+        ]:[]),
+        ...(oneMinuteOnly&&req?.indicatorsEnabled!==false?[
+          ['SMA100',sma100,'#FF9F43',2.4,''],['SMA200',sma200,'#B58CFF',2.6,'']
         ]:[]),
         ...(oneMinuteOnly&&req?.indicatorsEnabled!==false&&native.bb!==true&&!req?.hideBb?[
           ['BB上限',upper,'#AFA0FF',1.5,''],['BB中央',middle,'#E3DCFF',1.25,'6 4'],['BB下限',lower,'#AFA0FF',1.5,'']
@@ -3924,24 +3995,23 @@
       // Keep the visible-candle fallback self-contained. v4.10.0 referenced
       // higherStructure/higherStructureDraw in its result without defining them,
       // so an uncalibrated mobile chart threw and discarded every SVG line.
-      const sourceRows=bstLwNormalizeBars(sourceBars);
       const higherRows=bstLwNormalizeBars(req?.higherTimeframeBars);
       const useFiveMinuteCalibration=Math.abs(Number(interval)-300)<1&&higherRows.length>=17;
       const calibrationRows=useFiveMinuteCalibration?higherRows:sourceRows;
       const structureTargetRows=useFiveMinuteCalibration?higherRows:sourceRows;
       const currentStructure=bstLwBuildStructureSeries(sourceRows),currentMeta=currentStructure.meta||{};
       const higherStructure=bstLwResolveHigher5mStructure540(higherRows.length?higherRows:req?.higherTimeframeBars,structureTargetRows,interval);
-      const bodyPriceFit=bstLwRasterFitBodyPrice540(calibrationRows,groups);
+      const structurePriceFit=useFiveMinuteCalibration?bstLwRasterFitBodyPrice540(calibrationRows,groups):bodyPriceFit;
       const mapHigherSeries=series=>{
-        if(!bodyPriceFit||!Array.isArray(series))return [];
+        if(!structurePriceFit||!Array.isArray(series))return [];
         const mapped=[];
-        const mappedRows=bodyPriceFit.rows||calibrationRows;
+        const mappedRows=structurePriceFit.rows||calibrationRows;
         for(const row of series){
           const index=bstLwRasterFindBarIndex540(mappedRows,row?.time,interval);
-          if(index<bodyPriceFit.rowOffset||index<0)continue;
-          const groupIndex=bodyPriceFit.groupOffset+(index-bodyPriceFit.rowOffset),g=groups[groupIndex];
+          if(index<structurePriceFit.rowOffset||index<0)continue;
+          const groupIndex=structurePriceFit.groupOffset+(index-structurePriceFit.rowOffset),g=groups[groupIndex];
           if(!g||!Number.isFinite(g.cx))continue;
-          const rawY=bodyPriceFit.intercept+bodyPriceFit.slope*Number(row.value);
+          const rawY=structurePriceFit.intercept+structurePriceFit.slope*Number(row.value);
           if(!Number.isFinite(rawY))continue;
           mapped.push({x:cssX(g.cx),y:cssY(rawY)});
         }
@@ -3951,9 +4021,9 @@
       const higherTrendLow=mapHigherSeries(higherStructure.trendSupport);
       const higherHighValue=higherStructure.resistance.at(-1)?.value;
       const higherLowValue=higherStructure.support.at(-1)?.value;
-      const higherHighY=bodyPriceFit&&Number.isFinite(higherHighValue)?cssY(bodyPriceFit.intercept+bodyPriceFit.slope*higherHighValue):NaN;
-      const higherLowY=bodyPriceFit&&Number.isFinite(higherLowValue)?cssY(bodyPriceFit.intercept+bodyPriceFit.slope*higherLowValue):NaN;
-      const higherStructureDraw=bodyPriceFit?bstLwDrawStructureSvg(svg,rect.width,rect.height,higherTrendHigh,higherTrendLow,
+      const higherHighY=structurePriceFit&&Number.isFinite(higherHighValue)?cssY(structurePriceFit.intercept+structurePriceFit.slope*higherHighValue):NaN;
+      const higherLowY=structurePriceFit&&Number.isFinite(higherLowValue)?cssY(structurePriceFit.intercept+structurePriceFit.slope*higherLowValue):NaN;
+      const higherStructureDraw=structurePriceFit?bstLwDrawStructureSvg(svg,rect.width,rect.height,higherTrendHigh,higherTrendLow,
         Number.isFinite(higherHighY)?{x:0,y:higherHighY}:null,Number.isFinite(higherLowY)?{x:0,y:higherLowY}:null,{
           resistanceColor:'#F4AC45',supportColor:'#43B5F2',trendResistanceColor:'#F4AC45',trendSupportColor:'#43B5F2',
           resistanceLabel:'5m R',supportLabel:'5m S',trendResistanceLabel:'5m TR',trendSupportLabel:'5m TS'
@@ -3965,7 +4035,7 @@
         mode:'VISIBLE_CANDLE_BODY_PIXEL_ALIGNED',api:'visible-candle-body-pixels',target:String(req?.target||''),interval,sourceInterval,
         root:{width:Math.round(rect.width),height:Math.round(rect.height)},bars:valid.length,totalBars:valid.length,
         candlesDetected:groups.length,bodyCandles:valid.length,bodyRatio:Number(ratio.toFixed(3)),
-        indicatorLines,indicatorPoints,indicatorCounts:{ema9:ema9.length,ema20:ema20.length,bbUpper:upper.length,bbMid:middle.length,bbLower:lower.length},
+        indicatorLines,indicatorPoints,indicatorCounts:{ema9:ema9.length,ema20:ema20.length,sma100:sma100.length,sma200:sma200.length,bbUpper:upper.length,bbMid:middle.length,bbLower:lower.length},
         structureLines:structure.lines,structureLevels:structure.levels,trendLines:structure.trends,
         structureContext:currentMeta.context||null,structureLevelsDetail:bstLwStructureLevelsSummary540(currentMeta),
         higherTimeframeBars:higherStructure.barCount,higherTimeframeLines:higherStructureDraw.lines,higherTimeframeLevels:higherStructureDraw.levels,higherTimeframeTrends:higherStructureDraw.trends,
@@ -4052,9 +4122,9 @@
       Object.assign(svg.style,{position:'fixed',left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px',overflow:'visible',pointerEvents:'none',zIndex:'2147483000',display:'block',visibility:'visible'});
       const xOf=i=>groups[i-fit.start].cx*rect.width/canvas.width;
       const yOf=price=>(fit.intercept+fit.slope*price)*rect.height/canvas.height;
-      const displayStart=Math.max(fit.start,fit.end-49),barsWindow=bars.slice(displayStart,fit.end+1),features=bstLwIndicators(bars,fit.end),featureMaps={};
+      const displayStart=Math.max(fit.start,fit.end-499),barsWindow=bars.slice(displayStart,fit.end+1),features=bstLwIndicators(bars,fit.end),featureMaps={};
       for(const [key,arr] of Object.entries(features))if(Array.isArray(arr))featureMaps[key]=new Map(arr.filter(q=>Number.isFinite(Number(q.value))).map(q=>[q.time,q.value]));
-      const native=req?.nativeStudiesPresent||{},oneMinuteOnly=Math.abs(Number(interval)-60)<1,defs=[...(oneMinuteOnly&&req?.indicatorsEnabled!==false&&native.ma!==true?[['ema9','#FFD84D',2.8,''],['ema20','#24D8D0',2.6,'']]:[]),...(oneMinuteOnly&&req?.indicatorsEnabled!==false&&native.bb!==true&&!req?.hideBb?[['bbUpper','#AFA0FF',1.45,''],['bbMid','#E3DCFF',1.25,'6 4'],['bbLower','#AFA0FF',1.45,'']]:[])];
+      const native=req?.nativeStudiesPresent||{},oneMinuteOnly=Math.abs(Number(interval)-60)<1,defs=[...(oneMinuteOnly&&req?.indicatorsEnabled!==false&&native.ma!==true?[['ema9','#FFD84D',2.8,''],['ema20','#24D8D0',2.6,'']]:[]),...(oneMinuteOnly&&req?.indicatorsEnabled!==false?[['sma100','#FF9F43',2.4,''],['sma200','#B58CFF',2.6,'']]:[]),...(oneMinuteOnly&&req?.indicatorsEnabled!==false&&native.bb!==true&&!req?.hideBb?[['bbUpper','#AFA0FF',1.45,''],['bbMid','#E3DCFF',1.25,'6 4'],['bbLower','#AFA0FF',1.45,'']]:[])];
       let indicatorPoints=0,indicatorLines=0;const indicatorPaths={};
       const candleGaps=groups.slice(1).map((g,i)=>g.cx-groups[i].cx).filter(x=>x>=3&&x<canvas.width*.25).sort((a,b)=>a-b);
       const medianSpacing=candleGaps.length?candleGaps[Math.floor(candleGaps.length/2)]:Math.max(8,canvas.width/Math.max(20,groups.length));
@@ -4117,11 +4187,11 @@
       const indicatorsExpected=req?.indicatorsEnabled!==false&&Math.abs(Number(interval)-60)<1;
       const indicatorsOk=!indicatorsExpected||indicatorLines>=1,marksOk=items.length===0||markerCount>0;
       const mode=!indicatorsExpected?'RASTER_MARKERS_ONLY':'DOM_RASTER_OVERLAY';
-      const result={ok:indicatorsOk,indicatorsOk,marksOk,mode,api:'canvas-pixel-calibrated-svg',target:String(req?.target||''),root:{width:Math.round(rect.width),height:Math.round(rect.height)},bars:barsWindow.length,totalBars:bars.length,interval,sourceInterval,candlesDetected:groups.length,matchedStart:fit.start,matchedEnd:fit.end,projection:{method:fit.source||'OHLC_PIXEL_REGRESSION',medianErrorPx:Number(fit.median.toFixed(2)),meanErrorPx:Number(fit.mean.toFixed(2)),r2:Number(fit.r2.toFixed(4)),directionMatch:Number(fit.directionMatch.toFixed(4))},indicatorLines,indicatorPoints,indicatorCounts:{ema9:featureMaps.ema9.size,ema20:featureMaps.ema20.size,bbUpper:featureMaps.bbUpper.size,bbMid:featureMaps.bbMid.size,bbLower:featureMaps.bbLower.size},markerCount,entryCount,resultCount,structureLines:structure.lines,structureLevels:structure.levels,trendLines:structure.trends,
+      const result={ok:indicatorsOk,indicatorsOk,marksOk,mode,api:'canvas-pixel-calibrated-svg',target:String(req?.target||''),root:{width:Math.round(rect.width),height:Math.round(rect.height)},bars:barsWindow.length,totalBars:bars.length,interval,sourceInterval,candlesDetected:groups.length,matchedStart:fit.start,matchedEnd:fit.end,projection:{method:fit.source||'OHLC_PIXEL_REGRESSION',medianErrorPx:Number(fit.median.toFixed(2)),meanErrorPx:Number(fit.mean.toFixed(2)),r2:Number(fit.r2.toFixed(4)),directionMatch:Number(fit.directionMatch.toFixed(4))},indicatorLines,indicatorPoints,indicatorCounts:{ema9:featureMaps.ema9.size,ema20:featureMaps.ema20.size,sma100:featureMaps.sma100.size,sma200:featureMaps.sma200.size,bbUpper:featureMaps.bbUpper.size,bbMid:featureMaps.bbMid.size,bbLower:featureMaps.bbLower.size},markerCount,entryCount,resultCount,structureLines:structure.lines,structureLevels:structure.levels,trendLines:structure.trends,
         structureContext:structureMeta.context||null,structureLevelsDetail:bstLwStructureLevelsSummary540(structureMeta),
         higherTimeframeBars:higherStructure.barCount,higherTimeframeLines:higherStructureDraw.lines,higherTimeframeLevels:higherStructureDraw.levels,higherTimeframeTrends:higherStructureDraw.trends,
         higherTimeframeContext:higherStructure.context||null,higherTimeframeLevelsDetail:higherStructure.levels||bstLwStructureLevelsSummary540(higherStructure.meta||{}),
-        requestedMarks:items.length,offscreenMarkerCount,offscreenEntryCount,offscreenResultCount,maBbVisible:indicatorsExpected,reason:!indicatorsOk?'EMA9_LINE_NOT_RENDERED':!marksOk?'NO_VISIBLE_MARKERS_IN_VIEW':'',indicatorAvailability:{ema9:indicatorsExpected&&featureMaps.ema9.size>=1,ema20:indicatorsExpected&&featureMaps.ema20.size>=1,bb:indicatorsExpected&&featureMaps.bbUpper.size>=1&&featureMaps.bbMid.size>=1&&featureMaps.bbLower.size>=1},indicatorMinimums:{ema9:9,ema20:20,bb:20}};
+        requestedMarks:items.length,offscreenMarkerCount,offscreenEntryCount,offscreenResultCount,maBbVisible:indicatorsExpected,reason:!indicatorsOk?'EMA9_LINE_NOT_RENDERED':!marksOk?'NO_VISIBLE_MARKERS_IN_VIEW':'',indicatorAvailability:{ema9:indicatorsExpected&&featureMaps.ema9.size>=1,ema20:indicatorsExpected&&featureMaps.ema20.size>=1,sma100:indicatorsExpected&&featureMaps.sma100.size>=1,sma200:indicatorsExpected&&featureMaps.sma200.size>=1,bb:indicatorsExpected&&featureMaps.bbUpper.size>=1&&featureMaps.bbMid.size>=1&&featureMaps.bbLower.size>=1},indicatorMinimums:{ema9:9,ema20:20,sma100:100,sma200:200,bb:20}};
       bstLwRasterRenderCache.set(root,{signature,svg,result});return result;
     }catch(e){return {ok:false,reason:'DOM_RASTER_OVERLAY_ERROR',error:String(e?.message||e).slice(0,140)}}
   }
@@ -4169,9 +4239,14 @@
     const f=matched[0],chart=f.chart,root=f.root;
     const nativeCandleRead=bstLwNativeSeriesBars540(chart,root);
     const nativeCandleBars=nativeCandleRead?.ok?bstLwNormalizeBars(nativeCandleRead.bars):[];
-    // Prefer verified native candles whenever available; they use the exact
-    // time values and history loaded by this visible chart. Feed OHLC remains fallback.
-    const useNativeCandles=nativeCandleBars.length>=20&&(nativeCandleRead.quoteClose!=null||nativeCandleBars.length>=sourceBars.length);
+    // Prefer the native candle series for exact chart timestamps, but do not
+    // discard a longer verified Bubinga feed history when the native series is
+    // truncated. SMA100/SMA200 need at least 100/200 completed candles.
+    const nativeLast=nativeCandleBars.at(-1),feedLast=sourceBars.at(-1);
+    const closeTolerance=Math.max(Math.abs(Number(nativeLast?.c||0))*.00005,Math.abs(Number(nativeLast?.h)-Number(nativeLast?.l))*1.5,1e-8);
+    const feedMatchesNative=!!nativeLast&&!!feedLast&&Math.abs(Number(feedLast.c)-Number(nativeLast.c))<=closeTolerance&&Math.abs(Number(feedLast.t)-Number(nativeLast.t))<=Math.max(120,interval0*2);
+    const preferLongFeedHistory=sourceBars.length>nativeCandleBars.length&&feedMatchesNative;
+    const useNativeCandles=nativeCandleBars.length>=20&&(nativeCandleRead.quoteClose!=null||nativeCandleBars.length>=sourceBars.length)&&!preferLongFeedHistory;
     const bars0=useNativeCandles?nativeCandleBars:sourceBars;
     if(!bars0.length){bstLwSetOwnedVisible540(chart,false);return {ok:false,reason:'SOURCE_BARS_TEMPORARILY_EMPTY',target,api:f.label,nativeCandleRead,preservedOwnedSeries:true};}
     const interval=bstLwInterval(root,bars0,interval0),sourceInterval=interval0;
@@ -4181,10 +4256,10 @@
     let state=bstLwOwned.get(chart);if(!state){state={series:{},lastMarks:[],root,interval,api:f.label};bstLwOwned.set(chart,state)}state.root=root;state.interval=interval;
     const features=bstLwIndicators(bars),closeData=bars.map(b=>({time:b.t,value:b.c})),indicatorsEnabled=req?.indicatorsEnabled!==false,native=req?.nativeStudiesPresent||{};
     const oneMinuteOnly=Math.abs(Number(interval)-60)<1,showMaBb=indicatorsEnabled&&oneMinuteOnly;
-    const styles={ema9:{color:'#FFE04A',lineWidth:3.0,lineType:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'EMA9'},ema20:{color:'#16E0D0',lineWidth:2.8,lineType:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'EMA20'},bbUpper:{color:'#AFA0FF',lineWidth:1.7,lineType:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'BB Upper'},bbMid:{color:'#E3DCFF',lineWidth:1.4,lineType:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'BB Middle'},bbLower:{color:'#AFA0FF',lineWidth:1.7,lineType:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'BB Lower'},markers:{color:'rgba(0,0,0,0)',lineVisible:false,lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'Bubinga markers'}};
-    const counts={};for(const k of ['ema9','ema20','bbUpper','bbMid','bbLower']){
-      const group=k==='ema9'||k==='ema20'?'ma':'bb';
-      if(!showMaBb||native[group]===true||(group==='bb'&&req?.hideBb)){try{const old=state.series[k];if(old)chart.removeSeries?.(old)}catch(_){}delete state.series[k];if(state.dataCache)delete state.dataCache[k];counts[k]=true;}
+    const styles={ema9:{color:'#FFE04A',lineWidth:3.0,lineType:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'EMA9'},ema20:{color:'#16E0D0',lineWidth:2.8,lineType:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'EMA20'},sma100:{color:'#FF9F43',lineWidth:2.6,lineType:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'SMA100'},sma200:{color:'#B58CFF',lineWidth:2.8,lineType:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'SMA200'},bbUpper:{color:'#AFA0FF',lineWidth:1.7,lineType:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'BB Upper'},bbMid:{color:'#E3DCFF',lineWidth:1.4,lineType:2,lineStyle:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'BB Middle'},bbLower:{color:'#AFA0FF',lineWidth:1.7,lineType:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'BB Lower'},markers:{color:'rgba(0,0,0,0)',lineVisible:false,lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,title:'Bubinga markers'}};
+    const counts={};for(const k of ['ema9','ema20','sma100','sma200','bbUpper','bbMid','bbLower']){
+      const group=k==='ema9'||k==='ema20'?'ma':k==='sma100'||k==='sma200'?'sma':'bb';
+      if(!showMaBb||(group==='ma'&&native.ma===true)||(group==='bb'&&(native.bb===true||req?.hideBb))){try{const old=state.series[k];if(old)chart.removeSeries?.(old)}catch(_){}delete state.series[k];if(state.dataCache)delete state.dataCache[k];counts[k]=true;}
       else counts[k]=bstLwAddOrUpdate(chart,state,k,styles[k],features[k]);
     }
     // Remove legacy video-derived duplicate chart overlays. Strategy analysis
