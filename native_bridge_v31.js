@@ -3550,21 +3550,29 @@
           if(container&&!bstLwParentMutationObservers540.has(container)&&typeof MutationObserver==='function'){
             const mo=new MutationObserver(records=>{
               let chartTreeChanged=false;
+              let canvasTreeChanged=false;
               for(const rec of records){
                 for(const node of [...(rec.addedNodes||[]),...(rec.removedNodes||[])]){
                   if(node?.nodeType!==1)continue;
-                  try{if(node.matches?.('.tv-lightweight-charts')||node.querySelector?.('.tv-lightweight-charts')){chartTreeChanged=true;break;}}catch(_){}
+                  try{
+                    if(node.matches?.('.tv-lightweight-charts')||node.querySelector?.('.tv-lightweight-charts')){chartTreeChanged=true;break;}
+                    // Bubinga can replace only its plot canvases while keeping
+                    // the Lightweight Charts root. Re-observe those new canvas
+                    // nodes as well; otherwise ResizeObserver remains attached
+                    // to detached canvases and later resizes go unnoticed.
+                    if(node.matches?.('canvas')||node.querySelector?.('canvas'))canvasTreeChanged=true;
+                  }catch(_){}
                 }
                 if(chartTreeChanged)break;
               }
               if(bstLwResizeTimer540)clearTimeout(bstLwResizeTimer540);
               bstLwResizeTimer540=setTimeout(()=>{
                 bstLwResizeTimer540=0;bstLwObserveRoots540();
-                // Bubinga replaces the chart root during instrument changes.
-                // Re-apply the last verified request only after the new root has
-                // had time to mount; do not touch currency-selection controls.
-                if(chartTreeChanged&&bstLwLastRequest540&&!document.hidden){
-                  const req={...bstLwLastRequest540,__layoutRefresh:Date.now(),__layoutReason:'chart-root-replaced'};
+                // A replaced root needs a longer mount delay; a canvas-only
+                // replacement can be refreshed quickly without a full rescan
+                // during the user's active gesture.
+                if((chartTreeChanged||canvasTreeChanged)&&bstLwLastRequest540&&!document.hidden){
+                  const req={...bstLwLastRequest540,__layoutRefresh:Date.now(),__layoutReason:chartTreeChanged?'chart-root-replaced':'chart-canvas-replaced'};
                   void bstLwDrainRequests540(req);
                 }
               },chartTreeChanged?900:180);
