@@ -1,0 +1,44 @@
+name: Build Kiwi install ZIP
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '*.js'
+      - 'manifest.json'
+      - 'NOTICE_*.txt'
+      - '.github/workflows/build-install-zip.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validate manifest and JavaScript
+        run: |
+          node -e "const m=require('./manifest.json'); if(m.version!=='4.12.13') throw new Error('manifest version mismatch: '+m.version);"
+          for f in *.js; do node --check "$f"; done
+          test -f currency_switcher.js
+      - name: Build install ZIP
+        run: |
+          mkdir -p dist/package
+          cp ./*.js ./manifest.json ./NOTICE_*.txt dist/package/
+          (cd dist/package && zip -qr ../Bubinga_AI_Kiwi_v4.12.13_install.zip .)
+          sha256sum dist/Bubinga_AI_Kiwi_v4.12.13_install.zip > dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bubinga_AI_Kiwi_v4.12.13_install
+          path: |
+            dist/Bubinga_AI_Kiwi_v4.12.13_install.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
