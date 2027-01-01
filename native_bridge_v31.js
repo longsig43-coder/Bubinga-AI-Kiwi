@@ -213,7 +213,7 @@
   }
   async function createMA(chart){
     const out=[];
-    const emas=[[9,'#ffd400'],[20,'#00d9ff']];
+    const emas=[[9,'#ffd400'],[20,'#00d9ff'],[100,'#ff9f43'],[200,'#b58cff']];
     for(const [len,color] of emas){
       let r={ok:false};
       const ov={
@@ -413,14 +413,14 @@
   }
   async function dedupeStudies409(chart){
     try{
-      const ex=await existingKinds278(chart),limits={ma:2,bb:1,rsi:1,stoch:1};let removed=0;
+      const ex=await existingKinds278(chart),limits={ma:4,bb:1,rsi:1,stoch:1};let removed=0;
       for(const g of Object.keys(limits)){const arr=Array.isArray(ex[g])?ex[g]:[];for(const it of arr.slice(limits[g])){const id=it?.id;if(id!=null&&id!==''){try{await Promise.resolve(chart.removeEntity?.(id));removed++;}catch(_){}}}}
       return removed;
     }catch(_){return 0;}
   }
 
   async function ensureGroup278(chart,group,existing,studyHost=null){
-    const need=group==='ma'?2:group==='bb'?1:group==='rsi'?1:1;
+    const need=group==='ma'?4:group==='bb'?1:group==='rsi'?1:1;
     const current=Array.isArray(existing[group])?existing[group].slice(0,need):[];
     if(current.length>=need){await ensureGroupVisible278(chart,current);return current;}
     await removeKinds(chart,group);
