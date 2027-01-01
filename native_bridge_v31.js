@@ -3806,8 +3806,29 @@
       const xs=valid.slice(1).map((q,i)=>q.x-valid[i].x).filter(x=>x>=3&&x<canvas.width*.25).sort((a,b)=>a-b);
       const spacing=xs.length?xs[Math.floor(xs.length/2)]:canvas.width/Math.max(24,valid.length);
       const maxGap=spacing*2.4*rect.width/canvas.width;
+      // Use the complete verified feed history for long-period averages. The
+      // visible pixel groups may contain only 50-150 candles after zooming;
+      // that is insufficient to calculate SMA100/SMA200 correctly.
+      const sourceRows=bstLwNormalizeBars(sourceBars);
+      const bodyPriceFit=bstLwRasterFitBodyPrice540(sourceRows,groups);
       const closePoints=valid.map(q=>({x:cssX(q.x),y:cssY(q.y)}));
       const indicatorStart=Math.max(0,closePoints.length-50);
+      const historyFeatures=sourceRows.length?bstLwIndicators(sourceRows):null;
+      const historyIndexByTime=new Map(sourceRows.map((bar,index)=>[bar.t,index]));
+      const historySmaToPixels=(key)=>{
+        if(!bodyPriceFit||!historyFeatures||!Array.isArray(historyFeatures[key]))return [];
+        const out=[];
+        for(const point of historyFeatures[key]){
+          const index=historyIndexByTime.get(point.time);
+          if(!Number.isInteger(index)||index<bodyPriceFit.rowOffset)continue;
+          const groupIndex=bodyPriceFit.groupOffset+(index-bodyPriceFit.rowOffset);
+          const group=groups[groupIndex];
+          if(!group||!Number.isFinite(group.cx))continue;
+          const x=cssX(group.cx),y=cssY(bodyPriceFit.intercept+bodyPriceFit.slope*Number(point.value));
+          if(Number.isFinite(x)&&Number.isFinite(y)&&y>-80&&y<rect.height+80)out.push({x,y});
+        }
+        return out;
+      };
       const ema=(period)=>{
         const alpha=2/(period+1),out=[];let value=null;
         for(let i=0;i<closePoints.length;i++){
@@ -3823,7 +3844,8 @@
         middle.push({x:p.x,y:mean});upper.push({x:p.x,y:mean-2*sd});lower.push({x:p.x,y:mean+2*sd});
       }
       const sma=(period)=>{const out=[];let total=0;for(let i=0;i<closePoints.length;i++){total+=closePoints[i].y;if(i>=period)total-=closePoints[i-period].y;if(i>=period-1&&i>=indicatorStart)out.push({x:closePoints[i].x,y:total/period});}return out;};
-      const sma100=sma(100),sma200=sma(200);
+      // Long MAs are mapped from full OHLC history, not just visible pixels.
+      const sma100=historySmaToPixels('sma100'),sma200=historySmaToPixels('sma200');
       const native=req?.nativeStudiesPresent||{},oneMinuteOnly=Math.abs(Number(interval)-60)<1,definitions=[
         ...(oneMinuteOnly&&req?.indicatorsEnabled!==false&&native.ma!==true?[
           ['EMA9',ema9,'#FFD84D',2.8,''],['EMA20',ema20,'#24D8D0',2.6,'']
@@ -3952,24 +3974,23 @@
       // Keep the visible-candle fallback self-contained. v4.10.0 referenced
       // higherStructure/higherStructureDraw in its result without defining them,
       // so an uncalibrated mobile chart threw and discarded every SVG line.
-      const sourceRows=bstLwNormalizeBars(sourceBars);
       const higherRows=bstLwNormalizeBars(req?.higherTimeframeBars);
       const useFiveMinuteCalibration=Math.abs(Number(interval)-300)<1&&higherRows.length>=17;
       const calibrationRows=useFiveMinuteCalibration?higherRows:sourceRows;
       const structureTargetRows=useFiveMinuteCalibration?higherRows:sourceRows;
       const currentStructure=bstLwBuildStructureSeries(sourceRows),currentMeta=currentStructure.meta||{};
       const higherStructure=bstLwResolveHigher5mStructure540(higherRows.length?higherRows:req?.higherTimeframeBars,structureTargetRows,interval);
-      const bodyPriceFit=bstLwRasterFitBodyPrice540(calibrationRows,groups);
+      const structurePriceFit=useFiveMinuteCalibration?bstLwRasterFitBodyPrice540(calibrationRows,groups):bodyPriceFit;
       const mapHigherSeries=series=>{
-        if(!bodyPriceFit||!Array.isArray(series))return [];
+        if(!structurePriceFit||!Array.isArray(series))return [];
         const mapped=[];
-        const mappedRows=bodyPriceFit.rows||calibrationRows;
+        const mappedRows=structurePriceFit.rows||calibrationRows;
         for(const row of series){
           const index=bstLwRasterFindBarIndex540(mappedRows,row?.time,interval);
-          if(index<bodyPriceFit.rowOffset||index<0)continue;
-          const groupIndex=bodyPriceFit.groupOffset+(index-bodyPriceFit.rowOffset),g=groups[groupIndex];
+          if(index<structurePriceFit.rowOffset||index<0)continue;
+          const groupIndex=structurePriceFit.groupOffset+(index-structurePriceFit.rowOffset),g=groups[groupIndex];
           if(!g||!Number.isFinite(g.cx))continue;
-          const rawY=bodyPriceFit.intercept+bodyPriceFit.slope*Number(row.value);
+          const rawY=structurePriceFit.intercept+structurePriceFit.slope*Number(row.value);
           if(!Number.isFinite(rawY))continue;
           mapped.push({x:cssX(g.cx),y:cssY(rawY)});
         }
@@ -3979,9 +4000,9 @@
       const higherTrendLow=mapHigherSeries(higherStructure.trendSupport);
       const higherHighValue=higherStructure.resistance.at(-1)?.value;
       const higherLowValue=higherStructure.support.at(-1)?.value;
-      const higherHighY=bodyPriceFit&&Number.isFinite(higherHighValue)?cssY(bodyPriceFit.intercept+bodyPriceFit.slope*higherHighValue):NaN;
-      const higherLowY=bodyPriceFit&&Number.isFinite(higherLowValue)?cssY(bodyPriceFit.intercept+bodyPriceFit.slope*higherLowValue):NaN;
-      const higherStructureDraw=bodyPriceFit?bstLwDrawStructureSvg(svg,rect.width,rect.height,higherTrendHigh,higherTrendLow,
+      const higherHighY=structurePriceFit&&Number.isFinite(higherHighValue)?cssY(structurePriceFit.intercept+structurePriceFit.slope*higherHighValue):NaN;
+      const higherLowY=structurePriceFit&&Number.isFinite(higherLowValue)?cssY(structurePriceFit.intercept+structurePriceFit.slope*higherLowValue):NaN;
+      const higherStructureDraw=structurePriceFit?bstLwDrawStructureSvg(svg,rect.width,rect.height,higherTrendHigh,higherTrendLow,
         Number.isFinite(higherHighY)?{x:0,y:higherHighY}:null,Number.isFinite(higherLowY)?{x:0,y:higherLowY}:null,{
           resistanceColor:'#F4AC45',supportColor:'#43B5F2',trendResistanceColor:'#F4AC45',trendSupportColor:'#43B5F2',
           resistanceLabel:'5m R',supportLabel:'5m S',trendResistanceLabel:'5m TR',trendSupportLabel:'5m TS'
