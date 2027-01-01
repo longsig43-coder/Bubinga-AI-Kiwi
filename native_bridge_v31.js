@@ -3587,7 +3587,7 @@
   function bstLwRasterInvalidateFromEvent540(ev){
     try{
       const fromTarget=ev?.target?.closest?.('.tv-lightweight-charts');
-      const root=fromTarget||(ev.type==='pointerup'||ev.type==='pointercancel'||ev.type==='touchend'||ev.type==='touchcancel'?bstLwActiveGestureRoot540:null);
+      const root=fromTarget||(ev.type==='pointerup'||ev.type==='pointercancel'||ev.type==='lostpointercapture'||ev.type==='touchend'||ev.type==='touchcancel'?bstLwActiveGestureRoot540:null);
       if(!root)return;
       if(ev.type==='pointerdown'||ev.type==='touchstart'){
         bstLwActiveGestures540.add(root);bstLwActiveGestureRoot540=root;
@@ -3600,7 +3600,7 @@
         if(moving){bstLwActiveGestures540.add(root);bstLwActiveGestureRoot540=root;bstLwSetGestureOverlay540(root,false);}
         return; // Never read the full canvas during a live drag/pinch.
       }
-      if(ev.type==='pointerup'||ev.type==='pointercancel'||ev.type==='touchend'||ev.type==='touchcancel'){
+      if(ev.type==='pointerup'||ev.type==='pointercancel'||ev.type==='lostpointercapture'||ev.type==='touchend'||ev.type==='touchcancel'){
         bstLwActiveGestures540.delete(root);
         if(bstLwActiveGestureRoot540===root)bstLwActiveGestureRoot540=null;
         bstLwScheduleRestore540(root,'gesture-end',100,false);
@@ -3616,6 +3616,7 @@
   document.addEventListener('pointermove',bstLwRasterInvalidateFromEvent540,{capture:true,passive:true});
   document.addEventListener('pointerup',bstLwRasterInvalidateFromEvent540,true);
   document.addEventListener('pointercancel',bstLwRasterInvalidateFromEvent540,true);
+  document.addEventListener('lostpointercapture',bstLwRasterInvalidateFromEvent540,true);
   document.addEventListener('touchstart',bstLwRasterInvalidateFromEvent540,{capture:true,passive:true});
   document.addEventListener('touchmove',bstLwRasterInvalidateFromEvent540,{capture:true,passive:true});
   document.addEventListener('touchend',bstLwRasterInvalidateFromEvent540,{capture:true,passive:true});
@@ -3624,6 +3625,18 @@
   window.addEventListener('resize',()=>{try{for(const root of document.querySelectorAll('.tv-lightweight-charts'))bstLwScheduleRestore540(root,'window-resize');bstLwObserveRoots540();bstLwSchedulePositionSync540()}catch(_){}},{passive:true});
   // Capture nested scrolling too (mobile chart panes can scroll independently).
   document.addEventListener('scroll',bstLwSchedulePositionSync540,{capture:true,passive:true});
+  // A mobile browser can suspend the page or lose pointer capture during a
+  // chart pinch/drag. Never leave the overlay hidden after returning to the tab.
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)return;
+    try{
+      const root=bstLwActiveGestureRoot540;
+      if(root){bstLwActiveGestures540.delete(root);bstLwSetGestureOverlay540(root,true);}
+      bstLwActiveGestureRoot540=null;
+      bstLwObserveRoots540();
+      for(const chartRoot of bstLwVisibleRoots540())bstLwScheduleRestore540(chartRoot,'visibility-resume',140,true);
+    }catch(_){}
+  });
   try{const vv=window.visualViewport;if(vv){vv.addEventListener('scroll',bstLwSchedulePositionSync540,{passive:true});vv.addEventListener('resize',bstLwSchedulePositionSync540,{passive:true});}}catch(_){}
   try{bstLwObserveRoots540()}catch(_){}
   function bstLwRasterSignature(req,canvas,groups,rect,extra=''){
