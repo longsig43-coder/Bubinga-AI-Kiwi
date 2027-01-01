@@ -3492,7 +3492,7 @@
       Object.assign(svg.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',display:'block'});
     }catch(_){}
   }
-  // v4.12.12: the SVG overlay is viewport-fixed. On mobile, scrolling the
+  // v4.12.13: recover observation when Bubinga replaces chart canvases in-place. On mobile, scrolling the
   // page or Bubinga's nested chart container can move the canvas without
   // triggering ResizeObserver. Reposition the existing SVG from the live
   // canvas rectangle only; do not rescan pixels or rebuild indicator paths.
