@@ -3611,6 +3611,8 @@
         if(bstLwGestureIdleTimer540){clearTimeout(bstLwGestureIdleTimer540);bstLwGestureIdleTimer540=0;}
         if(bstLwResizeTimer540){clearTimeout(bstLwResizeTimer540);bstLwResizeTimer540=0;}
         bstLwSetGestureOverlay540(root,false);
+        // Also arm recovery for a tap/press whose end event is lost before any move.
+        bstLwScheduleGestureIdleRecovery540(root);
         return;
       }
       if(ev.type==='pointermove'||ev.type==='touchmove'){
