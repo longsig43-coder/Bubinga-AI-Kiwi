@@ -100,7 +100,7 @@ root.innerHTML=`<style>
 .hudTrend{display:block;text-align:center;font-size:22px;font-weight:900;line-height:1.3;border-radius:8px;background:#27384b;color:#e3c789}
 .miniHud .hudTrend.HIGH{background:#0f5a41;color:#b9ffe2}.miniHud .hudTrend.LOW{background:#6b1f35;color:#ffd0da}
 .hudChips{display:flex;gap:4px}.hudChips span{flex:1;text-align:center;border-radius:5px;background:#1d2e43;font-size:11px}
-</style><button class="launch" id="toggle">AI詳細 4.12.15</button><section class="panel ${standalone?'standalone':''}" aria-label="ブビンガAI分析">
+</style><button class="launch" id="toggle">AI詳細 4.12.16</button><section class="panel ${standalone?'standalone':''}" aria-label="ブビンガAI分析">
 <div class="toolbar"><button id="move" class="dragbar" aria-label="パネルをドラッグで移動。矢印キーでも移動">⠿ 移動</button><button id="size" aria-label="パネルを3段階で縮小">通常</button><button id="reset" aria-label="位置と大きさを戻す">戻す</button><button id="arrange" type="button" aria-label="パネルとチャートを重ならないように整列">整列</button><button id="hud-control" aria-label="ミニHUD表示を切り替える">HUD ON</button><button id="chartOpen" type="button">チャート表示</button><button id="signalMonitorOpen" type="button">サイン監視</button><button id="returnUnified" type="button">統合画面へ戻る</button><button id="close" aria-label="パネルを閉じる">×</button></div><div class="dualSummary" aria-live="off"><span id="dualSymbol" class="label">BIN IDX・1分</span><strong id="dualSignal" class="primary WAIT">見送り</strong><span id="dualResults" class="secondary">勝率 -- ／ 連敗 --</span></div><div id="layoutHint">分析＋チャート 同時表示・どちらも移動できます</div><div class="panelbody">
 <div class="head"><div><div class="eyebrow">BUBINGA · AI RESEARCH</div><h1>ブビンガ 銘柄分析</h1></div></div>
 <p class="muted">v4.12.15 / 1分足MA・BB、5分足構造線、最新足シグナル</p>
@@ -508,7 +508,6 @@ function nativeLines(){
 function nativeSignalPayload(displayDirection){
  const name=$('#symbol').value,d=getData(),r=lastResult&&analysisSymbol===name?lastResult:null;
  const empty={target:name,signal:null,sourceBars:[]};
- // Only draw an arrow during the real entry window and on a verified forming candle.
  if(standalone||!nativeOptIn||!d.assetId||d.offline||!r||!Array.isArray(r.bars)||
     r.bars.length<12||currencyLiveGuard430(name,d).blocked)return empty;
  const now=Date.now(),stepMs=(Number(d.intervalSeconds)||60)*1000;
@@ -516,32 +515,52 @@ function nativeSignalPayload(displayDirection){
  const hasModelData=r.checks?.data===true&&!!r.pred;
  const requested=String(displayDirection||r.signal||'WAIT').toUpperCase();
  const direction=hasModelData&&['HIGH','LOW'].includes(requested)?requested:'WAIT';
- const entryAt=Number(r.entryAt);
- const inEntryWindow=direction!=='WAIT'&&Number.isFinite(entryAt)&&entryAt===currentStart&&
-   now>=currentStart&&now-currentStart<=windowMs&&r.checks?.data===true;
- // Use only the quote-confirmed forming 1m candle; never place on stale history.
- const live=stepMs===60000?BubingaLivePreview.current(d,now):null;
- const markerBar=live?.bar;
- if(!inEntryWindow||!markerBar||
-    ![markerBar.t,markerBar.o,markerBar.h,markerBar.l,markerBar.c].every(Number.isFinite)||
-    markerBar.t!==currentStart||markerBar.h<markerBar.l)return empty;
+ const entryAt=Number(r.entryAt),expiryAt=Number(r.expiryAt);
  const bars=r.bars.filter(b=>b&&[b.t,b.o,b.h,b.l,b.c].every(Number.isFinite)&&b.h>=b.l)
    .slice(-239).map(b=>({t:b.t,o:b.o,h:b.h,l:b.l,c:b.c}));
- const tail=bars.at(-1);
- if(tail&&tail.t===markerBar.t){
-  bars[bars.length-1]={...tail,h:Math.max(tail.h,markerBar.h),l:Math.min(tail.l,markerBar.l),c:markerBar.c};
- }else if(!tail||(markerBar.t>tail.t&&markerBar.t-tail.t<=stepMs*1.5)){
-  bars.push({t:markerBar.t,o:markerBar.o,h:markerBar.h,l:markerBar.l,c:markerBar.c});
- }else return empty;
- const pad=Math.max((markerBar.h-markerBar.l)*.28,Math.abs(markerBar.c)*.000008,1e-8);
- const buy=direction==='HIGH',quality=String(r.pred.strengthLabel||'待機');
+ const inEntryWindow=direction!=='WAIT'&&Number.isFinite(entryAt)&&entryAt===currentStart&&
+   now>=currentStart&&now-currentStart<=windowMs&&r.checks?.data===true;
+ if(inEntryWindow){
+  // The bright live arrow is allowed only on a quote-confirmed forming candle.
+  const live=stepMs===60000?BubingaLivePreview.current(d,now):null;
+  const markerBar=live?.bar;
+  if(!markerBar||![markerBar.t,markerBar.o,markerBar.h,markerBar.l,markerBar.c].every(Number.isFinite)||
+     markerBar.t!==currentStart||markerBar.h<markerBar.l)return empty;
+  const tail=bars.at(-1);
+  if(tail&&tail.t===markerBar.t){
+   bars[bars.length-1]={...tail,h:Math.max(tail.h,markerBar.h),l:Math.min(tail.l,markerBar.l),c:markerBar.c};
+  }else if(!tail||(markerBar.t>tail.t&&markerBar.t-tail.t<=stepMs*1.5)){
+   bars.push({t:markerBar.t,o:markerBar.o,h:markerBar.h,l:markerBar.l,c:markerBar.c});
+  }else return empty;
+  const pad=Math.max((markerBar.h-markerBar.l)*.28,Math.abs(markerBar.c)*.000008,1e-8);
+  const buy=direction==='HIGH';
+  return {target:name,sourceBars:bars,signal:{
+   dir:buy?'BUY':'SELL',time:markerBar.t,price:buy?markerBar.l-pad:markerBar.h+pad,
+   signalOpen:markerBar.o,signalHigh:markerBar.h,signalLow:markerBar.l,signalClose:markerBar.c,
+   prob:Number(r.pred.confidencePct)||0,quality:String(r.pred.strengthLabel||'待機'),
+   weightedScore:Number(r.pred.weightedScore)||0,agreement:Number(r.pred.agreeCount)||0,
+   current:true,result:'PENDING',entryAtMs:currentStart,entryWindowSec:windowMs/1000,
+   reason:'次足受付可能時間・データ確認済み'
+  }};
+ }
+ // Keep the last confirmed direction as a muted historical reference after
+ // the entry window. It is never marked current/PENDING, so the chart cannot
+ // mistake it for a fresh entry. Match the Signal Desk retention horizon.
+ const referenceDirection=hasModelData&&['HIGH','LOW'].includes(String(r.signal||'').toUpperCase())
+   ?String(r.signal).toUpperCase():'WAIT';
+ const referenceUntil=expiryAt+stepMs;
+ const entryBar=bars.find(x=>Math.abs(Number(x.t)-entryAt)<=2000);
+ if(referenceDirection==='WAIT'||!Number.isFinite(entryAt)||!Number.isFinite(expiryAt)||
+    expiryAt<=entryAt||now<=entryAt+windowMs||now>referenceUntil||!entryBar)return empty;
+ const buy=referenceDirection==='HIGH';
+ const pad=Math.max((entryBar.h-entryBar.l)*.28,Math.abs(entryBar.c)*.000008,1e-8);
  return {target:name,sourceBars:bars,signal:{
-  dir:buy?'BUY':'SELL',time:markerBar.t,price:buy?markerBar.l-pad:markerBar.h+pad,
-  signalOpen:markerBar.o,signalHigh:markerBar.h,signalLow:markerBar.l,signalClose:markerBar.c,
-  prob:Number(r.pred.confidencePct)||0,quality,
-  weightedScore:Number(r.pred.weightedScore)||0,agreement:Number(r.pred.agreeCount)||0,
-  current:true,result:'PENDING',entryAtMs:currentStart,entryWindowSec:windowMs/1000,
-  reason:'次足受付可能時間・データ確認済み'
+  dir:buy?'BUY':'SELL',time:entryBar.t,price:buy?entryBar.l-pad:entryBar.h+pad,
+  signalOpen:entryBar.o,signalHigh:entryBar.h,signalLow:entryBar.l,signalClose:entryBar.c,
+  prob:Number(r.pred?.confidencePct)||0,quality:'直前シグナル（受付終了）',
+  weightedScore:Number(r.pred?.weightedScore)||0,agreement:Number(r.pred?.agreeCount)||0,
+  current:false,result:'REFERENCE',entryAtMs:entryAt,entryWindowSec:windowMs/1000,
+  reason:'直前シグナルの参考表示／新規エントリー受付終了'
  }};
 }
 function nativeMonitorMarks527(target,assetId,horizon){
