@@ -1,10 +1,10 @@
-/* Bubinga Signal Desk + Integrated Currency Switcher v4.12.12 */
+/* Bubinga Signal Desk + Integrated Currency Switcher v4.12.17 */
 (function (g) {
   'use strict';
   if (typeof document === 'undefined' || window.top !== window || g.BAI_SIGNAL_MONITOR ||
       document.getElementById('bai-app') || !g.BubingaSignalMonitor) return;
 
-  const VERSION = '4.12.12';
+  const VERSION = '4.12.17';
   const STORAGE_KEY = 'bai_signal_monitor_v1';
   const OTC_KEY = 'bai_allow_otc_broker_429';
   const SYMBOLS = ['GBP/JPY', 'USD/JPY', 'EUR/USD', 'EUR/JPY', 'AUD/JPY', 'LATAM', 'BIN IDX', 'ASIA'];
@@ -392,7 +392,7 @@
           <div class="miniJournalHead"><b>直近サイン履歴・本体チャート連携</b><small id="journalMiniSummary">同期待ち</small></div>
           <div id="lastTen" class="lastTen"><span class="muted">記録を待っています</span></div>
           <label class="nativeChartToggle"><input id="nativeChartDrawToggle" type="checkbox" checked> 本体チャート表示：BUY/SELL矢印のみ</label>
-          <label class="nativeChartToggle"><input id="nativeStudyDrawToggle" type="checkbox" checked> 本体チャートに方向線を表示（EMA9/20・SuperTrend）</label>
+          <label class="nativeChartToggle"><input id="nativeStudyDrawToggle" type="checkbox" checked> 本体チャートに方向線を表示（EMA9/20/100/200・SuperTrend）</label>
           <div class="controls" style="margin-top:4px"><button type="button" id="syncNativeNow" class="quietBtn" style="min-height:30px;font-size:11px">標準EMA・BB／矢印を再同期</button></div>
           <div id="nativeChartStatus" class="nativeChartStatus">1分足・同一通貨・価格照合後に本体チャートへ直接描画します。</div>
         </div>
@@ -693,7 +693,7 @@
     if (!state || state.symbol!==context.symbol || String(state.assetId)!==String(context.assetId) || state.horizon!==context.horizon) {
       return {phase:'BASELINE',reason:'次の新しい確定足から記録します',direction:'WAIT'};
     }
-    if (state.phase==='ENTRY' && now-state.entryAt>10000) return {...state,phase:state.candidate==='HIGH'||state.candidate==='LOW'?'STANDBY':'WAIT',direction:'WAIT',reason:'サイン確認時間終了。直近確定足の参考候補です。次の確定を待ちます'};
+    if (state.phase==='ENTRY' && now-state.entryAt>10000) return {...state,phase:state.direction==='HIGH'||state.direction==='LOW'?'STANDBY':'WAIT',direction:state.direction,reason:'直前シグナル保持：受付終了／次の確定シグナル待ち（現在エントリー受付中ではありません）'};
     return state;
   }
   function renderFooter() {
@@ -738,7 +738,7 @@
         }
       }else if(ind.ok===true){
         const count=Number(d.indicatorLines||0), native=d.nativeStudiesPresent||{};
-        label=native.ma&&native.bb?'TradingView指標 EMA9/20・BB 表示':native.ma?'TradingView EMA9/20 表示'+(count?' / 補助線 '+count+'本':''):native.bb?'TradingView BB 表示'+(count?' / 補助線 '+count+'本':''):'指標 EMA9/20・BB 表示'+(count?'（'+count+'線）':'');
+        label=native.ma&&native.bb?'TradingView指標 EMA9/20/100/200・BB 表示':native.ma?'TradingView EMA9/20/100/200 表示'+(count?' / 補助線 '+count+'本':''):native.bb?'TradingView BB 表示'+(count?' / 補助線 '+count+'本':''):'指標 EMA9/20/100/200・BB 表示'+(count?'（'+count+'線）':'');
       }else label='指標描画：'+String(ind.reason||'結果確認待ち');
       parts.push(label);
     }
@@ -857,14 +857,20 @@
       for (const h of [1,3,5]) view.querySelector('[data-horizon="'+h+'"]').setAttribute('aria-pressed',String((context?.horizon||1)===h));
       const candidate=['HIGH','LOW'].includes(state.candidate)?state.candidate:'WAIT';
       const isEntry=state.phase==='ENTRY' && ['HIGH','LOW'].includes(state.direction);
-      const direction=isEntry?state.direction:state.phase==='STANDBY'?candidate:'WAIT';
-      const phaseNames={HOLD:'確認待ち',BASELINE:'次の確定待ち',STANDBY:'STANDBY',ENTRY:'ENTRY',WAIT:'見送り',PAUSED:'記録停止'};
+      const retained=state.phase==='STANDBY' && ['HIGH','LOW'].includes(state.direction) &&
+        (candidate==='WAIT' || String(state.reason||'').includes('直前シグナル'));
+      const direction=isEntry?state.direction:retained?state.direction:state.phase==='STANDBY'?candidate:'WAIT';
+      const phaseNames={HOLD:'確認待ち',BASELINE:'次の確定待ち',STANDBY:retained?'直前シグナル保持':'候補待機',ENTRY:'ENTRY',WAIT:'見送り',PAUSED:'記録停止'};
       const displayDirection=direction==='HIGH'?'▲ HIGH':direction==='LOW'?'▼ LOW':phaseNames[state.phase]||'確認待ち';
       const guide=$('#decisionGuide');
       if(isEntry){
         guide.className='decisionGuide ENTRY';
         $('#decisionTitle').textContent=`ENTRY成立：${direction==='HIGH'?'▲ HIGH（上方向）':'▼ LOW（下方向）'}`;
         $('#decisionBody').textContent=`${context?.symbol||'選択銘柄'} の${context?.horizon||1}分判定。端末時計基準の確認帯に確定した参考サインです。実際の注文受付可否はBubinga本体で確認してください。`;
+      }else if(retained){
+        guide.className='decisionGuide CANDIDATE';
+        $('#decisionTitle').textContent=`直前シグナル保持：${direction==='HIGH'?'▲ HIGH（上方向）':'▼ LOW（下方向）'} ／ 受付終了`;
+        $('#decisionBody').textContent='これは直前に確定した方向の参考表示です。現在のエントリー受付時間は終了しています。次の新しいENTRY判定を待ってください。';
       }else if(state.phase==='STANDBY'&&['HIGH','LOW'].includes(candidate)){
         guide.className='decisionGuide CANDIDATE';
         $('#decisionTitle').textContent=`方向候補あり：${candidate==='HIGH'?'▲ HIGH（上方向）':'▼ LOW（下方向）'} ／ まだENTRYではありません`;
@@ -1087,7 +1093,7 @@
     const enabled=e.target.checked===true;
     const st=$('#nativeChartStatus');
     if(st)st.textContent=enabled
-      ?'TradingViewへEMA9/20の追加を要求中…'
+      ?'TradingViewへEMA9/20/100/200の追加を要求中…'
       :'本体チャートのインジケータ表示をOFFにしました。';
     try{window.postMessage({__BST31:true,kind:'NATIVE_STUDY_SET',enabled},location.origin);}catch(_){}
   };
