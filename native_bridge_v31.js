@@ -3517,7 +3517,22 @@
     }catch(_){}
   }
   const bstLwActiveGestures540=new WeakSet();
-  let bstLwActiveGestureRoot540=null;
+  let bstLwActiveGestureRoot540=null,bstLwGestureIdleTimer540=0;
+  // Some mobile chart implementations lose pointerup/touchend during a pan
+  // (pointer capture is transferred or the gesture ends outside the canvas).
+  // Recover after a short period with no movement so the raster overlay cannot
+  // remain hidden indefinitely.
+  function bstLwScheduleGestureIdleRecovery540(root){
+    if(!root)return;
+    if(bstLwGestureIdleTimer540)clearTimeout(bstLwGestureIdleTimer540);
+    bstLwGestureIdleTimer540=setTimeout(()=>{
+      bstLwGestureIdleTimer540=0;
+      if(!root||!bstLwActiveGestures540.has(root))return;
+      bstLwActiveGestures540.delete(root);
+      if(bstLwActiveGestureRoot540===root)bstLwActiveGestureRoot540=null;
+      bstLwScheduleRestore540(root,'gesture-idle-recovery',120,true);
+    },420);
+  }
   function bstLwSetGestureOverlay540(root,visible){
     try{const svg=root&&bstLwRasterSvgByRoot.get(root);if(svg?.isConnected)svg.style.visibility=visible?'visible':'hidden'}catch(_){}
   }
@@ -3593,16 +3608,22 @@
       if(!root)return;
       if(ev.type==='pointerdown'||ev.type==='touchstart'){
         bstLwActiveGestures540.add(root);bstLwActiveGestureRoot540=root;
+        if(bstLwGestureIdleTimer540){clearTimeout(bstLwGestureIdleTimer540);bstLwGestureIdleTimer540=0;}
         if(bstLwResizeTimer540){clearTimeout(bstLwResizeTimer540);bstLwResizeTimer540=0;}
         bstLwSetGestureOverlay540(root,false);
         return;
       }
       if(ev.type==='pointermove'||ev.type==='touchmove'){
         const moving=ev.type==='touchmove'||Number(ev.buttons||0)>0||String(ev.pointerType||'')==='touch';
-        if(moving){bstLwActiveGestures540.add(root);bstLwActiveGestureRoot540=root;bstLwSetGestureOverlay540(root,false);}
+        if(moving){
+          bstLwActiveGestures540.add(root);bstLwActiveGestureRoot540=root;
+          bstLwSetGestureOverlay540(root,false);
+          bstLwScheduleGestureIdleRecovery540(root);
+        }
         return; // Never read the full canvas during a live drag/pinch.
       }
       if(ev.type==='pointerup'||ev.type==='pointercancel'||ev.type==='lostpointercapture'||ev.type==='touchend'||ev.type==='touchcancel'){
+        if(bstLwGestureIdleTimer540){clearTimeout(bstLwGestureIdleTimer540);bstLwGestureIdleTimer540=0;}
         bstLwActiveGestures540.delete(root);
         if(bstLwActiveGestureRoot540===root)bstLwActiveGestureRoot540=null;
         bstLwScheduleRestore540(root,'gesture-end',100,false);
