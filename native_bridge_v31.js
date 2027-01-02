@@ -228,7 +228,11 @@
       for(const nm of (kind==='sma'?['Moving Average','Simple Moving Average']:['Moving Average Exponential','Exponential Moving Average','EMA'])){
         r=await createOne(chart,nm,{length:len},ov); if(r.ok)break;
       }
-      out.push({kind,len,...r}); if(!r.ok)break;
+      out.push({kind,len,...r});
+      // v4.12.30: one unsupported study must not prevent later MA periods
+      // from being attempted. In particular, a failed SMA100 creation must
+      // never short-circuit the SMA200 request.
+      if(!r.ok)continue;
     }
     return out;
   }
