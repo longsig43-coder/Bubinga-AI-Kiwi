@@ -4248,6 +4248,9 @@
         bodyPriceFitSource:bodyPriceFit?.source||null,
         bodyPriceFitR2:Number.isFinite(bodyPriceFit?.r2)?Number(bodyPriceFit.r2.toFixed(4)):null,
         bodyPriceFitSampleCount:Number(bodyPriceFit?.sampleCount)||0,
+        quoteSource:typeof quoteSource==='string'?quoteSource:null,
+        quoteClose:Number.isFinite(quoteClose)?quoteClose:null,
+        liveQuoteMatches:!!liveQuoteMatches,
         indicatorCounts:{ema9:ema9.length,ema20:ema20.length,sma100:sma100.length,sma200:sma200.length,bbUpper:upper.length,bbMid:middle.length,bbLower:lower.length},
         structureLines:structure.lines,structureLevels:structure.levels,trendLines:structure.trends,
         structureContext:currentMeta.context||null,structureLevelsDetail:bstLwStructureLevelsSummary540(currentMeta),
@@ -4268,8 +4271,37 @@
       // Cross-check the feed's latest prices against the live chart OHLC label
       // before using pixel geometry. A different instrument or stale feed must
       // never receive projected indicator/signal coordinates.
-      let quoteClose=NaN;for(let e=root,n=0;e&&n<10;e=e.parentElement,n++){const tx=String(e.innerText||e.textContent||'');const m=tx.match(/\bC\s*([-+]?\d[\d,]*(?:\.\d+)?)/i);if(m){quoteClose=Number(m[1].replace(/,/g,''));break}}
-      if(Number.isFinite(quoteClose)){const recent=bars.slice(-4),diff=Math.min(...recent.map(b=>Math.abs(b.c-quoteClose))),range=Math.max(1e-9,...recent.map(b=>b.h-b.l)),tol=Math.max(Math.abs(quoteClose)*.00003,range*1.5,1e-8);if(diff>tol)return {ok:false,reason:'SOURCE_PRICE_NOT_MATCHING_CHART',quoteClose,sourceClose:bars.at(-1)?.c,priceGap:Number(diff.toPrecision(6)),tolerance:Number(tol.toPrecision(6)),bars:bars.length}}
+      // v4.12.46: prefer a quote parsed from the chart, but fall back to the
+      // live quote carried by the same symbol-scoped panel request. Bubinga
+      // sometimes renders the quote outside the chart root, so the old parser
+      // returned NaN and disabled the live-edge MA calibration entirely.
+      let quoteClose=NaN,quoteSource='CHART_TEXT';
+      for(let e=root,n=0;e&&n<10;e=e.parentElement,n++){
+        const tx=String(e.innerText||e.textContent||'');
+        const m=tx.match(/\\bC\\s*([-+]?\\d[\\d,]*(?:\\.\\d+)?)/i);
+        if(m){quoteClose=Number(m[1].replace(/,/g,''));break;}
+      }
+      const payloadQuote=Number(req?.liveQuote);
+      const quoteMatchesRecent=value=>{
+        if(!Number.isFinite(value))return false;
+        const recent=bars.slice(-4);
+        if(!recent.length)return false;
+        const diff=Math.min(...recent.map(b=>Math.abs(Number(b.c)-value)));
+        const range=Math.max(1e-9,...recent.map(b=>Number(b.h)-Number(b.l)));
+        const tol=Math.max(Math.abs(value)*.00003,range*1.5,1e-8);
+        return diff<=tol;
+      };
+      if(!quoteMatchesRecent(quoteClose)&&quoteMatchesRecent(payloadQuote)){
+        quoteClose=payloadQuote;quoteSource='PAYLOAD_LIVE_QUOTE';
+      }
+      if(Number.isFinite(quoteClose)&&!quoteMatchesRecent(quoteClose)){
+        const recent=bars.slice(-4),diff=Math.min(...recent.map(b=>Math.abs(Number(b.c)-quoteClose)));
+        const range=Math.max(1e-9,...recent.map(b=>Number(b.h)-Number(b.l)));
+        const tol=Math.max(Math.abs(quoteClose)*.00003,range*1.5,1e-8);
+        return {ok:false,reason:'SOURCE_PRICE_NOT_MATCHING_CHART',quoteClose,quoteSource,
+          payloadQuote:Number.isFinite(payloadQuote)?payloadQuote:null,sourceClose:bars.at(-1)?.c,
+          priceGap:Number(diff.toPrecision(6)),tolerance:Number(tol.toPrecision(6)),bars:bars.length};
+      }
       const canvases=[...root.querySelectorAll('canvas')].filter(c=>c.width>300&&c.height>300&&c.getBoundingClientRect().width>150&&c.getBoundingClientRect().height>200).slice(0,6);
       if(!canvases.length)return {ok:false,reason:'RASTER_CANDLE_CANVAS_NOT_FOUND',bars:bars.length};
       let selected=null;const canvasCandidates=[];
