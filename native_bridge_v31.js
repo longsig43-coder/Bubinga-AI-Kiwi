@@ -3920,8 +3920,10 @@
       // visible pixel groups may contain fewer than 100 candles; the indicator
       // calculator emits partial-window values until the full period is available.
       const sourceRows=bstLwNormalizeBars(sourceBars);
-      let bodyPriceFit=bstLwRasterFitBodyPrice540(sourceRows,groups);
-      // v4.12.39: when the live quote matches the newest OHLC candle, do not
+      // When the live quote is confirmed, discard any historical-window fit first.
+      // A visually similar old window must never be used to position live-edge MAs.
+      let bodyPriceFit=liveQuoteMatches?null:bstLwRasterFitBodyPrice540(sourceRows,groups);
+      // v4.12.40: when the live quote matches the newest OHLC candle, do not
       // accept a visually similar historical window as the current viewport.
       // Refit the visible groups against the OHLC tail and anchor the final
       // candle close to its detected body pixel before mapping long MAs.
