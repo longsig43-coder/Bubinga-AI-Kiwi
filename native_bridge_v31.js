@@ -4027,6 +4027,45 @@
           }
         }
       }
+      // v4.12.46: robust live-tail calibration using a Theil-Sen fit.
+      // OLS can be rejected by a small number of merged/ambiguous candle pixels.
+      // This fallback uses only the newest aligned candles and is accepted only
+      // when the newest OHLC close agrees with the detected rightmost body.
+      if(!bodyPriceFit&&liveQuoteMatches&&Number.isFinite(Number(quoteClose))&&sourceRows.length>=12&&groups.length>=12){
+        const n=Math.min(30,sourceRows.length,groups.length),rowStart=sourceRows.length-n,groupStart=groups.length-n,pairs=[];
+        for(let i=0;i<n;i++){
+          const bar=sourceRows[rowStart+i],group=groups[groupStart+i],y=bstLwPixelCloseFromCandle540(group);
+          const price=Number(bar?.c);
+          if(Number.isFinite(price)&&Number.isFinite(y))pairs.push({price,y});
+        }
+        const slopes=[];
+        for(let i=0;i<pairs.length;i++)for(let j=i+1;j<pairs.length;j++){
+          const dx=pairs[j].price-pairs[i].price;
+          if(Math.abs(dx)>Math.max(1e-10,Math.abs(pairs[i].price)*1e-12)){
+            const slope=(pairs[j].y-pairs[i].y)/dx;
+            if(Number.isFinite(slope)&&slope<0)slopes.push(slope);
+          }
+        }
+        if(pairs.length>=12&&slopes.length>=30){
+          slopes.sort((a,b)=>a-b);
+          const slope=slopes[Math.floor(slopes.length/2)];
+          const intercepts=pairs.map(p=>p.y-slope*p.price).sort((a,b)=>a-b);
+          const intercept=intercepts[Math.floor(intercepts.length/2)];
+          const errors=pairs.map(p=>Math.abs(p.y-(intercept+slope*p.price))).sort((a,b)=>a-b);
+          const medianError=errors[Math.floor(errors.length/2)];
+          const lastBar=sourceRows.at(-1),lastGroup=groups.at(-1),lastY=bstLwPixelCloseFromCandle540(lastGroup);
+          const quoteError=Math.abs(intercept+slope*Number(quoteClose)-lastY);
+          const candleError=Math.abs(intercept+slope*Number(lastBar?.c)-lastY);
+          const bodyHeights=groups.slice(groupStart).map(g=>Math.max(1,Number(g?.y1)-Number(g?.y0))).filter(Number.isFinite).sort((a,b)=>a-b);
+          const medianBody=bodyHeights.length?bodyHeights[Math.floor(bodyHeights.length/2)]:4;
+          const errorLimit=Math.max(18,medianBody*5.5),anchorLimit=Math.max(20,canvas.height*.04);
+          if(slope<0&&Number.isFinite(intercept)&&medianError<=errorLimit&&quoteError<=anchorLimit&&candleError<=anchorLimit){
+            bodyPriceFit={intercept,slope,r2:null,sampleCount:pairs.length,medianError,lastError:candleError,
+              rowOffset:rowStart,groupOffset,rows:sourceRows,source:'LIVE_RIGHT_EDGE_THEIL_SEN30',
+              liveQuoteAnchorError:quoteError};
+          }
+        }
+      }
       // If no live-tail calibration was accepted, the verified price-axis
       // fallback is still available, but only after live quote confirmation.
       if(!bodyPriceFit&&liveQuoteMatches&&Number.isFinite(Number(quoteClose))){
