@@ -1,0 +1,15 @@
+v4.12.13 静的検査レポート（作業ブランチ）
+
+確認項目
+- native_bridge_v31.js のCanvas交換検出・監視再登録ロジックを追加
+- manifest.json の version / name / default_title を4.12.13へ統一
+- ai_panel.js の表示・診断バージョンを4.12.13へ統一
+- signal_monitor_panel.js のヘッダー・VERSIONを4.12.13へ統一
+- currency_switcher.js は変更対象外（mainから継承）
+
+未完了
+- 全ルートJSの構文検査
+- ZIP再生成・ZIP内ファイル照合
+- Pixel 7a / Kiwi / Bubinga実機テスト
+
+このレポートはソース差分の状態を記録するもので、実機動作合格を意味しません。
