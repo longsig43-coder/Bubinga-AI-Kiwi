@@ -156,7 +156,7 @@
     }catch(e){if(!err)err=String(e&&e.message||e)}
     return {applied,error:err};
   }
-  async function createOne(chart,name,inputs,overrides){
+  async function createOne(chart,name,inputs,overrides,forceOverlay=false){
     // Current Advanced Charts API uses a named input object (for example
     // {length:26} for Moving Average Exponential). Try that documented form
     // first; retain positional-array compatibility only as a last resort.
@@ -167,8 +167,8 @@
     }
     const attempts=[];
     for(const candidate of candidates){
-      attempts.push(()=>chart.createStudy(name,false,false,candidate,overrides||{}));
-      attempts.push(()=>chart.createStudy(name,false,false,candidate));
+      attempts.push(()=>chart.createStudy(name,!!forceOverlay,false,candidate,overrides||{}));
+      attempts.push(()=>chart.createStudy(name,!!forceOverlay,false,candidate));
     }
     let err='';
     for(const fn of attempts){
@@ -278,7 +278,7 @@
         }catch(_){}
         candidates.push({length:len});
         if(kind==='sma')candidates.push({symbol:'',length:len},{in_0:len});
-        result=await createOne(chart,name,candidates,overrides);
+        result=await createOne(chart,name,candidates,overrides,true);
         if(result.ok){
           const periodCheck=await setMAInputPeriod278(chart,result.id,len);
           result={...result,periodVerified:!!periodCheck.verified,periodCheck};
