@@ -213,26 +213,45 @@
   }
   async function createMA(chart){
     const out=[];
-    const emas=[[9,'#ffd400','ema'],[20,'#00d9ff','ema'],[100,'#ff9f43','sma'],[200,'#b58cff','sma']];
-    for(const [len,color,kind] of emas){
-      let r={ok:false};
-      const ov={
+    const specs=[[9,'#ffd400','ema'],[20,'#00d9ff','ema'],[100,'#ff9f43','sma'],[200,'#b58cff','sma']];
+    for(const [len,color,kind] of specs){
+      let result={ok:false},lastName='';
+      const overrides={
         'plot.color':color,'plot.linewidth':2,'plot.lineWidth':2,
         'Plot.color':color,'Plot.linewidth':2,'Plot.lineWidth':2,
         'MA.color':color,'MA.linewidth':2,'MA.lineWidth':2,
         'EMA.color':color,'EMA.linewidth':2,'EMA.lineWidth':2,
         'plot_0.color':color,'plot_0.linewidth':2,'plot_0.lineWidth':2
       };
-      // Exact built-in study name; named input object is required by the
-      // current TradingView Advanced Charts API.
-      for(const nm of (kind==='sma'?['Moving Average','Simple Moving Average']:['Moving Average Exponential','Exponential Moving Average','EMA'])){
-        r=await createOne(chart,nm,{length:len},ov); if(r.ok)break;
+      const names=kind==='sma'?['Moving Average','Simple Moving Average']:['Moving Average Exponential','Exponential Moving Average','EMA'];
+      for(const name of names){
+        lastName=name;
+        let candidates=[];
+        // Ask the embedded TradingView chart for the exact input schema first.
+        // Different bundled Charting Library versions expose different input IDs.
+        try{
+          if(typeof chart.getStudyInputs==='function'){
+            const raw=await Promise.resolve(chart.getStudyInputs(name));
+            const mapped=namedStudyInputs278(raw);
+            const entries=Object.entries(mapped);
+            let periodKey=entries.find(([k,v])=>/length|period|window/i.test(k)&&Number.isFinite(Number(v)))?.[0];
+            if(!periodKey)periodKey=entries.find(([k,v])=>/^(in_?0|0)$/i.test(k)&&Number.isFinite(Number(v)))?.[0];
+            if(!periodKey)periodKey=entries.find(([k,v])=>Number.isFinite(Number(v))&&typeof v!=='boolean')?.[0];
+            if(periodKey){
+              mapped[periodKey]=len;
+              candidates.push(mapped);
+            }
+          }
+        }catch(_){}
+        // Compatible named-input fallbacks. Keep each candidate isolated so
+        // one unsupported schema cannot prevent trying the others.
+        candidates.push({length:len});
+        if(kind==='sma')candidates.push({symbol:'',length:len},{in_0:len});
+        result=await createOne(chart,name,candidates,overrides);
+        if(result.ok)break;
       }
-      out.push({kind,len,...r});
-      // v4.12.30: one unsupported study must not prevent later MA periods
-      // from being attempted. In particular, a failed SMA100 creation must
-      // never short-circuit the SMA200 request.
-      if(!r.ok)continue;
+      out.push({kind,len,name:lastName,...result});
+      // Continue regardless of failure: each MA period is independent.
     }
     return out;
   }
