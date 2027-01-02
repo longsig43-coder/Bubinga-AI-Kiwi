@@ -3571,7 +3571,12 @@
     if(!req)return;
     if(bstLwApplyBusy540){bstLwPendingRequest540=req;return;}
     bstLwApplyBusy540=true;let current=req;
-    try{while(current){bstLwPendingRequest540=null;let result;try{result=await bstLwApply(current)}catch(e){result={ok:false,reason:'LIGHTWEIGHT_OVERLAY_ERROR',error:String(e?.message||e).slice(0,160)}}bstLwPublishResult540(result);current=bstLwPendingRequest540;}}
+    try{while(current){
+      bstLwPendingRequest540=null;
+      try{globalThis.__BST_MA_DIAG_LAST_REQUEST__={at:new Date().toISOString(),target:String(current?.target||''),sourceInterval:Number(current?.sourceInterval)||null,sourceBars:Array.isArray(current?.sourceBars)?current.sourceBars.length:0,marks:Array.isArray(current?.marks)?current.marks.length:0,indicatorsEnabled:current?.indicatorsEnabled!==false,hideBb:!!current?.hideBb,layoutRefresh:current?.__layoutRefresh||null,layoutReason:current?.__layoutReason||null};}catch(_){}
+      let result;try{result=await bstLwApply(current)}catch(e){result={ok:false,reason:'LIGHTWEIGHT_OVERLAY_ERROR',error:String(e?.message||e).slice(0,160)}}
+      bstLwPublishResult540(result);current=bstLwPendingRequest540;
+    }}
     finally{bstLwApplyBusy540=false;if(bstLwPendingRequest540){const next=bstLwPendingRequest540;bstLwPendingRequest540=null;void bstLwDrainRequests540(next)}}
   }
   function bstLwRepositionExisting540(root){
