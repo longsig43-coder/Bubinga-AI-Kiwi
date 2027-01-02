@@ -3982,6 +3982,28 @@
           }
         }
       }
+      // v4.12.42: candle-sequence-only tail calibration.
+      // Some Bubinga layouts do not expose a readable live quote label. In that
+      // case a verified 20-candle OHLC/pixel sequence may still anchor the newest
+      // edge. Require strong regression quality and a tight last-candle residual;
+      // never use a broad historical-window match for the live edge.
+      if(!bodyPriceFit&&sourceRows.length>=20&&groups.length>=20){
+        const n=Math.min(20,sourceRows.length,groups.length);
+        const rowStart=sourceRows.length-n,groupStart=groups.length-n;
+        const tailFit=bstLwRasterFitWindow(sourceRows.slice(rowStart),groups.slice(groupStart));
+        const lastBar=sourceRows.at(-1),lastGroup=groups.at(-1);
+        const lastY=bstLwPixelCloseFromCandle540(lastGroup);
+        if(tailFit&&lastBar&&Number.isFinite(lastY)){
+          const projected=tailFit.intercept+tailFit.slope*Number(lastBar.c);
+          const lastError=Math.abs(projected-lastY);
+          const medianLimit=Math.max(9,canvas.height*.018);
+          const anchorLimit=Math.max(12,canvas.height*.025);
+          if(tailFit.r2>=.88&&tailFit.median<=medianLimit&&lastError<=anchorLimit&&tailFit.slope<0){
+            bodyPriceFit={...tailFit,rowOffset:rowStart+tailFit.start,groupOffset,rows:sourceRows,
+              source:'VERIFIED_CANDLE_TAIL20_NO_QUOTE_LABEL',lastError};
+          }
+        }
+      }
       // If no live-tail calibration was accepted, the verified price-axis
       // fallback is still available, but only after live quote confirmation.
       if(!bodyPriceFit&&liveQuoteMatches&&Number.isFinite(Number(quoteClose))){
