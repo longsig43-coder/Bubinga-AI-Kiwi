@@ -3921,10 +3921,27 @@
       // calculator emits partial-window values until the full period is available.
       const sourceRows=bstLwNormalizeBars(sourceBars);
       let bodyPriceFit=bstLwRasterFitBodyPrice540(sourceRows,groups);
-      // v4.12.37: if candle-body regression cannot calibrate the current
-      // viewport, use the chart's own visible price-axis labels. Accept this
-      // fallback only after matching the live quote to the newest OHLC candle
-      // and verifying the fitted scale against the visible candle bodies.
+      // v4.12.38: when the live quote matches the newest OHLC candle, do not
+      // accept a visually similar historical window as the current viewport.
+      // Refit the visible groups against the OHLC tail and anchor the final
+      // candle close to its detected body pixel before mapping long MAs.
+      if(liveQuoteMatches&&Number.isFinite(Number(quoteClose))&&sourceRows.length>=groups.length&&groups.length>=9){
+        const tailStart=sourceRows.length-groups.length,tailRows=sourceRows.slice(tailStart);
+        const tailFit=bstLwRasterFitWindow(tailRows,groups),lastBar=tailRows.at(-1),lastGroup=groups.at(-1);
+        const lastCloseY=bstLwPixelCloseFromCandle540(lastGroup);
+        if(tailFit&&lastBar&&Number.isFinite(lastCloseY)){
+          const quoteY=tailFit.intercept+tailFit.slope*Number(quoteClose);
+          const candleY=tailFit.intercept+tailFit.slope*Number(lastBar.c);
+          const quoteError=Math.abs(quoteY-lastCloseY),candleError=Math.abs(candleY-lastCloseY);
+          const limit=Math.max(14,canvas.height*.02);
+          if(Number.isFinite(quoteError)&&Number.isFinite(candleError)&&quoteError<=limit&&candleError<=limit){
+            bodyPriceFit={...tailFit,rowOffset:tailStart+tailFit.start,groupOffset:0,rows:sourceRows,
+              source:'LIVE_RIGHT_EDGE_OHLC',liveQuoteAnchorError:quoteError};
+          }
+        }
+      }
+      // If no live-tail calibration was accepted, the verified price-axis
+      // fallback is still available, but only after live quote confirmation.
       if(!bodyPriceFit&&liveQuoteMatches&&Number.isFinite(Number(quoteClose))){
         const axisCandidate=bstLwRasterFitFromAxis(root,canvas,sourceRows,groups);
         const axisVerified=bstLwRasterVerifyAxisFit540(axisCandidate,canvas,sourceRows,groups,Number(quoteClose));
