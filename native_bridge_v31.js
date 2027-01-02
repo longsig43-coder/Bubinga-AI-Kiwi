@@ -211,6 +211,45 @@
     let n=0;
     try{const all=await Promise.resolve(chart.getAllStudies?.()||[]);for(const st of all||[]){let blob='';try{blob=JSON.stringify(st,(_k,v)=>typeof v==='function'?undefined:v)||'';}catch(_){blob='';}const txt=[st?.name,st?.title,st?.description,st?.shortDescription,st?.studyType,st?.type,st?.metaInfo?.name,st?.metaInfo?.description,st?.metaInfo?.shortDescription,blob].filter(Boolean).join(' ');const isMA=/\bEMA\b|Exponential Moving Average|Moving Average Exponential|Simple Moving Average|\bMoving Average\b|指数移動平均|moving_average_exponential|MovingAverageExponential|EMA@/i.test(txt),isBB=/Bollinger Bands|ボリンジャー|\bBB\b|bollinger_bands|BollingerBands|BB@/i.test(txt),isRSI=/Relative Strength Index|\bRSI\b|相対力指数|relative_strength_index/i.test(txt),isStoch=/Stochastic|ストキャス|stochastic/i.test(txt);if((action==='ma'&&isMA)||(action==='bb'&&isBB)||(action==='rsi'&&isRSI)||(action==='stoch'&&isStoch)||(action==='all'&&(isMA||isBB||isRSI||isStoch)))n++;}}catch(_){}return n;
   }
+  // v2.10.35: verify and correct the actual period stored by TradingView.
+  async function inspectMAInput278(chart,st){
+    const id=st?.id||st?.entityId||st?.studyId||st?.sourceId||'';
+    if(!id||typeof chart.getStudyById!=='function')return {readable:false,len:null};
+    try{
+      const api=chart.getStudyById(id);
+      if(!api||typeof api.getInputValues!=='function')return {readable:false,len:null};
+      const values=await Promise.resolve(api.getInputValues()||[]);
+      let info=[];try{info=await Promise.resolve(api.getInputsInfo?.()||[])}catch(_){}
+      const byId=new Map((Array.isArray(values)?values:[]).map(x=>[String(x?.id||''),x?.value]));
+      let value=null;
+      for(const x of (Array.isArray(info)?info:[])){
+        if(/length|period|window/i.test(String(x?.name||'')+' '+String(x?.localizedName||''))){
+          const v=byId.get(String(x?.id||''));if(Number.isFinite(Number(v))){value=Number(v);break;}
+        }
+      }
+      if(value==null){
+        const nums=(Array.isArray(values)?values:[]).map(x=>Number(x?.value)).filter(Number.isFinite);
+        const hit=nums.find(n=>[9,20,100,200].includes(n));if(hit!=null)value=hit;
+      }
+      return {readable:true,len:Number.isFinite(value)?value:null,api};
+    }catch(_){return {readable:false,len:null}}
+  }
+  async function setMAInputPeriod278(chart,id,len){
+    try{
+      const api=chart.getStudyById?.(id);
+      if(!api||typeof api.getInputValues!=='function')return {verified:false,reason:'NO_INPUT_API'};
+      const info=await Promise.resolve(api.getInputsInfo?.()||[]);
+      const values=await Promise.resolve(api.getInputValues()||[]);
+      const byId=new Map((Array.isArray(values)?values:[]).map(x=>[String(x?.id||''),x?.value]));
+      let target=(Array.isArray(info)?info:[]).find(x=>/length|period|window/i.test(String(x?.name||'')+' '+String(x?.localizedName||'')));
+      if(!target)target=(Array.isArray(info)?info:[]).find(x=>Number.isFinite(Number(byId.get(String(x?.id||''))))&&[9,20,100,200].includes(Number(byId.get(String(x?.id||'')))));
+      if(!target?.id||typeof api.setInputValues!=='function')return {verified:false,reason:'PERIOD_INPUT_NOT_FOUND'};
+      await Promise.resolve(api.setInputValues([{id:target.id,value:len}]));
+      const after=await Promise.resolve(api.getInputValues()||[]);
+      const actual=(Array.isArray(after)?after:[]).find(x=>String(x?.id||'')===String(target.id));
+      return {verified:Number(actual?.value)===len,expected:len,actual:actual?.value??null,inputId:target.id};
+    }catch(e){return {verified:false,reason:String(e?.message||e).slice(0,100)}}
+  }
   async function createMA(chart){
     const out=[];
     const specs=[[9,'#ffd400','ema'],[20,'#00d9ff','ema'],[100,'#ff9f43','sma'],[200,'#b58cff','sma']];
@@ -240,7 +279,11 @@
         candidates.push({length:len});
         if(kind==='sma')candidates.push({symbol:'',length:len},{in_0:len});
         result=await createOne(chart,name,candidates,overrides);
-        if(result.ok)break;
+        if(result.ok){
+          const periodCheck=await setMAInputPeriod278(chart,result.id,len);
+          result={...result,periodVerified:!!periodCheck.verified,periodCheck};
+          break;
+        }
       }
       out.push({kind,len,name:lastName,...result});
     }
@@ -410,19 +453,22 @@
     try{for(const it of (Array.isArray(arr)?arr:[]))await ensureStudyVisible278(chart,it?.id||it?.entityId||it?.studyId||it?.sourceId);}catch(_){}
   }
   async function existingKinds278(chart){
-    const found={ma:[],bb:[],rsi:[],stoch:[]};
+    const found={ma:[],bb:[],rsi:[],stoch:[],maInputsReadable:false};
     try{
       if(typeof chart.getAllStudies!=='function')return found;
       const all=await Promise.resolve(chart.getAllStudies()||[]);
       for(const st of (Array.isArray(all)?all:[])){
         const txt=studyText278(st);
         const id=st?.id||st?.entityId||st?.studyId||st?.sourceId||'';
-        if(/\bEMA\b|Exponential Moving Average|Moving Average Exponential|Simple Moving Average|\bMoving Average\b|指数移動平均|MovingAverageExponential|EMA@/i.test(txt))found.ma.push({kind:'ema',ok:true,existing:true,id:String(id)});
-        else if(/Bollinger Bands|ボリンジャー|\bBB\b|bollinger_bands|BollingerBands|BB@/i.test(txt))found.bb.push({kind:'bb',ok:true,existing:true,id:String(id)});
-        else if(/Relative Strength Index|\bRSI\b|相対力指数|relative_strength_index/i.test(txt))found.rsi.push({kind:'rsi',ok:true,existing:true,id:String(id)});
-        else if(/Stochastic|ストキャス|\bStoch\b|stochastic/i.test(txt))found.stoch.push({kind:'stoch',ok:true,existing:true,id:String(id)});
+        if(/\\bEMA\\b|Exponential Moving Average|Moving Average Exponential|Simple Moving Average|\\bMoving Average\\b|指数移動平均|MovingAverageExponential|EMA@/i.test(txt)){
+          const p=await inspectMAInput278(chart,st);
+          if(p.readable)found.maInputsReadable=true;
+          if(!p.readable||[9,20,100,200].includes(p.len))found.ma.push({kind:'ma',ok:true,existing:true,id:String(id),len:p.len,periodReadable:p.readable});
+        }else if(/Bollinger Bands|ボリンジャー|\\bBB\\b|bollinger_bands|BollingerBands|BB@/i.test(txt))found.bb.push({kind:'bb',ok:true,existing:true,id:String(id)});
+        else if(/Relative Strength Index|\\bRSI\\b|相対力指数|relative_strength_index/i.test(txt))found.rsi.push({kind:'rsi',ok:true,existing:true,id:String(id)});
+        else if(/Stochastic|ストキャス|\\bStoch\\b|stochastic/i.test(txt))found.stoch.push({kind:'stoch',ok:true,existing:true,id:String(id)});
       }
-    }catch(_){ }
+    }catch(_){}
     return found;
   }
   async function dedupeStudies409(chart){
@@ -436,7 +482,10 @@
   async function ensureGroup278(chart,group,existing,studyHost=null){
     const need=group==='ma'?4:group==='bb'?1:group==='rsi'?1:1;
     const current=Array.isArray(existing[group])?existing[group].slice(0,need):[];
-    if(current.length>=need){await ensureGroupVisible278(chart,current);return current;}
+    if(group==='ma'&&existing.maInputsReadable){
+      const periods=new Set(current.map(x=>Number(x?.len)).filter(Number.isFinite));
+      if([9,20,100,200].every(n=>periods.has(n))){await ensureGroupVisible278(chart,current);return current;}
+    }else if(current.length>=need){await ensureGroupVisible278(chart,current);return current;}
     await removeKinds(chart,group);
     let made=group==='ma'?await createMA(chart):group==='bb'?await createBB(chart,studyHost):group==='rsi'?await createRSI(chart):await createStoch(chart);
     await new Promise(r=>setTimeout(r,350));
