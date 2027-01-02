@@ -3743,7 +3743,7 @@
   }
   function bstLwRasterFitBodyPrice540(sourceBars,groups){
     const rows=bstLwNormalizeBars(sourceBars),candles=Array.isArray(groups)?groups:[];
-    if(rows.length<200||candles.length<5||rows.length<candles.length)return null;
+    if(rows.length<100||candles.length<5||rows.length<candles.length)return null;
     // Align the visible candle sequence to its actual position in the retained
     // OHLC history. Never assume the viewport is showing the newest candles:
     // after a horizontal pan, tail-to-tail matching shifts every long MA.
