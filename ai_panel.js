@@ -100,16 +100,16 @@ root.innerHTML=`<style>
 .hudTrend{display:block;text-align:center;font-size:22px;font-weight:900;line-height:1.3;border-radius:8px;background:#27384b;color:#e3c789}
 .miniHud .hudTrend.HIGH{background:#0f5a41;color:#b9ffe2}.miniHud .hudTrend.LOW{background:#6b1f35;color:#ffd0da}
 .hudChips{display:flex;gap:4px}.hudChips span{flex:1;text-align:center;border-radius:5px;background:#1d2e43;font-size:11px}
-</style><button class="launch" id="toggle">AI詳細 4.12.12</button><section class="panel ${standalone?'standalone':''}" aria-label="ブビンガAI分析">
+</style><button class="launch" id="toggle">AI詳細 4.12.34</button><section class="panel ${standalone?'standalone':''}" aria-label="ブビンガAI分析">
 <div class="toolbar"><button id="move" class="dragbar" aria-label="パネルをドラッグで移動。矢印キーでも移動">⠿ 移動</button><button id="size" aria-label="パネルを3段階で縮小">通常</button><button id="reset" aria-label="位置と大きさを戻す">戻す</button><button id="arrange" type="button" aria-label="パネルとチャートを重ならないように整列">整列</button><button id="hud-control" aria-label="ミニHUD表示を切り替える">HUD ON</button><button id="chartOpen" type="button">チャート表示</button><button id="signalMonitorOpen" type="button">サイン監視</button><button id="returnUnified" type="button">統合画面へ戻る</button><button id="close" aria-label="パネルを閉じる">×</button></div><div class="dualSummary" aria-live="off"><span id="dualSymbol" class="label">BIN IDX・1分</span><strong id="dualSignal" class="primary WAIT">見送り</strong><span id="dualResults" class="secondary">勝率 -- ／ 連敗 --</span></div><div id="layoutHint">分析＋チャート 同時表示・どちらも移動できます</div><div class="panelbody">
 <div class="head"><div><div class="eyebrow">BUBINGA · AI RESEARCH</div><h1>ブビンガ 銘柄分析</h1></div></div>
-<p class="muted">v4.12.12 / 1分足MA・BB、5分足構造線、最新足シグナル</p>
+<p class="muted">v4.12.34 / 1分足MA・BB、5分足構造線、最新足シグナル</p>
 <div class="row"><select id="symbol" aria-label="銘柄"><option>BIN IDX</option><option>ASIA</option><option>LATAM</option><option>CSV / JSON</option></select><select id="horizon" aria-label="判定時間"><option value="1">1分判定</option><option value="3">3分判定</option><option value="5">5分判定</option></select></div>
 <div class="alertPrefs"><label><input id="autoFollow" type="checkbox" checked> 本体の銘柄に自動追従（分析で手動選択すると解除）</label><label><input id="alertSound" type="checkbox" checked> 通知音</label><label><input id="alertVibration" type="checkbox" checked> 振動</label><label><input id="alertBanner" type="checkbox" checked> バナー</label></div>
 
 <div id="symbolMatch" class="muted" role="status">画面銘柄の照合待ち</div><div id="feedQuality" class="feedQuality" role="status">ID・履歴・ライブ価格を確認中</div><div id="catalogStatus" class="muted" role="status">画面カタログの受信待ち</div><div id="priceHealth" class="muted" role="status">価格配信を確認中</div><div id="connection" class="muted" role="status">${standalone?'ファイル分析モード。自動取得はKiwi拡張版で使用できます。':'ブビンガ実OHLCの取得待ち。ログイン後、チャートを表示してください。'}</div>
 <div class="card" aria-live="polite"><div id="mode" class="badge"></div><strong id="forecast"></strong><div class="muted">総合シグナル判定</div><div id="signal" class="signal WAIT">見送り</div><div id="stage" class="badge"></div><div id="trendZone" class="trendZone TRANSITION" role="status">相場ゾーン：確定足を確認中</div><div id="tradeGuide" class="tradeGuide WAIT" role="status" aria-live="off"><div class="tradePhase" id="tradePhase">受付時刻と方向を確認中</div><div class="tradeSlots"><div><small id="entryLabel">参考開始</small><strong id="entryClock">--:--:--</strong></div><div><small id="expiryLabel">判定期限</small><strong id="expiryClock">--:--:--</strong></div></div><div id="tradeFoot" class="tradeFoot">▲▼と本体の受付・判定期限を照合してください。</div></div><div id="candidate" class="muted"></div><details><summary>17手法の投票詳細を見る</summary><div id="votes"></div></details><div id="streakLine" aria-live="off"></div><div id="lastsignal" class="muted"></div><div id="checklist" class="muted"></div><div id="timing" class="muted"></div><div id="countdown"></div><div id="reasons">履歴の取得待ち</div><p class="muted">ブビンガ側の判定期限とは連動しません。取引画面の期限も確認してください。</p></div>
-<div id="chartContent"><h2>独立チャート（補助表示）</h2><p id="liveprice" aria-live="off"></p><label><input type="checkbox" id="past" checked> 過去検証の矢印・○×・勝率を表示</label><div class="row"><button id="olderpage">前の80本</button><button id="newerpage">次の80本</button><button id="latestpage">最新</button></div><label class="muted">チャートの表示範囲 <select id="windowBars"><option value="20">20本（○×を大きく）</option><option value="40">40本（通常）</option><option value="80">80本（全体を見る）</option></select></label><div id="period" class="muted"></div><div id="visibleMarks" class="muted" role="status">表示中の足にあるシグナルを確認中</div><div class="markLegend"><span><b>▲</b> 発生足・紫＝過去検証</span><span><b class="won">○</b> 的中・期限足</span><span><b class="lost">×</b> 不的中・期限足</span></div><div id="visibleMarkList">表示範囲の直近結果を確認中</div> <div id="nativeStatus" class="muted">本体チャート：SuperTrend LR・売買矢印を自動表示</div><label class="muted"><input type="checkbox" id="nativeDraw" checked> 本体チャートへBUY/SELL矢印を表示（○×は表示しない）</label><div id="nativeStudyStatus" class="muted">本体チャート指標：EMA9/20・BB(20,2)・トレンド線・支持抵抗線（RSI/ストキャスなし）</div><div id="nativeLineStatus" class="muted">本体チャート線：価格系列の照合待ち</div><div id="chartHealth" class="muted" role="status">更新時刻を確認中</div><div id="candleHealth" class="muted" role="status">ローソク足の値幅を確認中</div><canvas id="chart" width="720" height="420" aria-label="選択期間の拡大ローソク足・EMA・Supertrend・トレンドゾーン・3分/5分足・支持抵抗"></canvas><p class="muted">EMA9 / EMA20 / MA20 / MA50 / Supertrend / BB ±2σ / 3分・5分足ゾーン / 支持・抵抗</p>
+<div id="chartContent"><h2>独立チャート（補助表示）</h2><p id="liveprice" aria-live="off"></p><label><input type="checkbox" id="past" checked> 過去検証の矢印・○×・勝率を表示</label><div class="row"><button id="olderpage">前の80本</button><button id="newerpage">次の80本</button><button id="latestpage">最新</button></div><label class="muted">チャートの表示範囲 <select id="windowBars"><option value="20">20本（○×を大きく）</option><option value="40">40本（通常）</option><option value="80">80本（全体を見る）</option></select></label><div id="period" class="muted"></div><div id="visibleMarks" class="muted" role="status">表示中の足にあるシグナルを確認中</div><div class="markLegend"><span><b>▲</b> 発生足・紫＝過去検証</span><span><b class="won">○</b> 的中・期限足</span><span><b class="lost">×</b> 不的中・期限足</span></div><div id="visibleMarkList">表示範囲の直近結果を確認中</div> <div id="nativeStatus" class="muted">本体チャート：SuperTrend LR・売買矢印を自動表示</div><label class="muted"><input type="checkbox" id="nativeDraw" checked> 本体チャートへBUY/SELL矢印を表示（○×は表示しない）</label><div id="nativeStudyStatus" class="muted">本体チャート指標：EMA9/20/100/200・BB(20,2)・トレンド線・支持抵抗線（RSI/ストキャスなし）</div><div id="nativeLineStatus" class="muted">本体チャート線：価格系列の照合待ち</div><div id="chartHealth" class="muted" role="status">更新時刻を確認中</div><div id="candleHealth" class="muted" role="status">ローソク足の値幅を確認中</div><canvas id="chart" width="720" height="420" aria-label="選択期間の拡大ローソク足・EMA・Supertrend・トレンドゾーン・3分/5分足・支持抵抗"></canvas><p class="muted">EMA9 / EMA20 / MA20 / MA50 / Supertrend / BB ±2σ / 3分・5分足ゾーン / 支持・抵抗</p>
 <p class="muted">独立チャートは上段に▲▼（発生足）、下段に○×（判定期限足）。各印は該当する足の真上／真下に時刻をそろえて配置します。紫枠は過去検証、白枠は端末記録、○は緑、×は赤です。過去検証は価格条件で再計算し、経済情報・受付時間・成績フィルターは再現しません。3分・5分は判定期間の重複を除きます。</p><label>チャートの記録<select id="markmode"><option value="signal">成立シグナル ▲▼</option><option value="reference">参考予想を記録・表示 △▽</option></select></label><p id="markhelp" class="muted"></p><p class="muted">方向は発生足、○ 的中・× 不的中は期限の足。同値は×。判定は対象期間の始値と終値を比較します。</p></div><div id="savedStreak" class="muted"></div><details id="journal"><summary>選択中の記録履歴</summary><div id="markhistory"></div></details><div id="indicators" class="metrics"></div>
 <h2>時間順の候補検証</h2><p id="olderstate" class="muted"></p><p id="testwindow" class="muted"></p><div id="stats" class="metrics"></div><p class="muted">次足始値→判定足終値で検証（毎分0〜10秒の通知時点の実約定価格ではありません）。同値は保守的に損失扱い。実約定・実取引の勝率ではありません。表示時点の価格ずれは含みません。</p>
 <details><summary>設定・データ読込・書き出し</summary>
@@ -508,7 +508,6 @@ function nativeLines(){
 function nativeSignalPayload(displayDirection){
  const name=$('#symbol').value,d=getData(),r=lastResult&&analysisSymbol===name?lastResult:null;
  const empty={target:name,signal:null,sourceBars:[]};
- // Only draw an arrow during the real entry window and on a verified forming candle.
  if(standalone||!nativeOptIn||!d.assetId||d.offline||!r||!Array.isArray(r.bars)||
     r.bars.length<12||currencyLiveGuard430(name,d).blocked)return empty;
  const now=Date.now(),stepMs=(Number(d.intervalSeconds)||60)*1000;
@@ -516,32 +515,52 @@ function nativeSignalPayload(displayDirection){
  const hasModelData=r.checks?.data===true&&!!r.pred;
  const requested=String(displayDirection||r.signal||'WAIT').toUpperCase();
  const direction=hasModelData&&['HIGH','LOW'].includes(requested)?requested:'WAIT';
- const entryAt=Number(r.entryAt);
- const inEntryWindow=direction!=='WAIT'&&Number.isFinite(entryAt)&&entryAt===currentStart&&
-   now>=currentStart&&now-currentStart<=windowMs&&r.checks?.data===true;
- // Use only the quote-confirmed forming 1m candle; never place on stale history.
- const live=stepMs===60000?BubingaLivePreview.current(d,now):null;
- const markerBar=live?.bar;
- if(!inEntryWindow||!markerBar||
-    ![markerBar.t,markerBar.o,markerBar.h,markerBar.l,markerBar.c].every(Number.isFinite)||
-    markerBar.t!==currentStart||markerBar.h<markerBar.l)return empty;
+ const entryAt=Number(r.entryAt),expiryAt=Number(r.expiryAt);
  const bars=r.bars.filter(b=>b&&[b.t,b.o,b.h,b.l,b.c].every(Number.isFinite)&&b.h>=b.l)
    .slice(-239).map(b=>({t:b.t,o:b.o,h:b.h,l:b.l,c:b.c}));
- const tail=bars.at(-1);
- if(tail&&tail.t===markerBar.t){
-  bars[bars.length-1]={...tail,h:Math.max(tail.h,markerBar.h),l:Math.min(tail.l,markerBar.l),c:markerBar.c};
- }else if(!tail||(markerBar.t>tail.t&&markerBar.t-tail.t<=stepMs*1.5)){
-  bars.push({t:markerBar.t,o:markerBar.o,h:markerBar.h,l:markerBar.l,c:markerBar.c});
- }else return empty;
- const pad=Math.max((markerBar.h-markerBar.l)*.28,Math.abs(markerBar.c)*.000008,1e-8);
- const buy=direction==='HIGH',quality=String(r.pred.strengthLabel||'待機');
+ const inEntryWindow=direction!=='WAIT'&&Number.isFinite(entryAt)&&entryAt===currentStart&&
+   now>=currentStart&&now-currentStart<=windowMs&&r.checks?.data===true;
+ if(inEntryWindow){
+  // The bright live arrow is allowed only on a quote-confirmed forming candle.
+  const live=stepMs===60000?BubingaLivePreview.current(d,now):null;
+  const markerBar=live?.bar;
+  if(!markerBar||![markerBar.t,markerBar.o,markerBar.h,markerBar.l,markerBar.c].every(Number.isFinite)||
+     markerBar.t!==currentStart||markerBar.h<markerBar.l)return empty;
+  const tail=bars.at(-1);
+  if(tail&&tail.t===markerBar.t){
+   bars[bars.length-1]={...tail,h:Math.max(tail.h,markerBar.h),l:Math.min(tail.l,markerBar.l),c:markerBar.c};
+  }else if(!tail||(markerBar.t>tail.t&&markerBar.t-tail.t<=stepMs*1.5)){
+   bars.push({t:markerBar.t,o:markerBar.o,h:markerBar.h,l:markerBar.l,c:markerBar.c});
+  }else return empty;
+  const pad=Math.max((markerBar.h-markerBar.l)*.28,Math.abs(markerBar.c)*.000008,1e-8);
+  const buy=direction==='HIGH';
+  return {target:name,sourceBars:bars,signal:{
+   dir:buy?'BUY':'SELL',time:markerBar.t,price:buy?markerBar.l-pad:markerBar.h+pad,
+   signalOpen:markerBar.o,signalHigh:markerBar.h,signalLow:markerBar.l,signalClose:markerBar.c,
+   prob:Number(r.pred.confidencePct)||0,quality:String(r.pred.strengthLabel||'待機'),
+   weightedScore:Number(r.pred.weightedScore)||0,agreement:Number(r.pred.agreeCount)||0,
+   current:true,result:'PENDING',entryAtMs:currentStart,entryWindowSec:windowMs/1000,
+   reason:'次足受付可能時間・データ確認済み'
+  }};
+ }
+ // Keep the last confirmed direction as a muted historical reference after
+ // the entry window. It is never marked current/PENDING, so the chart cannot
+ // mistake it for a fresh entry. Match the Signal Desk retention horizon.
+ const referenceDirection=hasModelData&&['HIGH','LOW'].includes(String(r.signal||'').toUpperCase())
+   ?String(r.signal).toUpperCase():'WAIT';
+ // Keep the latest confirmed direction as a historical reference while its exact entry candle remains in the supplied chart history. A newer signal naturally replaces it; never present this reference as an active entry.
+ const entryBar=bars.find(x=>Math.abs(Number(x.t)-entryAt)<=2000);
+ if(referenceDirection==='WAIT'||!Number.isFinite(entryAt)||!Number.isFinite(expiryAt)||
+    expiryAt<=entryAt||now<=entryAt+windowMs||!entryBar)return empty;
+ const buy=referenceDirection==='HIGH';
+ const pad=Math.max((entryBar.h-entryBar.l)*.28,Math.abs(entryBar.c)*.000008,1e-8);
  return {target:name,sourceBars:bars,signal:{
-  dir:buy?'BUY':'SELL',time:markerBar.t,price:buy?markerBar.l-pad:markerBar.h+pad,
-  signalOpen:markerBar.o,signalHigh:markerBar.h,signalLow:markerBar.l,signalClose:markerBar.c,
-  prob:Number(r.pred.confidencePct)||0,quality,
-  weightedScore:Number(r.pred.weightedScore)||0,agreement:Number(r.pred.agreeCount)||0,
-  current:true,result:'PENDING',entryAtMs:currentStart,entryWindowSec:windowMs/1000,
-  reason:'次足受付可能時間・データ確認済み'
+  dir:buy?'BUY':'SELL',time:entryBar.t,price:buy?entryBar.l-pad:entryBar.h+pad,
+  signalOpen:entryBar.o,signalHigh:entryBar.h,signalLow:entryBar.l,signalClose:entryBar.c,
+  prob:Number(r.pred?.confidencePct)||0,quality:'直前シグナル（受付終了）',
+  weightedScore:Number(r.pred?.weightedScore)||0,agreement:Number(r.pred?.agreeCount)||0,
+  current:false,result:'REFERENCE',entryAtMs:entryAt,entryWindowSec:windowMs/1000,
+  reason:'直前シグナルの参考表示／新規エントリー受付終了'
  }};
 }
 function nativeMonitorMarks527(target,assetId,horizon){
@@ -743,7 +762,7 @@ function requestNativeStudies(target,force=false){
    bb:force?'PENDING':(prev.bb===true?true:'PENDING'),
    rsi:'DISABLED',stoch:'DISABLED',all:'DISABLED'});
  const status=$('#nativeStudyStatus');
- if(status)status.textContent=target+'：Bubinga標準EMA9/20・BBのみ自動追加中（RSI・ストキャスOFF）';
+ if(status)status.textContent=target+'：Bubinga標準EMA9/20/100/200・BBのみ自動追加中（RSI・ストキャスOFF）';
  const send=action=>{try{window.postMessage({__BST31_CMD:true,cmd:'STUDY',action,target,hostVerification},location.origin)}catch(_){}};
  const generation=++nativeStudyGeneration;
  const dispatch=()=>{
@@ -1680,10 +1699,10 @@ if(!standalone){
     const status=$('#nativeStudyStatus');
     if(status){
      const all=state.all===true,ma=state.ma===true,bb=state.bb===true,rsi=state.rsi===true,stoch=state.stoch===true;
-     const indicatorSummary=[[uiMenu?'EMA（2本）':'EMA9/20',ma],['BB(20,2)',bb],['RSI14',rsi],['Stoch',stoch]].map(([n,ok])=>n+(ok?' ✓':' …')).join(' / ');
+     const indicatorSummary=[[uiMenu?'EMA（2本）':'EMA9/20/100/200',ma],['BB(20,2)',bb],['RSI14',rsi],['Stoch',stoch]].map(([n,ok])=>n+(ok?' ✓':' …')).join(' / ');
      const menuResult=q.result||{},buttonDiag=menuResult.buttonDiag||{},menuReason=String(menuResult.reason||reason||'MENU_SELECTION_INCOMPLETE');
      status.textContent=uiMenu?(menuResult.ok===true?'Bubinga標準メニュー選択済み：'+indicatorSummary+'（描画確認待ち）':'Bubinga標準メニュー追加失敗：'+menuReason+(buttonDiag.reason?' / ボタン検出 '+buttonDiag.reason:'')+(Number.isFinite(Number(buttonDiag.scanned))?' / 候補 '+(buttonDiag.candidates?.length||0):'')):'本体チャート指標：'+indicatorSummary+(all?'（追加確認済）':'');
-     const actionLabel=q.action==='all'?'EMA・BB・RSI・Stoch':q.action==='ma'?'EMA9/20':q.action==='bb'?'BB(20,2)':q.action==='rsi'?'RSI14':'Stoch',result=q.result||{};
+     const actionLabel=q.action==='all'?'EMA・BB・RSI・Stoch':q.action==='ma'?'EMA9/20/100/200':q.action==='bb'?'BB(20,2)':q.action==='rsi'?'RSI14':'Stoch',result=q.result||{};
      const successText=uiMenu?target+'：Bubinga標準インジケーターのメニュー項目を選択しました。実際の描画を確認してください。':target+'：'+actionLabel+'をチャートAPIから追加しました。';
      notifyUnifiedChartStatus({target,channel:'indicator',ok:result.ok===true,reason:result.reason||'',status:result.ok===true?successText:target+'：'+actionLabel+'追加失敗（'+String(result.reason||'原因不明')+'）'+(result.detail?' / '+result.detail:''),details:{nativeStudiesPresent:{ma:state.ma===true,bb:state.bb===true,rsi:state.rsi===true,stoch:state.stoch===true},indicatorEngine:uiMenu?'BUBINGA_STANDARD_MENU':'TRADINGVIEW_NATIVE_FIRST_BUBINGA_OHLC_FALLBACK',menuResults:uiMenu?q.result?.results||[]:undefined,menuTrace:uiMenu?q.result?.results?.map(x=>({group:x.group,query:x.query||x.resultTrace?.at(-1)?.query,reason:x.reason||x.resultTrace?.at(-1)?.step||'',ok:x.ok===true})):undefined,menuHostProof:uiMenu?q.result?.hostProof||null:undefined,indicatorButton:uiMenu?q.result?.buttonDiag||null:undefined}});
     }
@@ -1725,7 +1744,7 @@ if(!standalone){
     const el=$('#nativeStudyStatus'),tvState=nativeStudyResults.get(target)||{};
     const tvMa=tvState.ma===true,tvBb=tvState.bb===true;
     const markerSummary=' / BUY・SELL矢印 '+Number(result.markerCount||0)+'件'+(Number(result.offscreenMarkerCount||0)>0?'・表示範囲外 '+Number(result.offscreenMarkerCount)+'件':'')+(result.marksOk===false?'・現在表示範囲に対象なし':'');
-    const nativeLabel=tvMa&&tvBb?'TradingView本体 EMA9/20・BB 表示済':tvMa?'TradingView EMA9/20 表示済':tvBb?'TradingView BB 表示済':'';
+    const nativeLabel=tvMa&&tvBb?'TradingView本体 EMA9/20/100/200・BB 表示済':tvMa?'TradingView EMA9/20/100/200 表示済':tvBb?'TradingView BB 表示済':'';
     const videoScore=result.videoScore||{},videoSummary=Number.isFinite(Number(videoScore.logisticProbUp))?' / ST-LR '+Math.round(Number(videoScore.logisticProbUp))+'%・Volume Δ '+(Number(videoScore.volumeDeltaPct)>0?'+':'')+Math.round(Number(videoScore.volumeDeltaPct)||0)+'%'+(videoScore.volumeDeltaSource==='VOLUME'?' 実量':' 推定'):'';
     const videoLines=result.videoIndicators?Object.values(result.videoIndicators).filter(Boolean).length:0;
     const structureLines=Number(result.structureLines||0),structureLevels=Number(result.structureLevels||0),trendLines=Number(result.trendLines||0);
@@ -1737,7 +1756,7 @@ if(!standalone){
     const directionText=fiveContext.ready?' / 方向：現在足 '+trendName(activeContext.direction)+'・5分 '+trendName(fiveContext.direction):'';
     const aligned=activeContext.ready&&fiveContext.ready&&activeContext.direction!=='FLAT'&&fiveContext.direction!=='FLAT'
       ?(activeContext.direction===fiveContext.direction?'方向一致':'方向逆行'):'方向比較中';
-    const spreadText=fiveContext.ready?'（EMA9/20差 '+(Number(fiveContext.spreadAtr)>=0?'+':'')+Number(fiveContext.spreadAtr).toFixed(2)+' ATR）':'';
+    const spreadText=fiveContext.ready?'（EMA9/20/100/200差 '+(Number(fiveContext.spreadAtr)>=0?'+':'')+Number(fiveContext.spreadAtr).toFixed(2)+' ATR）':'';
     const fiveContextText=fiveContext.ready?' / 5分足 '+trendName(fiveContext.direction)+spreadText+'・'+aligned:'';
     const currentLevels=result.structureLevelsDetail||{},fiveLevels=result.higherTimeframeLevelsDetail||{};
     const levelContext=' / 節目接触：現在足 R '+levelText(currentLevels.resistance)+'・S '+levelText(currentLevels.support)+' ／ 5分 R '+levelText(fiveLevels.resistance)+'・S '+levelText(fiveLevels.support);
@@ -1746,8 +1765,8 @@ if(!standalone){
     const maBbOffByTimeframe=Number(result.interval)>0&&Math.abs(Number(result.interval)-60)>=1;
     const detail=maBbOffByTimeframe?('MA・BBは1分足のみ表示／現在 '+Number(result.interval)+'秒足では非表示'+videoSummary+markerSummary):
       nativeLabel?(nativeLabel+(result.ok?' / Lightweight系列・動画参考指標 '+videoLines+'本':' / '+String(result.reason||'補助描画待ち'))+videoSummary+markerSummary):
-      result.ok?(result.mode==='DOM_RASTER_OVERLAY'?'価格軸校正済みEMA9/20・BB表示'+videoSummary+markerSummary:result.mode==='VISIBLE_CANDLE_BODY_PIXEL_ALIGNED'?'ローソク足実ピクセル同期EMA9/20・BB表示'+videoSummary+markerSummary:result.mode==='PIXEL_SPACE_INDICATORS'?'表示中ローソク足ピクセルからEMA/BB表示'+videoSummary+markerSummary:'Lightweight Charts：EMA9/20・BB表示'+videoSummary+markerSummary):
-      result.indicatorsOk?'EMA9/20・BB表示済み / 動画参考指標・矢印状態を確認中：'+String(result.reason||'未確認')+videoSummary+markerSummary:
+      result.ok?(result.mode==='DOM_RASTER_OVERLAY'?'価格軸校正済みEMA9/20/100/200・BB表示'+videoSummary+markerSummary:result.mode==='VISIBLE_CANDLE_BODY_PIXEL_ALIGNED'?'ローソク足実ピクセル同期EMA9/20/100/200・BB表示'+videoSummary+markerSummary:result.mode==='PIXEL_SPACE_INDICATORS'?'表示中ローソク足ピクセルからEMA/BB表示'+videoSummary+markerSummary:'Lightweight Charts：EMA9/20/100/200・BB表示'+videoSummary+markerSummary):
+      result.indicatorsOk?'EMA9/20/100/200・BB表示済み / 動画参考指標・矢印状態を確認中：'+String(result.reason||'未確認')+videoSummary+markerSummary:
       'TradingView study / Lightweight API / Bubinga OHLC fallback：'+String(result.reason||'表示待ち')+' / API候補 '+Number(result.apiCandidates||0)+' / 足 '+Number(result.bars||0);
     if(el)el.textContent=target+'：'+detail+structureText+higherText+fiveContextText+levelContext+candleSummary;
     const lineStatus=$('#nativeLineStatus');
@@ -1814,7 +1833,7 @@ if(!standalone){
   const target=$('#symbol')?.value;if(!target||!allowed421.has(target))return;
   try{
    const payload=nativeSignalPayload(nativeDisplaySignal430),sig=payload.signal;
-   const signature=JSON.stringify([target,sig?.dir||'WAIT',sig?.time||0,sig?.price||0,sig?.prob||0,sig?.quality||'',sig?.reason||'']);
+   const signature=JSON.stringify([target,sig?.dir||'WAIT',sig?.time||0,sig?.price||0,sig?.prob||0,sig?.quality||'',sig?.current===true,sig?.result||'',sig?.reason||'']);
    if(!force&&signature===fastSignalSignature527)return;
    fastSignalSignature527=signature;
    window.postMessage({__BST31_CMD:true,cmd:'SIGNAL',payload},location.origin);
@@ -1841,7 +1860,7 @@ $('#demo').onclick=()=>{let seed=47,p=100;const b=[],start=Math.floor(Date.now()
 function download(name,text,type='text/csv'){const u=URL.createObjectURL(new Blob(['\ufeff'+text],{type:type+';charset=utf-8'})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),30000);}
 $('#export').onclick=()=>{const b=getData().bars;download('bubinga_candles.csv','time,open,high,low,close\n'+b.map(x=>[x.t,x.o,x.h,x.l,x.c].join(',')).join('\n'));};
 $('#report').onclick=()=>{const s=lastResult?.stats;if(!s)return;download('bubinga_walk_forward.csv','entry_time,expiry,direction,entry,exit,result,loss_streak\n'+s.records.map((x,i)=>[x.at,x.expiry,x.direction,x.entry,x.exit,x.result,(()=>{let j=i;while(j>=0&&s.records[j].result!=='WIN')j--;return i-j;})()].join(',')).join('\n'));};
-$('#diagnostic').onclick=()=>{const d=getData(),r=lastResult;download('bubinga_diagnostic.json',JSON.stringify({version:'4.12.12',signalMonitor:callSignalMonitor440('getDiagnostics')||null,signalMonitorBridgeError:signalMonitorBridgeError440,currencySwitch:currencyService430?.diagnostics?.()||null,currencyIdConflicts:[...currencyIdConflicts430],brokerObservation:brokerSnapshot428,independentChart:{open:chartOpen,size:chartScales[chartLayout.size],layoutMode:dualMode,nativeDraw:nativeOptIn,nativeStudies:true,nativeStudyStatus:$('#nativeStudyStatus')?.textContent||'',nativeStudyResults:nativeStudyResults.get($('#symbol').value)||null,nativeLightweight:nativeLightweightResults527.get($('#symbol').value)||null,nativeLineStatus:$('#nativeLineStatus')?.textContent||''},strategy:'ensemble',votes:r?.pred?.votes||null,weightedScore:r?.pred?.weightedScore??null,methodWeights:r?.pred?.methodWeights||null,profiles:r?.profiles?.map(({records,...z})=>z)||[],volOk:r?.pred?.volOk??null,strict:$('#strict').checked,savedAt:new Date().toISOString(),symbol:$('#symbol').value,horizon:Number($('#horizon').value),offline:!!d.offline,symbolMismatch:selectedChartState420($('#symbol').value,globalThis.BST322_BUBINGA_FEED?.getActiveSymbol?.()||'').mismatch,observedCharts:nativeObservation420($('#symbol').value).seen,source:d.lane||null,screenSymbol:globalThis.BST322_BUBINGA_FEED?.getActiveSymbol?.()||null,feedStatus:globalThis.BST322_BUBINGA_FEED?.status?.()||null,priceDisplay:$('#liveprice').textContent,feedError:d.error||null,apiError:d.apiError||null,nativeChart:nativeReport?{symbol:nativeReport.symbol,resolution:nativeReport.resolution,ok:nativeReport.ok,reason:nativeReport.reason||null,source:nativeReport.lane,barCount:nativeReport.barCount||nativeReport.bars?.length||0,marks:nativeReport.markStatus}:null,receivedAt:d.receivedAt||null,stale:d.stale??null,historyReady:d.historyReady??null,forecast:r?.checks.data&&r.pred?{direction:r.pred.direction,up:r.pred.up,down:r.pred.down,ties:r.pred.ties,trend:r.pred.trend,momentum:r.pred.momentum,from:r.entryAt,to:r.expiryAt}:null,stage:r?.stage||null,checks:r?.checks||null,reasons:r?.reasons||[],count:r?.count??0,asOf:r?.asOf??null,stats:r?{n:r.stats.n,winRate:r.stats.winRate,lower:r.stats.lower,breakEven:r.stats.breakEven,windowBars:r.stats.windowBars,filterCounts:r.stats.filterCounts,streaks:r.stats.streaks,savedStreaks:savedStreak(keyFor($('#symbol').value,d.assetId),Number($('#horizon').value),markMode())}:null},null,2),'application/json');};
+$('#diagnostic').onclick=()=>{const d=getData(),r=lastResult;download('bubinga_diagnostic.json',JSON.stringify({version:'4.12.34',signalMonitor:callSignalMonitor440('getDiagnostics')||null,signalMonitorBridgeError:signalMonitorBridgeError440,currencySwitch:currencyService430?.diagnostics?.()||null,currencyIdConflicts:[...currencyIdConflicts430],brokerObservation:brokerSnapshot428,independentChart:{open:chartOpen,size:chartScales[chartLayout.size],layoutMode:dualMode,nativeDraw:nativeOptIn,nativeStudies:true,nativeStudyStatus:$('#nativeStudyStatus')?.textContent||'',nativeStudyResults:nativeStudyResults.get($('#symbol').value)||null,nativeLightweight:nativeLightweightResults527.get($('#symbol').value)||null,nativeLineStatus:$('#nativeLineStatus')?.textContent||''},strategy:'ensemble',votes:r?.pred?.votes||null,weightedScore:r?.pred?.weightedScore??null,methodWeights:r?.pred?.methodWeights||null,profiles:r?.profiles?.map(({records,...z})=>z)||[],volOk:r?.pred?.volOk??null,strict:$('#strict').checked,savedAt:new Date().toISOString(),symbol:$('#symbol').value,horizon:Number($('#horizon').value),offline:!!d.offline,symbolMismatch:selectedChartState420($('#symbol').value,globalThis.BST322_BUBINGA_FEED?.getActiveSymbol?.()||'').mismatch,observedCharts:nativeObservation420($('#symbol').value).seen,source:d.lane||null,screenSymbol:globalThis.BST322_BUBINGA_FEED?.getActiveSymbol?.()||null,feedStatus:globalThis.BST322_BUBINGA_FEED?.status?.()||null,priceDisplay:$('#liveprice').textContent,feedError:d.error||null,apiError:d.apiError||null,nativeChart:nativeReport?{symbol:nativeReport.symbol,resolution:nativeReport.resolution,ok:nativeReport.ok,reason:nativeReport.reason||null,source:nativeReport.lane,barCount:nativeReport.barCount||nativeReport.bars?.length||0,marks:nativeReport.markStatus}:null,receivedAt:d.receivedAt||null,stale:d.stale??null,historyReady:d.historyReady??null,forecast:r?.checks.data&&r.pred?{direction:r.pred.direction,up:r.pred.up,down:r.pred.down,ties:r.pred.ties,trend:r.pred.trend,momentum:r.pred.momentum,from:r.entryAt,to:r.expiryAt}:null,stage:r?.stage||null,checks:r?.checks||null,reasons:r?.reasons||[],count:r?.count??0,asOf:r?.asOf??null,stats:r?{n:r.stats.n,winRate:r.stats.winRate,lower:r.stats.lower,breakEven:r.stats.breakEven,windowBars:r.stats.windowBars,filterCounts:r.stats.filterCounts,streaks:r.stats.streaks,savedStreaks:savedStreak(keyFor($('#symbol').value,d.assetId),Number($('#horizon').value),markMode())}:null},null,2),'application/json');};
 function message(m){return new Promise((resolve,reject)=>{if(standalone||!globalThis.chrome?.runtime?.sendMessage){reject(Error('経済情報の取得はKiwi拡張版で使用してください'));return;}chrome.runtime.sendMessage(m,r=>{if(chrome.runtime.lastError)reject(Error(chrome.runtime.lastError.message));else if(!r?.ok)reject(Error(r?.error||'保存・取得失敗'));else resolve(r);});});}
 $('#savekey').onclick=async()=>{try{await message({type:'BAI_KEY',key:$('#key').value});$('#key').value='';news=null;$('#newsstatus').textContent='設定を保存しました。「経済情報を取得」で確認できます。';render();}catch(e){$('#newsstatus').textContent=e.message;}};
 function showNews(){const events=(news?.events||[]).filter(x=>A.eventTime(x.Date)>=Date.now()-3600000).sort((a,b)=>A.eventTime(a.Date)-A.eventTime(b.Date)).slice(0,12);$('#eventslist').innerHTML=events.map(x=>'<p><b>'+esc(x.Event)+'</b> / '+esc(x.Country)+'<br>'+clock(A.eventTime(x.Date))+' JST / 重要度 '+esc(x.Importance)+'<br>実績 '+esc(x.Actual||'未発表')+' / 予想 '+esc(x.Forecast||'--')+' / 前回 '+esc(x.Previous||'--')+'</p>').join('')||'未取得／該当なし';const q=$('#search').value.toLowerCase();$('#newslist').innerHTML=(news?.news||[]).filter(x=>JSON.stringify([x.title,x.country,x.description]).toLowerCase().includes(q)).slice(0,12).map(x=>'<p><b>'+esc(x.title)+'</b><br><span class="muted">'+esc(x.country)+' / '+esc(x.date)+'</span><br>'+esc(x.description)+'</p>').join('')||'該当記事なし／未取得';}
