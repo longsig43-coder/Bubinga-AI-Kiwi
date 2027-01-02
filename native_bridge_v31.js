@@ -3920,7 +3920,18 @@
       // visible pixel groups may contain fewer than 100 candles; the indicator
       // calculator emits partial-window values until the full period is available.
       const sourceRows=bstLwNormalizeBars(sourceBars);
-      const bodyPriceFit=bstLwRasterFitBodyPrice540(sourceRows,groups);
+      let bodyPriceFit=bstLwRasterFitBodyPrice540(sourceRows,groups);
+      // v4.12.37: if candle-body regression cannot calibrate the current
+      // viewport, use the chart's own visible price-axis labels. Accept this
+      // fallback only after matching the live quote to the newest OHLC candle
+      // and verifying the fitted scale against the visible candle bodies.
+      if(!bodyPriceFit&&liveQuoteMatches&&Number.isFinite(Number(quoteClose))){
+        const axisCandidate=bstLwRasterFitFromAxis(root,canvas,sourceRows,groups);
+        const axisVerified=bstLwRasterVerifyAxisFit540(axisCandidate,canvas,sourceRows,groups,Number(quoteClose));
+        if(axisVerified){
+          bodyPriceFit={...axisVerified,rowOffset:axisVerified.start,groupOffset:0,rows:sourceRows};
+        }
+      }
       const closePoints=valid.map(q=>({x:cssX(q.x),y:cssY(q.y)}));
       const indicatorStart=Math.max(0,closePoints.length-50);
       const historyFeatures=sourceRows.length?bstLwIndicators(sourceRows):null;
