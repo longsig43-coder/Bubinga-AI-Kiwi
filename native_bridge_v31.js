@@ -4275,7 +4275,17 @@
     const feedMatchesNative=!!nativeLast&&!!feedLast&&Math.abs(Number(feedLast.c)-Number(nativeLast.c))<=closeTolerance&&Math.abs(Number(feedLast.t)-Number(nativeLast.t))<=Math.max(120,interval0*2);
     const preferLongFeedHistory=sourceBars.length>nativeCandleBars.length&&feedMatchesNative;
     const useNativeCandles=nativeCandleBars.length>=20&&(nativeCandleRead.quoteClose!=null||nativeCandleBars.length>=sourceBars.length)&&!preferLongFeedHistory;
-    const bars0=useNativeCandles?nativeCandleBars:sourceBars;
+    let bars0=useNativeCandles?nativeCandleBars:sourceBars;
+    // Bubinga feed and the chart's native candle series can label the same
+    // live candle with different interval anchors (open-time vs close-time).
+    // When the live close corroborates, align the entire feed timeline to the
+    // exact native chart timestamp; otherwise its final MA point can sit one
+    // candle away from the visible right edge.
+    const liveTimeOffset=Number(nativeLast?.t)-Number(feedLast?.t);
+    if(!useNativeCandles&&feedMatchesNative&&Number.isFinite(liveTimeOffset)&&
+       Math.abs(liveTimeOffset)>0&&Math.abs(liveTimeOffset)<=Math.max(120,interval0*2)){
+      bars0=sourceBars.map(b=>({...b,t:b.t+liveTimeOffset}));
+    }
     if(!bars0.length){bstLwSetOwnedVisible540(chart,false);return {ok:false,reason:'SOURCE_BARS_TEMPORARILY_EMPTY',target,api:f.label,nativeCandleRead,preservedOwnedSeries:true};}
     const interval=bstLwInterval(root,bars0,interval0),sourceInterval=interval0;
     if(interval+0.5<sourceInterval){bstLwSetOwnedVisible540(chart,false);return {ok:false,reason:'SOURCE_INTERVAL_TEMPORARILY_COARSE',target,interval,sourceInterval,api:f.label,preservedOwnedSeries:true};}
@@ -4288,7 +4298,16 @@
     const counts={};for(const k of ['ema9','ema20','sma100','sma200','bbUpper','bbMid','bbLower']){
       const group=k==='ema9'||k==='ema20'?'ma':k==='sma100'||k==='sma200'?'sma':'bb';
       if(!showMaBb||(group==='ma'&&native.ma===true)||(group==='bb'&&(native.bb===true||req?.hideBb))){try{const old=state.series[k];if(old)chart.removeSeries?.(old)}catch(_){}delete state.series[k];if(state.dataCache)delete state.dataCache[k];counts[k]=true;}
-      else counts[k]=bstLwAddOrUpdate(chart,state,k,styles[k],features[k]);
+      else{
+        counts[k]=bstLwAddOrUpdate(chart,state,k,styles[k],features[k]);
+        // Long SMA series are refreshed as a complete set so a live-edge
+        // candle update cannot leave the final point stale after a rolling
+        // history window or timestamp-anchor change.
+        if(counts[k]&&(k==='sma100'||k==='sma200')){
+          try{state.series[k].setData(features[k]);if(!state.dataCache)state.dataCache={};state.dataCache[k]=features[k];}
+          catch(_){counts[k]=false;}
+        }
+      }
     }
     // Remove legacy video-derived duplicate chart overlays. Strategy analysis
     // remains intact; only the visible chart is kept to EMA9/20 and BB.
