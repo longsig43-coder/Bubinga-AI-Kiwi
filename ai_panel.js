@@ -100,10 +100,10 @@ root.innerHTML=`<style>
 .hudTrend{display:block;text-align:center;font-size:22px;font-weight:900;line-height:1.3;border-radius:8px;background:#27384b;color:#e3c789}
 .miniHud .hudTrend.HIGH{background:#0f5a41;color:#b9ffe2}.miniHud .hudTrend.LOW{background:#6b1f35;color:#ffd0da}
 .hudChips{display:flex;gap:4px}.hudChips span{flex:1;text-align:center;border-radius:5px;background:#1d2e43;font-size:11px}
-</style><button class="launch" id="toggle">AI詳細 4.12.42</button><section class="panel ${standalone?'standalone':''}" aria-label="ブビンガAI分析">
+</style><button class="launch" id="toggle">AI詳細 4.12.43</button><section class="panel ${standalone?'standalone':''}" aria-label="ブビンガAI分析">
 <div class="toolbar"><button id="move" class="dragbar" aria-label="パネルをドラッグで移動。矢印キーでも移動">⠿ 移動</button><button id="size" aria-label="パネルを3段階で縮小">通常</button><button id="reset" aria-label="位置と大きさを戻す">戻す</button><button id="arrange" type="button" aria-label="パネルとチャートを重ならないように整列">整列</button><button id="hud-control" aria-label="ミニHUD表示を切り替える">HUD ON</button><button id="chartOpen" type="button">チャート表示</button><button id="signalMonitorOpen" type="button">サイン監視</button><button id="returnUnified" type="button">統合画面へ戻る</button><button id="close" aria-label="パネルを閉じる">×</button></div><div class="dualSummary" aria-live="off"><span id="dualSymbol" class="label">BIN IDX・1分</span><strong id="dualSignal" class="primary WAIT">見送り</strong><span id="dualResults" class="secondary">勝率 -- ／ 連敗 --</span></div><div id="layoutHint">分析＋チャート 同時表示・どちらも移動できます</div><div class="panelbody">
 <div class="head"><div><div class="eyebrow">BUBINGA · AI RESEARCH</div><h1>ブビンガ 銘柄分析</h1></div></div>
-<p class="muted">v4.12.42 / 1分足MA・BB、5分足構造線、最新足シグナル</p>
+<p class="muted">v4.12.43 / 1分足MA・BB、5分足構造線、最新足シグナル</p>
 <div class="row"><select id="symbol" aria-label="銘柄"><option>BIN IDX</option><option>ASIA</option><option>LATAM</option><option>CSV / JSON</option></select><select id="horizon" aria-label="判定時間"><option value="1">1分判定</option><option value="3">3分判定</option><option value="5">5分判定</option></select></div>
 <div class="alertPrefs"><label><input id="autoFollow" type="checkbox" checked> 本体の銘柄に自動追従（分析で手動選択すると解除）</label><label><input id="alertSound" type="checkbox" checked> 通知音</label><label><input id="alertVibration" type="checkbox" checked> 振動</label><label><input id="alertBanner" type="checkbox" checked> バナー</label></div>
 
