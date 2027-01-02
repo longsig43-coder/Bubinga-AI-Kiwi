@@ -3948,6 +3948,40 @@
           }
         }
       }
+      // v4.12.41: short-tail regression fallback.
+      // If the strict sequence fitter rejects a partially populated live tail,
+      // use only the newest aligned candle pairs after the live quote has been
+      // independently confirmed. Require a strong linear price/pixel fit and
+      // a close-price anchor check; never fall back to an old viewport window.
+      if(!bodyPriceFit&&liveQuoteMatches&&Number.isFinite(Number(quoteClose))&&sourceRows.length>=9&&groups.length>=9){
+        const n=Math.min(20,sourceRows.length,groups.length),rowStart=sourceRows.length-n,groupStart=groups.length-n;
+        const pairs=[];
+        for(let i=0;i<n;i++){
+          const bar=sourceRows[rowStart+i],group=groups[groupStart+i],y=bstLwPixelCloseFromCandle540(group);
+          if(Number.isFinite(Number(bar?.c))&&Number.isFinite(y))pairs.push({price:Number(bar.c),y});
+        }
+        const lastBar=sourceRows.at(-1),lastGroup=groups.at(-1),lastY=bstLwPixelCloseFromCandle540(lastGroup);
+        if(pairs.length>=8&&Number.isFinite(lastY)&&lastBar){
+          const mx=pairs.reduce((s,p)=>s+p.price,0)/pairs.length,my=pairs.reduce((s,p)=>s+p.y,0)/pairs.length;
+          let xx=0,yy=0,xy=0;
+          for(const p of pairs){const dx=p.price-mx,dy=p.y-my;xx+=dx*dx;yy+=dy*dy;xy+=dx*dy;}
+          if(xx>1e-10&&yy>1e-6){
+            const slope=xy/xx,intercept=my-slope*mx,r2=xy*xy/(xx*yy);
+            const errors=pairs.map(p=>Math.abs(p.y-(intercept+slope*p.price))).sort((a,b)=>a-b);
+            const medianError=errors[Math.floor(errors.length/2)];
+            const quoteError=Math.abs(intercept+slope*Number(quoteClose)-lastY);
+            const candleError=Math.abs(intercept+slope*Number(lastBar.c)-lastY);
+            const bodyHeights=groups.slice(groupStart).map(g=>Math.max(1,Number(g?.y1)-Number(g?.y0))).filter(Number.isFinite).sort((a,b)=>a-b);
+            const medianBody=bodyHeights.length?bodyHeights[Math.floor(bodyHeights.length/2)]:4;
+            const errorLimit=Math.max(16,medianBody*4.5),anchorLimit=Math.max(18,canvas.height*.035);
+            if(slope<0&&r2>=.62&&medianError<=errorLimit&&quoteError<=anchorLimit&&candleError<=anchorLimit){
+              bodyPriceFit={intercept,slope,r2,sampleCount:pairs.length,medianError,lastError:candleError,
+                rowOffset:rowStart,groupOffset:groupStart,rows:sourceRows,source:'LIVE_RIGHT_EDGE_REGRESSION20',
+                liveQuoteAnchorError:quoteError};
+            }
+          }
+        }
+      }
       // If no live-tail calibration was accepted, the verified price-axis
       // fallback is still available, but only after live quote confirmation.
       if(!bodyPriceFit&&liveQuoteMatches&&Number.isFinite(Number(quoteClose))){
