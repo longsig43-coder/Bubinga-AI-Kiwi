@@ -117,7 +117,7 @@ root.innerHTML=`<style>
 <p class="muted">判定は毎分開始10秒まで。総合判定は既存8手法＋追加5指標＋上位足・市場構造・RSIダイバージェンスの17手法を直近実績で重み付けし、差1.35以上・同方向3票以上で成立します。成績条件をONにすると過去50候補以上かつ勝率の95%下限が損益分岐を上回る場合に限定します。精度保証はありません。</p>
 <label>1分足CSV / JSONを読み込む<input type="file" id="file" accept=".csv,.json,text/csv,application/json"></label>
 <p class="muted">CSV: time,open,high,low,close。timeは足の開始時刻（秒/msまたはタイムゾーン付きISO）。読込データは実時間シグナルにしません。</p>
-<div class="row"><button id="demo">デモを試す</button><button id="refresh">再取得</button></div><div class="row"><button id="export">OHLC保存</button><button id="report">検証結果保存</button><button id="diagnostic">診断保存</button></div>
+<div class="row"><button id="demo">デモを試す</button><button id="refresh">再取得</button></div><div class="row"><button id="export">OHLC保存</button><button id="report">検証結果保存</button><button id="diagnostic">詳細診断ログ保存</button></div>
 <p id="filemessage" class="muted" role="status"></p></details>
 <details><summary>経済指標・ニュース検索</summary>
 <p class="muted">Trading Economics APIを使用します。契約・APIキーが必要です。ニュースは参考表示、重要指標は全世界を対象に見送り判断へ使用します。BIN IDX等との直接の連動性は未確認です。</p>
