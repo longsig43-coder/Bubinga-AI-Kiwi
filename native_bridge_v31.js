@@ -2826,7 +2826,11 @@
       return a;
     };
     out.ema9=ema(9);out.ema20=ema(20);
-    const sma=(period)=>{const a=[];if(!rows.length||last<0)return a;let sum=0;for(let i=0;i<=last;i++){const c=Number(rows[i]?.c);if(!Number.isFinite(c))continue;sum+=c;if(i>=period)sum-=Number(rows[i-period]?.c)||0;const count=Math.min(period,i+1);if(i>=first&&count>0)a.push({time:rows[i].t,value:sum/count,partial:count<period,window:count,period});}return a;};
+    // Compute each long MA from the complete available history, not from the
+    // visible chart window. A real SMA100/SMA200 is emitted only after its
+    // complete period exists; the chart viewport is handled by Lightweight
+    // Charts itself, so zooming below 100 visible candles cannot hide the line.
+    const sma=(period)=>{const a=[];if(!rows.length||last<period-1)return a;let sum=0;for(let i=0;i<=last;i++){const c=Number(rows[i]?.c);if(!Number.isFinite(c))return [];sum+=c;if(i>=period)sum-=Number(rows[i-period]?.c);if(i>=period-1&&i>=first)a.push({time:rows[i].t,value:sum/period});}return a;};
     out.sma100=sma(100);out.sma200=sma(200);
     let sum=0,sumSq=0;const win=[];
     for(let i=0;i<=last;i++){
