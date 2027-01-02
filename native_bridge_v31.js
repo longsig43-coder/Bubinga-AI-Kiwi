@@ -3548,7 +3548,25 @@
   // changes; a one-shot clear left the chart permanently without indicators.
   let bstLwLastRequest540=null,bstLwResizeTimer540=0,bstLwApplyBusy540=false,bstLwPendingRequest540=null;
   const bstLwResizeObservers540=new WeakMap(),bstLwParentMutationObservers540=new WeakMap(),bstLwLastSizes540=new WeakMap(),bstLwElementOwners540=new WeakMap();
-  function bstLwPublishResult540(result){try{document.documentElement.setAttribute('data-bst31-lightweight-overlay-result',JSON.stringify(result||{}));document.dispatchEvent(new Event('bst31-lightweight-overlay-result'));}catch(_){}}
+  // v4.12.43: bounded in-page diagnostic ring buffer for mobile troubleshooting.
+  // Store only chart/indicator metadata and error summaries, never account data.
+  const bstLwDiagLog540=Array.isArray(globalThis.__BST_MA_DIAG_LOG__)?globalThis.__BST_MA_DIAG_LOG__:[];
+  globalThis.__BST_MA_DIAG_LOG__=bstLwDiagLog540;
+  function bstLwPublishResult540(result){
+    try{
+      const r=result||{},entry={at:new Date().toISOString(),stage:'overlay-result',ok:!!r.ok,reason:r.reason||'',mode:r.mode||r.api||'',
+        target:r.target||'',interval:r.interval??null,sourceInterval:r.sourceInterval??null,
+        bars:r.bars??null,totalBars:r.totalBars??null,sourceBars:r.sourceBars??null,nativeCandleBars:r.nativeCandleBars??null,
+        indicatorLines:r.indicatorLines??null,indicatorPoints:r.indicatorPoints??null,
+        indicatorCounts:r.indicatorCounts||r.indicatorDataCounts||null,indicatorAvailability:r.indicatorAvailability||null,
+        indicators:r.indicators||null,projection:r.projection||null,candleSource:r.candleSource||null,
+        root:r.root||null,requestedMarks:r.requestedMarks??null,error:r.error||null};
+      bstLwDiagLog540.push(entry);if(bstLwDiagLog540.length>120)bstLwDiagLog540.splice(0,bstLwDiagLog540.length-120);
+      globalThis.__BST_MA_DIAG_LAST__=entry;
+      document.documentElement.setAttribute('data-bst31-lightweight-overlay-result',JSON.stringify(r));
+      document.dispatchEvent(new Event('bst31-lightweight-overlay-result'));
+    }catch(_){}
+  }
   async function bstLwDrainRequests540(req){
     if(!req)return;
     if(bstLwApplyBusy540){bstLwPendingRequest540=req;return;}
@@ -4547,7 +4565,11 @@
     return {ok,indicatorsOk,marksOk,mode:f.version,api:f.label,target,indicatorsEnabled,root:{width:Math.round(root.getBoundingClientRect().width),height:Math.round(root.getBoundingClientRect().height)},bars:bars.length,sourceBars:sourceBars.length,nativeCandleBars:nativeCandleBars.length,candleSource:useNativeCandles?'NATIVE_CHART_SERIES':'BUBINGA_FEED',candleSeries:nativeCandleRead?.label||'',interval,sourceInterval,indicators:counts,videoIndicators:videoCounts,structureLines,structureLevels:Number(structureCounts.resistance===true)+Number(structureCounts.support===true),trendLines:Number(structureCounts.trendResistance===true)+Number(structureCounts.trendSupport===true),structureCounts,higherTimeframeBars:higherStructure.barCount,higherTimeframeLines,higherTimeframeLevels,higherTimeframeTrends,higherTimeframeSource:'VERIFIED_1M_AGGREGATED_5M',
       structureContext:structureMeta.context||null,structureLevelsDetail:bstLwStructureLevelsSummary540(structureMeta),
       higherTimeframeContext:higherStructure.context||null,higherTimeframeLevelsDetail:higherStructure.levels||bstLwStructureLevelsSummary540(higherStructure.meta||{}),
-      videoScore:videoData.latest||{},markerCount,markerMode,requestedMarks:arrowItems.length,visibleCandidateMarks:markers.length,offscreenMarkerCount,reason:!indicatorsOk?'LINE_SERIES_CREATE_FAILED':!marksOk?'MARKER_API_UNAVAILABLE':''};
+      videoScore:videoData.latest||{},markerCount,markerMode,requestedMarks:arrowItems.length,visibleCandidateMarks:markers.length,offscreenMarkerCount,
+      indicatorDataCounts:Object.fromEntries(Object.entries(features).map(([k,v])=>[k,Array.isArray(v)?v.length:0])),
+      indicatorLastPoints:Object.fromEntries(['sma100','sma200','ema9','ema20'].map(k=>[k,features[k]?.length?features[k].at(-1):null])),
+      barsFirstTime:bars[0]?.t??null,barsLastTime:bars.at(-1)?.t??null,
+      reason:!indicatorsOk?'LINE_SERIES_CREATE_FAILED':!marksOk?'MARKER_API_UNAVAILABLE':''};
   }
   document.addEventListener('bst31-lightweight-overlay-request',()=>{
     try{let req={};try{req=JSON.parse(document.documentElement.getAttribute('data-bst31-lightweight-overlay')||'{}')}catch(_){}
