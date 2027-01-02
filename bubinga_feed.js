@@ -464,7 +464,21 @@
       if(seconds<60){
         result=tf.buildTickBars(rawQuoteSeries.get(id)||[],seconds,{now,minTicks:2});
       }else{
-        const source=Array.isArray(row?.apiBars)&&row.apiBars.length?row.apiBars:row?.bars||[];
+        // Merge the long API history with the site's richer candle values.
+        // The API may return flat OHLC for an otherwise moving index; prefer
+        // the site's candle at the same timestamp when its range is at least
+        // as informative, while retaining older API rows not present on-site.
+        const apiRows=Array.isArray(row?.apiBars)?row.apiBars:[];
+        const siteRows=Array.isArray(row?.bars)?row.bars:[];
+        const byTime=new Map();
+        for(const b of apiRows){const t=Number(b?.t);if(Number.isFinite(t))byTime.set(t,b);}
+        for(const b of siteRows){
+          const t=Number(b?.t);if(!Number.isFinite(t))continue;
+          const prior=byTime.get(t);
+          const range=x=>Math.max(0,Number(x?.h)-Number(x?.l));
+          if(!prior||range(b)>=range(prior))byTime.set(t,b);
+        }
+        const source=[...byTime.values()].sort((a,b)=>Number(a.t)-Number(b.t));
         const base=tf.normalizeBars(source.map(b=>({...b,t:Number(b.t)/1000})),60);
         if(seconds===60){
           result={ok:base.length>0,sourceSeconds:60,intervalSeconds:60,bars:base.map(b=>({...b,complete:nowSec>=b.t+60}))};
@@ -474,7 +488,7 @@
         }
       }
       if(!result?.ok)return result||{ok:false,reason:'NO_VALID_BARS',bars:[]};
-      return {...result,assetId:id,symbol:row?.name||'',source:seconds<60?'LIVE_TICKS':seconds===60?'VERIFIED_1M_OHLC':'AGGREGATED_VERIFIED_1M',bars:result.bars.map(b=>({...b,t:b.t*1000}))};
+      return {...result,assetId:id,symbol:row?.name||'',source:seconds<60?'LIVE_TICKS':seconds===60?'VERIFIED_1M_OHLC':'AGGREGATED_VERIFIED_1M',barSelection:seconds>=60?'API_PLUS_RICHER_SITE_OHLC':'LIVE_TICKS',bars:result.bars.map(b=>({...b,t:b.t*1000}))};
     },
     status:()=>({catalog:[...catalog].map(([name,assetId])=>({name,assetId})),catalogAt,catalogSource,catalogMessages,catalogConflicts,preferredSymbol,busy,lastCycle,initialCycleDone,activeSymbol:detectActiveSymbolFromPage(),activeDetection,activeCandidates,chartDiagnostics:Object.fromEntries(chartDiagnostics),lastRows,quotes:[...lastQuote].map(([id,q])=>({assetId:id,...q,rawTickCount:(rawQuoteSeries.get(id)||[]).length})),rows:trackedRows()})};
   // Previously discovered name/ID pairs are remembered for 24 hours only.
