@@ -3743,7 +3743,7 @@
   }
   function bstLwRasterFitBodyPrice540(sourceBars,groups){
     const rows=bstLwNormalizeBars(sourceBars),candles=Array.isArray(groups)?groups:[];
-    if(rows.length<24||candles.length<24||rows.length<candles.length)return null;
+    if(rows.length<200||candles.length<5||rows.length<candles.length)return null;
     // Align the visible candle sequence to its actual position in the retained
     // OHLC history. Never assume the viewport is showing the newest candles:
     // after a horizontal pan, tail-to-tail matching shifts every long MA.
@@ -3757,7 +3757,7 @@
       if(Number.isFinite(Number(row?.c))&&Number.isFinite(y))
         samples.push({price:Number(row.c),y,time:row.t,rowIndex:rowOffset+i,groupIndex:i});
     }
-    if(samples.length<24)return null;
+    if(samples.length<5)return null;
     const meanX=samples.reduce((a,p)=>a+p.price,0)/samples.length,meanY=samples.reduce((a,p)=>a+p.y,0)/samples.length;
     let xx=0,yy=0,xy=0;
     for(const p of samples){const dx=p.price-meanX,dy=p.y-meanY;xx+=dx*dx;yy+=dy*dy;xy+=dx*dy;}
@@ -3768,9 +3768,22 @@
     const bodyHeights=candles.map(g=>Math.max(1,Number(g?.y1)-Number(g?.y0))).filter(Number.isFinite).sort((a,b)=>a-b);
     const medianBody=bodyHeights.length?bodyHeights[Math.floor(bodyHeights.length/2)]:4;
     const last=samples.at(-1),lastError=Math.abs(last.y-(intercept+slope*last.price));
-    if(!(slope<0)||r2<.78||medianError>Math.max(7,medianBody*2.2)||lastError>Math.max(10,medianBody*2.8))return null;
-    return {intercept,slope,r2,sampleCount:samples.length,medianError,lastError,rowOffset,groupOffset,rows,
-      windowScore:Number(windowFit.score),windowMedian:Number(windowFit.median),windowR2:Number(windowFit.r2)};
+    const minR2=samples.length<12?.48:.78;
+    const medianLimit=samples.length<12?Math.max(12,medianBody*3.5):Math.max(7,medianBody*2.2);
+    const lastLimit=samples.length<12?Math.max(16,medianBody*4.5):Math.max(10,medianBody*2.8);
+    if(slope<0&&r2>=minR2&&medianError<=medianLimit&&lastError<=lastLimit){
+      return {intercept,slope,r2,sampleCount:samples.length,medianError,lastError,rowOffset,groupOffset,rows,
+        windowScore:Number(windowFit.score),windowMedian:Number(windowFit.median),windowR2:Number(windowFit.r2),source:'CLOSE_PRICE_FIT'};
+    }
+    // At extreme zoom levels candle bodies can be only a few pixels high.
+    // Fall back to the already sequence-matched OHLC extent regression; this
+    // keeps the SMA values anchored to the verified visible candle window.
+    if(windowFit&&windowFit.slope<0&&windowFit.r2>=.86&&windowFit.median<=34&&windowFit.mean<=58&&windowFit.directionMatch>=.35){
+      return {intercept:windowFit.intercept,slope:windowFit.slope,r2:windowFit.r2,sampleCount:samples.length,
+        medianError:windowFit.median,lastError:windowFit.mean,rowOffset,groupOffset,rows,
+        windowScore:Number(windowFit.score),windowMedian:Number(windowFit.median),windowR2:Number(windowFit.r2),source:'OHLC_EXTENT_WINDOW_FIT'};
+    }
+    return null;
   }
   function bstLwRasterFindBarIndex540(rows,time,interval){
     const list=Array.isArray(rows)?rows:[],target=Number(time);
@@ -3821,7 +3834,7 @@
     function bstLwRasterDrawBodyAligned540(req,root,candidate,items,interval,sourceInterval,fitFailure,sourceBars=[],liveQuoteMatches=false,quoteClose=NaN){
     try{
       const canvas=candidate?.canvas,groups=candidate?.groups||[];
-      if(!canvas||!canvas.isConnected||groups.length<24)return {ok:false,reason:'VISIBLE_BODY_GROUPS_INSUFFICIENT',candles:groups.length,fitFailure};
+      if(!canvas||!canvas.isConnected||groups.length<5)return {ok:false,reason:'VISIBLE_BODY_GROUPS_INSUFFICIENT',candles:groups.length,fitFailure};
       const bodies=groups.map(g=>{
         if(g?.bodyMode!=='BODY'||!Number.isFinite(g.cx)||!Number.isFinite(g.bodyY0)||!Number.isFinite(g.bodyY1))return null;
         const closeY=bstLwPixelCloseFromCandle540(g);
@@ -3829,8 +3842,8 @@
         return {x:g.cx,y:closeY,range:Math.max(1,g.y1-g.y0),bodyStrength:Number(g.bodyStrength)||0};
       });
       const valid=bodies.filter(Boolean),ratio=valid.length/Math.max(1,groups.length);
-      if(valid.length<24||ratio<.52)return {ok:false,reason:'VISIBLE_CANDLE_BODY_CONFIDENCE_LOW',candles:groups.length,bodyCandles:valid.length,bodyRatio:Number(ratio.toFixed(3)),fitFailure};
-      const rect=canvas.getBoundingClientRect();if(rect.width<120||rect.height<120)return {ok:false,reason:'CANDLE_CANVAS_RECT_INVALID'};
+      if(valid.length<5||ratio<.35)return {ok:false,reason:'VISIBLE_CANDLE_BODY_CONFIDENCE_LOW',candles:groups.length,bodyCandles:valid.length,bodyRatio:Number(ratio.toFixed(3)),fitFailure};
+      const rect=canvas.getBoundingClientRect();if(rect.width<48||rect.height<48)return {ok:false,reason:'CANDLE_CANVAS_RECT_INVALID'};
       const cssX=x=>x*rect.width/canvas.width,cssY=y=>y*rect.height/canvas.height;
       const xs=valid.slice(1).map((q,i)=>q.x-valid[i].x).filter(x=>x>=3&&x<canvas.width*.25).sort((a,b)=>a-b);
       const spacing=xs.length?xs[Math.floor(xs.length/2)]:canvas.width/Math.max(24,valid.length);
@@ -3901,7 +3914,9 @@
       const markerCacheKey=[String(cacheSignal?.dir||''),Number.isFinite(bstLwTime(cacheSignal?.entry))?bstLwTime(cacheSignal?.entry):'',
         cacheSignal?.confidence??cacheSignal?.score??'',cacheQuoteMatches?1:0].join(':');
       const signature=[String(req?.target||''),canvas.width,canvas.height,Math.round(rect.left),Math.round(rect.top),
-        Math.round(interval||0),valid.length,valid.slice(-5).map(q=>q.x.toFixed(1)+':'+q.y.toFixed(1)).join('|'),
+        Math.round(interval||0),valid.length,valid.slice(0,5).map(q=>q.x.toFixed(1)+':'+q.y.toFixed(1)).join('|'),
+        valid.slice(-5).map(q=>q.x.toFixed(1)+':'+q.y.toFixed(1)).join('|'),bodyPriceFit?.rowOffset,bodyPriceFit?.source,
+        sma100.length,sma200.length,sma100.slice(-3).map(q=>q.y.toFixed(1)).join(','),sma200.slice(-3).map(q=>q.y.toFixed(1)).join(','),
         req?.indicatorsEnabled,req?.nativeStudiesPresent?.ma,req?.nativeStudiesPresent?.bb,htfTail,markerCacheKey].join('~');
       const cached=bstLwRasterRenderCache.get(root);
       if(cached&&cached.signature===signature&&cached.svg?.isConnected)return {...cached.result,cached:true};
@@ -3940,7 +3955,7 @@
       }else latestSignalMarkerReason='LIVE_QUOTE_NOT_VERIFIED';
       if(req?.indicatorsEnabled!==false){
         for(const [name,points,color,width,dash] of definitions){
-          const d=bstLwSmoothPath539(points,maxGap);
+          const d=points.length===1?`M ${Math.max(0,points[0].x-spacing*.55)} ${points[0].y} L ${Math.min(rect.width,points[0].x+spacing*.55)} ${points[0].y}`:bstLwSmoothPath539(points,maxGap);
           if(!d)continue;
           paths[name]=points;bstLwRasterSvgEl('path',{d,fill:'none',stroke:'#061522','stroke-width':width+1.35,
             'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':dash,'vector-effect':'non-scaling-stroke',opacity:.78},svg);
