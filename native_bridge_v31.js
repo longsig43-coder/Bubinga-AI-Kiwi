@@ -3921,13 +3921,18 @@
       // calculator emits partial-window values until the full period is available.
       const sourceRows=bstLwNormalizeBars(sourceBars);
       let bodyPriceFit=bstLwRasterFitBodyPrice540(sourceRows,groups);
-      // v4.12.38: when the live quote matches the newest OHLC candle, do not
+      // v4.12.39: when the live quote matches the newest OHLC candle, do not
       // accept a visually similar historical window as the current viewport.
       // Refit the visible groups against the OHLC tail and anchor the final
       // candle close to its detected body pixel before mapping long MAs.
-      if(liveQuoteMatches&&Number.isFinite(Number(quoteClose))&&sourceRows.length>=groups.length&&groups.length>=9){
-        const tailStart=sourceRows.length-groups.length,tailRows=sourceRows.slice(tailStart);
-        const tailFit=bstLwRasterFitWindow(tailRows,groups),lastBar=tailRows.at(-1),lastGroup=groups.at(-1);
+      if(liveQuoteMatches&&Number.isFinite(Number(quoteClose))&&sourceRows.length>=9&&groups.length>=9){
+        // Align a short, recent tail rather than requiring every visible pixel
+        // group to have a corresponding feed candle. Bubinga may omit older
+        // bars from its live feed while the canvas still displays them.
+        const tailCount=Math.min(30,sourceRows.length,groups.length);
+        const tailStart=sourceRows.length-tailCount,groupStart=groups.length-tailCount;
+        const tailRows=sourceRows.slice(tailStart),tailGroups=groups.slice(groupStart);
+        const tailFit=bstLwRasterFitWindow(tailRows,tailGroups),lastBar=tailRows.at(-1),lastGroup=tailGroups.at(-1);
         const lastCloseY=bstLwPixelCloseFromCandle540(lastGroup);
         if(tailFit&&lastBar&&Number.isFinite(lastCloseY)){
           const quoteY=tailFit.intercept+tailFit.slope*Number(quoteClose);
@@ -3935,8 +3940,8 @@
           const quoteError=Math.abs(quoteY-lastCloseY),candleError=Math.abs(candleY-lastCloseY);
           const limit=Math.max(14,canvas.height*.02);
           if(Number.isFinite(quoteError)&&Number.isFinite(candleError)&&quoteError<=limit&&candleError<=limit){
-            bodyPriceFit={...tailFit,rowOffset:tailStart+tailFit.start,groupOffset:0,rows:sourceRows,
-              source:'LIVE_RIGHT_EDGE_OHLC',liveQuoteAnchorError:quoteError};
+            bodyPriceFit={...tailFit,rowOffset:tailStart+tailFit.start,groupOffset:groupStart,rows:sourceRows,
+              source:'LIVE_RIGHT_EDGE_TAIL30',liveQuoteAnchorError:quoteError};
           }
         }
       }
