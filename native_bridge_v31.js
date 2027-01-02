@@ -213,22 +213,36 @@
   }
   async function createMA(chart){
     const out=[];
-    const emas=[[9,'#ffd400','ema'],[20,'#00d9ff','ema'],[100,'#ff9f43','sma'],[200,'#b58cff','sma']];
-    for(const [len,color,kind] of emas){
-      let r={ok:false};
-      const ov={
+    const specs=[[9,'#ffd400','ema'],[20,'#00d9ff','ema'],[100,'#ff9f43','sma'],[200,'#b58cff','sma']];
+    for(const [len,color,kind] of specs){
+      let result={ok:false},lastName='';
+      const overrides={
         'plot.color':color,'plot.linewidth':2,'plot.lineWidth':2,
         'Plot.color':color,'Plot.linewidth':2,'Plot.lineWidth':2,
         'MA.color':color,'MA.linewidth':2,'MA.lineWidth':2,
         'EMA.color':color,'EMA.linewidth':2,'EMA.lineWidth':2,
         'plot_0.color':color,'plot_0.linewidth':2,'plot_0.lineWidth':2
       };
-      // Exact built-in study name; named input object is required by the
-      // current TradingView Advanced Charts API.
-      for(const nm of (kind==='sma'?['Moving Average','Simple Moving Average']:['Moving Average Exponential','Exponential Moving Average','EMA'])){
-        r=await createOne(chart,nm,{length:len},ov); if(r.ok)break;
+      const names=kind==='sma'?['Moving Average','Simple Moving Average']:['Moving Average Exponential','Exponential Moving Average','EMA'];
+      for(const name of names){
+        lastName=name;
+        const candidates=[];
+        try{
+          if(typeof chart.getStudyInputs==='function'){
+            const raw=await Promise.resolve(chart.getStudyInputs(name));
+            const mapped=namedStudyInputs278(raw),entries=Object.entries(mapped);
+            let periodKey=entries.find(([k,v])=>/length|period|window/i.test(k)&&Number.isFinite(Number(v)))?.[0];
+            if(!periodKey)periodKey=entries.find(([k,v])=>/^(in_?0|0)$/i.test(k)&&Number.isFinite(Number(v)))?.[0];
+            if(!periodKey)periodKey=entries.find(([k,v])=>Number.isFinite(Number(v))&&typeof v!=='boolean')?.[0];
+            if(periodKey){mapped[periodKey]=len;candidates.push(mapped);}
+          }
+        }catch(_){}
+        candidates.push({length:len});
+        if(kind==='sma')candidates.push({symbol:'',length:len},{in_0:len});
+        result=await createOne(chart,name,candidates,overrides);
+        if(result.ok)break;
       }
-      out.push({kind,len,...r}); if(!r.ok)break;
+      out.push({kind,len,name:lastName,...result});
     }
     return out;
   }
