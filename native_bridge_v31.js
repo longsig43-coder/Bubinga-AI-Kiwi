@@ -2808,8 +2808,9 @@
     return [...map.values()].sort((a,b)=>a.t-b.t);
   }
   function bstLwIndicators(bars,endAt=null){
-    // Calculate from the full available history and retain up to 500 points.
-    // This keeps overlays visible when the user zooms out to 100+ candles.
+    // Calculate from all available history and retain up to 500 points.
+    // Before a full period exists, emit a clearly flagged partial-window average
+    // so the long-MA guide remains visible on short histories and tight viewports.
     const rows=Array.isArray(bars)?bars:[];
     const out={ema9:[],ema20:[],sma100:[],sma200:[],bbUpper:[],bbMid:[],bbLower:[]};
     const last=Number.isInteger(endAt)?Math.min(rows.length-1,Math.max(-1,endAt)):rows.length-1;
@@ -2825,7 +2826,7 @@
       return a;
     };
     out.ema9=ema(9);out.ema20=ema(20);
-    const sma=(period)=>{const a=[];if(!rows.length||last<period-1)return a;let sum=0;for(let i=0;i<=last;i++){const c=Number(rows[i]?.c);if(!Number.isFinite(c))continue;sum+=c;if(i>=period)sum-=Number(rows[i-period]?.c)||0;if(i>=period-1&&i>=first)a.push({time:rows[i].t,value:sum/period});}return a;};
+    const sma=(period)=>{const a=[];if(!rows.length||last<0)return a;let sum=0;for(let i=0;i<=last;i++){const c=Number(rows[i]?.c);if(!Number.isFinite(c))continue;sum+=c;if(i>=period)sum-=Number(rows[i-period]?.c)||0;const count=Math.min(period,i+1);if(i>=first&&count>0)a.push({time:rows[i].t,value:sum/count,partial:count<period,window:count,period});}return a;};
     out.sma100=sma(100);out.sma200=sma(200);
     let sum=0,sumSq=0;const win=[];
     for(let i=0;i<=last;i++){
@@ -3743,7 +3744,7 @@
   }
   function bstLwRasterFitBodyPrice540(sourceBars,groups){
     const rows=bstLwNormalizeBars(sourceBars),candles=Array.isArray(groups)?groups:[];
-    if(rows.length<100||candles.length<5||rows.length<candles.length)return null;
+    if(rows.length<5||candles.length<5||rows.length<candles.length)return null;
     // Align the visible candle sequence to its actual position in the retained
     // OHLC history. Never assume the viewport is showing the newest candles:
     // after a horizontal pan, tail-to-tail matching shifts every long MA.
@@ -3849,8 +3850,8 @@
       const spacing=xs.length?xs[Math.floor(xs.length/2)]:canvas.width/Math.max(24,valid.length);
       const maxGap=spacing*2.4*rect.width/canvas.width;
       // Use the complete verified feed history for long-period averages. The
-      // visible pixel groups may contain only 50-150 candles after zooming;
-      // that is insufficient to calculate SMA100/SMA200 correctly.
+      // visible pixel groups may contain fewer than 100 candles; the indicator
+      // calculator emits partial-window values until the full period is available.
       const sourceRows=bstLwNormalizeBars(sourceBars);
       const bodyPriceFit=bstLwRasterFitBodyPrice540(sourceRows,groups);
       const closePoints=valid.map(q=>({x:cssX(q.x),y:cssY(q.y)}));
