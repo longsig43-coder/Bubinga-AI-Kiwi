@@ -3922,7 +3922,7 @@
     }
     return best?[{x:Number(best.a.x),y:Number(best.a.y)},{x:best.lastX,y:best.projectedY}]:[];
   }
-    function bstLwRasterDrawBodyAligned540(req,root,candidate,items,interval,sourceInterval,fitFailure,sourceBars=[],liveQuoteMatches=false,quoteClose=NaN){
+    function bstLwRasterDrawBodyAligned540(req,root,candidate,items,interval,sourceInterval,fitFailure,sourceBars=[],liveQuoteMatches=false,quoteClose=NaN,quoteSource='UNKNOWN'){
     try{
       const canvas=candidate?.canvas,groups=candidate?.groups||[];
       if(!canvas||!canvas.isConnected||groups.length<5)return {ok:false,reason:'VISIBLE_BODY_GROUPS_INSUFFICIENT',candles:groups.length,fitFailure};
@@ -4249,6 +4249,7 @@
         bodyPriceFitR2:Number.isFinite(bodyPriceFit?.r2)?Number(bodyPriceFit.r2.toFixed(4)):null,
         bodyPriceFitSampleCount:Number(bodyPriceFit?.sampleCount)||0,
         quoteSource:typeof quoteSource==='string'?quoteSource:null,
+        quoteSource:typeof quoteSource==='string'?quoteSource:null,
         quoteClose:Number.isFinite(quoteClose)?quoteClose:null,
         liveQuoteMatches:!!liveQuoteMatches,
         indicatorCounts:{ema9:ema9.length,ema20:ema20.length,sma100:sma100.length,sma200:sma200.length,bbUpper:upper.length,bbMid:middle.length,bbLower:lower.length},
@@ -4344,7 +4345,7 @@
           .sort((a,b)=>(b.bodyCount*b.bodyRatio)-(a.bodyCount*a.bodyRatio));
         const best=pixelCandidates[0],second=pixelCandidates[1];
         if(best&&(!second||(best.bodyCount*best.bodyRatio-second.bodyCount*second.bodyRatio)>=Math.max(3,best.bodyCount*.055))){
-          const pixelResult=bstLwRasterDrawBodyAligned540(req,root,best,items,interval,sourceInterval,'PRICE_TIME_ALIGNMENT_FAILED',bars,liveQuoteMatches,quoteClose);
+          const pixelResult=bstLwRasterDrawBodyAligned540(req,root,best,items,interval,sourceInterval,'PRICE_TIME_ALIGNMENT_FAILED',bars,liveQuoteMatches,quoteClose,quoteSource);
           if(pixelResult.ok)return pixelResult;
         }
         const bestGroups=Math.max(0,...canvasCandidates.map(x=>x.groups.length));
