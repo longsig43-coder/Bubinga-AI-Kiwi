@@ -3920,6 +3920,7 @@
       // visible pixel groups may contain fewer than 100 candles; the indicator
       // calculator emits partial-window values until the full period is available.
       const sourceRows=bstLwNormalizeBars(sourceBars);
+      // v4.12.40: live-edge calibration must not reuse a historical-window fit.
       // When the live quote is confirmed, discard any historical-window fit first.
       // A visually similar old window must never be used to position live-edge MAs.
       let bodyPriceFit=liveQuoteMatches?null:bstLwRasterFitBodyPrice540(sourceRows,groups);
